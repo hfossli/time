@@ -12,7 +12,7 @@ import {
   normalizeEntry,
   sortTime,
 } from './entry.ts';
-import { defaultCurrency } from './money.ts';
+import { defaultCurrency, hoursOf, sheetNumber } from './money.ts';
 import {
   type DateOrder,
   parseBool,
@@ -181,11 +181,17 @@ export interface TableContext {
   newId: () => string;
 }
 
+/**
+ * A cell's text. `display` is what the table shows (durations as `1:30`); `sheet` is what's copied and
+ * exported — durations as decimal hours (`1.5`, or `1,5` where that's the decimal mark), which Excel and
+ * Google Sheets read as numbers.
+ */
 export function formatCell(
   entry: Entry,
   key: ColumnKey,
   projects: Map<string, Project>,
   now: number,
+  format: 'display' | 'sheet' = 'display',
 ): string {
   switch (key) {
     case 'date':
@@ -194,8 +200,11 @@ export function formatCell(
       return entry.start === null ? '' : formatTime(entry.start);
     case 'end':
       return entry.end === null ? '' : formatTime(entry.end);
-    case 'duration':
-      return isMissingDuration(entry) ? '' : formatDuration(entryDuration(entry, now), 'clock');
+    case 'duration': {
+      if (isMissingDuration(entry)) return '';
+      const ms = entryDuration(entry, now);
+      return format === 'sheet' ? sheetNumber(hoursOf(ms)) : formatDuration(ms, 'clock');
+    }
     case 'project':
       return entry.projectId ? (projects.get(entry.projectId)?.name ?? '') : '';
     case 'description':
@@ -214,7 +223,10 @@ export interface CellRange {
   c1: number;
 }
 
-/** Cells of `rows` inside `range` (inclusive), optionally preceded by the column titles. */
+/**
+ * Cells of `rows` inside `range` (inclusive) as copied to a spreadsheet, optionally preceded by the column
+ * titles.
+ */
 export function rangeToGrid(
   rows: Entry[],
   range: CellRange,
@@ -225,7 +237,7 @@ export function rangeToGrid(
   const cols = COLUMNS.slice(range.c0, range.c1 + 1);
   const grid: Grid = withHeader ? [cols.map((c) => c.title)] : [];
   for (let r = range.r0; r <= range.r1 && r < rows.length; r++)
-    grid.push(cols.map((c) => formatCell(rows[r], c.key, projects, now)));
+    grid.push(cols.map((c) => formatCell(rows[r], c.key, projects, now, 'sheet')));
   return grid;
 }
 

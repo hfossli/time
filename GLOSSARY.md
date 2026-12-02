@@ -172,6 +172,9 @@ Pasted blank cells, in contrast, never clear dates, times or durations.
 **Round trip** — Copy from the table → paste into Excel/Sheets → copy back → paste over the same rows
 changes nothing.
 
+**Decimal hours** — How durations are copied and exported (`2`, `1.5`, `1,5` in Norway), so Excel
+sums them as numbers; the table shows `h:mm` (ADR 0012).
+
 ## Data flow
 
 **Change** (`Change`) — An atomic set of project/entry/note upserts and deletes. The only way data
@@ -187,3 +190,21 @@ recording its inverse for undo.
 
 **Change mutation** — The `['change']` TanStack Query mutation that sends one change. All share one
 scope, so changes reach the server in the order they were made.
+
+**Change log** (`changes` table, `HistoryEvent`) — Every change the server applied, in order: when, what
+the user did (its **label**, e.g. "Paste 5 rows") and each touched row before and after
+(`HistoryRecord`). Append-only; restores and undos are new events. Data from before the log has
+**reconstructed** events at its creation time ("From before the log").
+
+**Changes** (time machine, `ChangesPanel`) — The header button / `H` key that opens the scrub bar over
+the change log. Scrubbing shows an **earlier version** in every view, with entries popping in and out.
+Play runs through the changes in order. While an earlier version is shown, editing is paused.
+
+**Position** — How many changes of the log are applied: `0` is before the first change, the last one is
+**now**.
+
+**Restore this version** — Makes the data look like the version shown, as one undoable change (locked
+entries are kept as they are).
+
+**Backup** — A copy of the database file: one per day (last 30) and one before each migration, in
+`data/backups/` or `TIME_BACKUP_DIR`.

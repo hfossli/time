@@ -8,6 +8,7 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { createApp } from './app.ts';
+import { backupDir, scheduleBackups } from './backup.ts';
 import { defaultDbPath, openDatabase } from './db.ts';
 
 const PORT = Number(process.env.PORT ?? 4321);
@@ -21,6 +22,7 @@ if (!existsSync(resolve(DIST, 'index.html'))) {
 
 const dbPath = defaultDbPath();
 const db = openDatabase(dbPath);
+const stopBackups = scheduleBackups(db, dbPath);
 const root = relative(process.cwd(), DIST) || '.';
 
 const app = new Hono()
@@ -37,11 +39,13 @@ const app = new Hono()
 
 const server = serve({ fetch: app.fetch, port: PORT, hostname: HOST }, () => {
   console.log(`Time is running at http://${HOST}:${PORT}  (db: ${dbPath})`);
+  if (dbPath !== ':memory:') console.log(`Daily backups: ${backupDir(dbPath)}`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     server.close();
+    stopBackups();
     db.close();
     process.exit(0);
   });

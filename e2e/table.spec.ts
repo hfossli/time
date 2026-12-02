@@ -34,16 +34,17 @@ test('pastes a sheet with headers from Excel / Google Sheets and copies it back'
   expect(snap.projects.map((p) => p.name).sort()).toEqual(['Acme', 'Globex']);
   expect(snap.entries).toHaveLength(3);
 
-  // Select all → copy: header row + rows in spreadsheet-native formats, multi-line cell quoted.
+  // Select all → copy: header row + rows in spreadsheet-native formats (durations as decimal hours,
+  // which Excel reads as numbers), multi-line cell quoted.
   await table.focus();
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.press('ControlOrMeta+C');
   expect(await readClipboard(page)).toBe(
     [
       'Date\tStart\tEnd\tDuration\tProject\tDescription\tBillable\tLocked',
-      '2026-12-01\t09:00\t10:15\t1:15\tAcme\tKickoff meeting\tNo\tNo',
-      '2026-12-01\t10:30\t12:00\t1:30\tGlobex\t"Workshop\nwith notes"\tNo\tNo',
-      '2026-12-02\t08:00\t09:45\t1:45\tAcme\tFollow-up\tNo\tNo',
+      '2026-12-01\t09:00\t10:15\t1.25\tAcme\tKickoff meeting\tNo\tNo',
+      '2026-12-01\t10:30\t12:00\t1.5\tGlobex\t"Workshop\nwith notes"\tNo\tNo',
+      '2026-12-02\t08:00\t09:45\t1.75\tAcme\tFollow-up\tNo\tNo',
     ].join('\n'),
   );
 

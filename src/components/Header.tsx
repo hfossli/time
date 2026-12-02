@@ -4,12 +4,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Columns3,
+  History,
   ReceiptText,
   Table2,
   X,
 } from 'lucide-react';
 import { periodTitle, weekNumber } from '../lib/period.ts';
 import { useData } from '../store/data.ts';
+import { toggleChanges, useTimeMachine } from '../store/timeMachine.ts';
 import {
   goToday,
   navUnit,
@@ -72,6 +74,7 @@ export function Header() {
   const title = rangeTitle(s);
   const filterProject = s.projectFilter ? projects.get(s.projectFilter) : null;
   const canNavigate = s.view === 'reports' || navUnit(s) !== null;
+  const changesOpen = useTimeMachine((t) => t.open);
 
   return (
     <header className="header">
@@ -151,6 +154,16 @@ export function Header() {
         </span>
       )}
       <div className="spacer" />
+      <button
+        className="btn secondary sm changes-btn"
+        aria-pressed={changesOpen}
+        onClick={toggleChanges}
+        title="Changes: scrub back through everything you’ve done (H)"
+        aria-label="Changes"
+      >
+        <History size={14} />
+        <span className="label">Changes</span>
+      </button>
       <Timer />
     </header>
   );

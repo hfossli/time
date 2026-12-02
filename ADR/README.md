@@ -13,3 +13,5 @@ Supersede rather than edit accepted decisions.
 - [0008 — A time of day is optional; day and duration are required](0008-time-of-day-is-optional.md)
 - [0009 — Locked entries](0009-locked-entries.md)
 - [0010 — Monthly reports and hourly rates](0010-monthly-reports-and-hourly-rates.md)
+- [0011 — Change log, the Changes time machine, and backups](0011-change-log-time-machine-and-backups.md)
+- [0012 — Durations are copied as decimal hours](0012-durations-copy-as-decimal-hours.md)

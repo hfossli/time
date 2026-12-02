@@ -13,6 +13,7 @@ const GROUPS: [string, [string, string[]][]][] = [
       ['New private note (on the day under the pointer)', ['N']],
       ['Save / new line in a private note', ['↵', '/', '⇧', '↵']],
       ['Start / stop timer', ['S']],
+      ['Changes: scrub back through everything', ['H']],
       ['Undo / redo', [modKey, 'Z', '/', modKey, '⇧', 'Z']],
       ['Keyboard shortcuts', ['?']],
     ],

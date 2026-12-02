@@ -1,6 +1,6 @@
 # 0003 — Spreadsheet clipboard format and cell semantics
 
-- Status: accepted (blank-cell and new-row rules amended by 0008)
+- Status: accepted (blank-cell and new-row rules amended by 0008; Duration format superseded by 0012)
 - Date: 2026-12-01
 
 ## Context

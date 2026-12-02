@@ -11,6 +11,7 @@ import {
   rangeToGrid,
   type TableContext,
 } from './table.ts';
+import { parseDuration } from './parse.ts';
 import { HOUR, MINUTE } from './time.ts';
 import { parseTsv, toTsv } from './tsv.ts';
 
@@ -117,10 +118,12 @@ describe('formatting cells', () => {
     expect(formatCell(e, 'duration', projectsById, at('2026-12-01', '15:15'))).toBe('2:15');
   });
 
-  it('copies a range, optionally with the header row', () => {
+  it('copies a range, optionally with the header row, durations as decimal hours', () => {
     const rows = [
       timed('a', '2026-12-01', '09:00', '10:00', { description: 'One' }),
       timed('b', '2026-12-01', '10:00', '11:00', { description: 'Two' }),
+      timed('c', '2026-12-01', '11:00', '12:20'),
+      untimed('d', '2026-12-02', 7.5),
     ];
     expect(rangeToGrid(rows, { r0: 0, r1: 1, c0: 5, c1: 5 }, projectsById, 0)).toEqual([
       ['One'],
@@ -128,8 +131,14 @@ describe('formatting cells', () => {
     ]);
     expect(rangeToGrid(rows, { r0: 1, r1: 1, c0: 0, c1: 3 }, projectsById, 0, true)).toEqual([
       ['Date', 'Start', 'End', 'Duration'],
-      ['2026-12-01', '10:00', '11:00', '1:00'],
+      ['2026-12-01', '10:00', '11:00', '1'],
     ]);
+    expect(rangeToGrid(rows, { r0: 2, r1: 3, c0: 3, c1: 3 }, projectsById, 0)).toEqual([
+      ['1.33'],
+      ['7.5'],
+    ]);
+    // …which reads back to the minute.
+    expect(parseDuration('1.33')).toBe(80 * MINUTE);
   });
 });
 

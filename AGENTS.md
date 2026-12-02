@@ -21,6 +21,9 @@
 | `src/lib/table.ts`, `tsv.ts`                            | Spreadsheet semantics and the Excel/Sheets clipboard format                                              |
 | `src/lib/report.ts`, `money.ts`                         | Billing reports (project/task totals, amounts per currency), hourly rates and money formatting           |
 | `src/lib/period.ts`, `src/components/PeriodPicker.tsx`  | Report periods (weeks, months, quarters, spans) and the timeline picker for them                         |
+| `server/journal.ts`, `server/backup.ts`                 | The change log (every change with rows before/after) and daily database backups                          |
+| `src/lib/history.ts`, `src/store/timeMachine.ts`        | Replaying the change log, restore; the Changes panel's state (`ChangesPanel`, `changeAnimations.ts`)     |
+| `src/store/past.ts`                                     | While Changes shows an earlier version: views read it (`useData`) and editing is blocked                 |
 | `src/lib/time.ts`, `parse.ts`, `stats.ts`, `layout.ts`  | Calendar math, forgiving input parsing, totals, overlapping blocks                                       |
 | `src/store/data.ts`                                     | TanStack Query client + snapshot query, `commit` (optimistic, ordered, undoable changes), domain actions |
 | `src/store/api.ts`                                      | Typed Hono RPC client (`hono/client`)                                                                    |
@@ -40,6 +43,7 @@
 | `e2e/`                                                  | Playwright tests; `screenshots.spec.ts` regenerates `screenshots/`                                       |
 | `ADR/`                                                  | Architecture decision records                                                                            |
 | `data/time.sqlite`                                      | The database (git-ignored). Override with `TIME_DB=/path/to.sqlite`                                      |
+| `data/backups/`                                         | Daily + pre-migration copies of the database (`TIME_BACKUP_DIR`, `TIME_BACKUP=off`)                      |
 
 See ARCHITECTURE.md for how it fits together and GLOSSARY.md for the vocabulary.
 

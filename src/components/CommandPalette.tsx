@@ -8,6 +8,7 @@ import {
   CornerUpLeft,
   CornerUpRight,
   Crosshair,
+  History,
   Keyboard,
   StickyNote,
   type LucideIcon,
@@ -22,6 +23,7 @@ import { useMemo, useState } from 'react';
 import { doRedo, doUndo, openNewEntry, openNewNote } from '../actions.ts';
 import { modKey, useProjectList, useRunning } from '../hooks.ts';
 import { startTimer, stopTimer } from '../store/data.ts';
+import { toggleChanges } from '../store/timeMachine.ts';
 import {
   closeDialog,
   goToday,
@@ -142,6 +144,14 @@ export function CommandPalette() {
         icon: ReceiptText,
         keys: ['5'],
         run: () => setView('reports'),
+      },
+      {
+        id: 'changes',
+        group: 'View',
+        label: 'Changes (scrub back through every edit)',
+        icon: History,
+        keys: ['H'],
+        run: toggleChanges,
       },
       {
         id: 'today',

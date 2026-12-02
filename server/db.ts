@@ -1,12 +1,14 @@
 import { mkdirSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { backupDir, copyDatabase } from './backup.ts';
+import { backfillJournal, CHANGES_TABLE } from './journal.ts';
 
 /**
- * Append-only list of schema migrations. `PRAGMA user_version` stores how many have run.
- * Never edit a migration that has shipped — add a new one.
+ * Append-only list of schema migrations (SQL, or a function for data work). `PRAGMA user_version`
+ * stores how many have run. Never edit a migration that has shipped — add a new one.
  */
-const MIGRATIONS: string[] = [
+const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   `
   CREATE TABLE projects (
     id          TEXT PRIMARY KEY,
@@ -91,6 +93,11 @@ const MIGRATIONS: string[] = [
   ALTER TABLE projects ADD COLUMN rate REAL;
   ALTER TABLE projects ADD COLUMN currency TEXT NOT NULL DEFAULT 'NOK';
   `,
+  // 6: the change log (server/journal.ts), starting with what's already here.
+  (db) => {
+    db.exec(CHANGES_TABLE);
+    backfillJournal(db);
+  },
 ];
 
 export type Db = DatabaseSync;
@@ -103,15 +110,24 @@ export function openDatabase(file: string = defaultDbPath()): Db {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  // A copy before migrations change an existing database (server/backup.ts).
+  const { user_version: version } = db.prepare('PRAGMA user_version').get() as {
+    user_version: number;
+  };
+  if (file !== ':memory:' && version > 0 && version < MIGRATIONS.length)
+    copyDatabase(db, join(backupDir(file), `time-before-v${version + 1}-${Date.now()}.sqlite`));
   migrate(db);
   return db;
 }
 
-function migrate(db: Db): void {
+/** Runs the migrations that haven't run yet (up to `target`, for tests). */
+export function migrate(db: Db, target = MIGRATIONS.length): void {
   const row = db.prepare('PRAGMA user_version').get() as { user_version: number };
-  for (let version = row.user_version; version < MIGRATIONS.length; version++) {
+  for (let version = row.user_version; version < target; version++) {
+    const migration = MIGRATIONS[version];
     transaction(db, () => {
-      db.exec(MIGRATIONS[version]);
+      if (typeof migration === 'string') db.exec(migration);
+      else migration(db);
       db.exec(`PRAGMA user_version = ${version + 1}`);
     });
   }

@@ -19,6 +19,7 @@ import { isRunning, normalizeEntry, type RunningEntry } from '../lib/entry.ts';
 import { defaultCurrency } from '../lib/money.ts';
 import { dayKey } from '../lib/time.ts';
 import { api } from './api.ts';
+import { blockedByPast, past } from './past.ts';
 import { toast } from './toasts.ts';
 
 export interface DataState {
@@ -30,7 +31,7 @@ export interface DataState {
 const EMPTY: DataState = { projects: new Map(), entries: new Map(), notes: new Map() };
 const CHANGE = ['change'] as const;
 
-const toState = (snap: Snapshot): DataState => ({
+export const toState = (snap: Snapshot): DataState => ({
   projects: new Map(snap.projects.map((p) => [p.id, p])),
   entries: new Map(snap.entries.map((e) => [e.id, e])),
   notes: new Map(snap.notes.map((n) => [n.id, n])),
@@ -58,8 +59,11 @@ export const snapshotQuery = queryOptions({
   refetchOnWindowFocus: () => queryClient.isMutating({ mutationKey: CHANGE }) === 0,
 });
 
+/** A change as sent: with what the user did, for the change log. */
+type LabeledChange = Change & { label: string };
+
 queryClient.setMutationDefaults(CHANGE, {
-  mutationFn: (change: Change) => api.change(change),
+  mutationFn: (change: LabeledChange) => api.change(change),
   scope: { id: 'change' },
   onError: (error) => {
     undoStack.length = 0;
@@ -71,15 +75,37 @@ queryClient.setMutationDefaults(CHANGE, {
   onSettled: () => {
     // Refetch once the last queued change is done (this one still counts as pending here).
     // Not awaited: the mutation must finish before the refetch result is accepted (see queryFn).
-    if (queryClient.isMutating({ mutationKey: CHANGE }) === 1)
+    if (queryClient.isMutating({ mutationKey: CHANGE }) === 1) {
       void queryClient.invalidateQueries({ queryKey: snapshotQuery.queryKey });
+      setTimeout(() => {
+        for (const listener of savedListeners) listener();
+      });
+    }
   },
 });
 
-/** Reads from the snapshot query. Before it has loaded, selects from an empty state. */
+const savedListeners = new Set<() => void>();
+
+/** Called when every change so far has reached the server (or failed to). */
+export function onSaved(listener: () => void): () => void {
+  savedListeners.add(listener);
+  return () => savedListeners.delete(listener);
+}
+
+/**
+ * Reads from the snapshot query — or from the earlier version the Changes panel shows (see past.ts).
+ * Before it has loaded, selects from an empty state.
+ */
 export function useData<T>(select: (s: DataState) => T): T {
-  const { data } = useQuery({ ...snapshotQuery, select });
-  return data ?? select(EMPTY);
+  const shown = past.use((p) => p.state);
+  const { data } = useQuery({ ...snapshotQuery, select: (s) => select(shown ?? s) });
+  return data ?? select(shown ?? EMPTY);
+}
+
+/** Resolves once every change made so far has reached the server. */
+export async function whenSaved(): Promise<void> {
+  while (queryClient.isMutating({ mutationKey: CHANGE }) > 0)
+    await new Promise((resolve) => setTimeout(resolve, 25));
 }
 
 export const getData = (): DataState => queryClient.getQueryData(snapshotQuery.queryKey) ?? EMPTY;
@@ -163,7 +189,7 @@ interface HistoryItem {
 const undoStack: HistoryItem[] = [];
 const redoStack: HistoryItem[] = [];
 
-function perform(input: Change): Change {
+function perform(input: Change, label: string): Change {
   // Day and duration always follow from the times (src/lib/entry.ts).
   const change = input.upsertEntries
     ? { ...input, upsertEntries: input.upsertEntries.map(normalizeEntry) }
@@ -172,21 +198,21 @@ function perform(input: Change): Change {
   const inverse = invert(change, before);
   localVersion++;
   queryClient.setQueryData(snapshotQuery.queryKey, applyTo(before, change));
-  new MutationObserver<Snapshot, Error, Change>(queryClient, { mutationKey: CHANGE })
-    .mutate(change)
+  new MutationObserver<Snapshot, Error, LabeledChange>(queryClient, { mutationKey: CHANGE })
+    .mutate({ ...change, label })
     .catch(() => {}); // reported by the mutation defaults' onError
   return inverse;
 }
 
 /** Applies a change everywhere. Undoable by default. */
 export function commit(change: Change, label: string, options: { undoable?: boolean } = {}): void {
-  if (isEmpty(change)) return;
+  if (isEmpty(change) || blockedByPast()) return;
   if (!queryClient.getQueryData(snapshotQuery.queryKey)) {
     toast('Still loading — try again in a moment', { tone: 'error' });
     return;
   }
   const before = getData();
-  const inverse = perform(change);
+  const inverse = perform(change, label);
   if (options.undoable !== false) {
     undoStack.push({ label, change: inverse });
     if (undoStack.length > 200) undoStack.shift();
@@ -205,16 +231,18 @@ export function onCommit(listener: CommitListener): () => void {
 }
 
 export function undo(): string | null {
+  if (undoStack.length && blockedByPast()) return null;
   const item = undoStack.pop();
   if (!item) return null;
-  redoStack.push({ label: item.label, change: perform(item.change) });
+  redoStack.push({ label: item.label, change: perform(item.change, `Undo ${item.label}`) });
   return item.label;
 }
 
 export function redo(): string | null {
+  if (redoStack.length && blockedByPast()) return null;
   const item = redoStack.pop();
   if (!item) return null;
-  undoStack.push({ label: item.label, change: perform(item.change) });
+  undoStack.push({ label: item.label, change: perform(item.change, `Redo ${item.label}`) });
   return item.label;
 }
 

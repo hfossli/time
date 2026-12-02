@@ -6,6 +6,8 @@ export interface ConfirmRequest {
   title: string;
   message: string;
   confirmLabel: string;
+  /** The picture above the title (default: an open lock). */
+  icon?: 'unlock' | 'restore';
   resolve: (ok: boolean) => void;
 }
 

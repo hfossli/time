@@ -9,6 +9,7 @@ import { HTTPException } from 'hono/http-exception';
 import type { Db } from './db.ts';
 import {
   applyChange,
+  history,
   listEntries,
   listProjects,
   resetAll,
@@ -40,6 +41,7 @@ export function createApp(db: Db, options: AppOptions = {}) {
     .basePath('/api')
     .get('/health', (c) => c.json({ ok: true }))
     .get('/snapshot', (c) => c.json(snapshot(db)))
+    .get('/history', (c) => c.json(history(db)))
     .get('/projects', (c) => c.json(listProjects(db)))
     .get('/entries', zValidator('query', rangeQuery, invalid), (c) =>
       c.json(listEntries(db, c.req.valid('query'))),

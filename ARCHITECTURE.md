@@ -7,13 +7,14 @@ owns one SQLite file. No accounts, no auth. The server binds to `127.0.0.1` by d
  Browser                                                    Node (one process)
 ┌────────────────────────────────────────────────┐        ┌──────────────────────────────────┐
 │ Views: Month · Week/Day (TimeGrid) · Table      │        │ server/app.ts  (Hono)            │
-│   │ useData(selector) = useQuery(['snapshot'])  │        │   GET  /api/snapshot             │
+│   │ useData(selector) = useQuery(['snapshot'])  │        │   GET  /api/snapshot · /history  │
 │   ▼                                             │        │   POST /api/change  zValidator ─┐│
 │ TanStack Query cache: projects, entries, notes  │ hono/  │ server/schema.ts (zod)          ││
 │   commit(change) ─► setQueryData (optimistic)   │ client │ server/repo.ts                  ││
 │                 ─► undo stack ← inverse         ├───────►│   applyChange (1 transaction)   ││
-│                 ─► ['change'] mutation (serial) │        │ server/db.ts  node:sqlite ◄─────┘│
-│   last change settles ─► refetch snapshot       │        │   data/time.sqlite               │
+│                 ─► ['change'] mutation (serial) │        │   + change log row (journal.ts) ││
+│   last change settles ─► refetch snapshot       │        │ server/db.ts  node:sqlite ◄─────┘│
+│ Changes panel: replay /history (past.ts)        │        │   data/time.sqlite + backups/    │
 └────────────────────────────────────────────────┘        └──────────────────────────────────┘
 ```
 
@@ -52,7 +53,17 @@ Two hosts serve the same app:
 - prod: `server/main.ts` mounts it in a Hono app with `serveStatic` for `dist/` (SPA fallback) and serves
   it with `@hono/node-server`. Node ≥ 24 runs the TypeScript directly, so there's no server build step.
 
-Migrations are an append-only array in `server/db.ts`, tracked with `PRAGMA user_version`.
+Migrations are an append-only array in `server/db.ts` (SQL, or a function for data work), tracked with
+`PRAGMA user_version`.
+
+**Change log** (`server/journal.ts`, ADR 0011). `applyChange` reads the rows a change can touch, applies
+it, reads them again and appends `{ at, label, records: [{ kind, id, before, after }] }` to `changes`,
+all in one transaction. The client sends a `label` with every change (the undo label, "Undo …", "Restore
+version from …"). Data that existed before the log got reconstructed creation events (migration 6).
+`GET /api/history` returns the log with the snapshot it leads to.
+
+**Backups** (`server/backup.ts`): a `VACUUM INTO` copy per day (last 30) and before every migration of
+an existing database, in `backups/` next to the database or `TIME_BACKUP_DIR`.
 
 ## Client state (TanStack Query) and the one write path
 
@@ -74,6 +85,25 @@ local changes is discarded (a version counter in `queryFn`), so a refetch never 
 change. On an error: toast, clear undo history, refetch the server's truth. Undo/redo just commits the
 stored inverse. The server applies a change in exactly the order listed above, which is chosen so that
 every inverse is valid too (see ADR 0002).
+
+## Changes: the time machine
+
+The **Changes** button (header, `H`) opens `ChangesPanel` below the view. It loads `/api/history` once
+pending saves are in and puts the position at "now" (`src/store/timeMachine.ts`).
+
+- **Replay.** `moveThrough` (`src/lib/history.ts`) moves the data between any two positions by applying
+  the events' `after` rows going forward and their `before` rows going back.
+- **Every view shows the past.** While the position isn't "now", `showPast(state)` (`src/store/past.ts`)
+  makes `useData` select from that version, so every view, the sidebar and Reports show it.
+- **Editing pauses.** `commit`, undo/redo and the track and project dialogs are blocked with a "Back to
+  now" toast.
+- **Animations.** Each move computes what appeared, changed or disappeared (`movedItems`).
+  `src/views/changeAnimations.ts` pops elements in, pulses changed ones and shrinks fixed copies of
+  removed ones, found by `data-entry-id` / `data-note-id`.
+- **Follow.** The view goes to a change's days when none of them is visible.
+- **Play** steps through the changes in order.
+- **Restore** commits `restoreChange(now, then)` as one undoable change, which appears at the end of the
+  log. Changes saved while the panel is open at "now" reload it (`onSaved`).
 
 ## Tracking time: the track dialog
 
@@ -163,7 +193,8 @@ Shared by all views:
 
 The clipboard grid format is TSV with Excel-style quoting (`src/lib/tsv.ts`). Copy writes both
 `text/plain` (TSV) and `text/html`; paste reads `text/plain`. `src/lib/table.ts` defines what cells mean
-(formats that Excel and Sheets read in every locale, header-name mapping in English and Norwegian,
+(formats that Excel and Sheets read in every locale — durations as decimal hours, ADR 0012 — header-name
+mapping in English and Norwegian,
 forgiving input, empty cells never clear required fields). Private notes are not part of the table.
 See ADR 0003.
 

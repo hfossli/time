@@ -1,75 +1,19 @@
-import type { Entry, Note, Project, Snapshot } from '../shared/types.ts';
+import type { Entry, History, Note, Project, Snapshot } from '../shared/types.ts';
 import { type Db, transaction } from './db.ts';
+import { diffRows, listHistory, readTouched, recordChange, type Touched } from './journal.ts';
+import {
+  type EntryRow,
+  NOTES_SQL,
+  type NoteRow,
+  type ProjectRow,
+  toEntry,
+  toNote,
+  toProject,
+} from './rows.ts';
 import { changeInput, type ChangeInput, describeError } from './schema.ts';
 
 /** A request that is well-formed but not acceptable (constraint violations, bad input). */
 export class ValidationError extends Error {}
-
-interface EntryRow {
-  id: string;
-  description: string;
-  note: string;
-  project_id: string | null;
-  day: string;
-  start_at: number | null;
-  end_at: number | null;
-  duration_ms: number;
-  billable: number;
-  locked: number;
-  created_at: number;
-  updated_at: number;
-}
-
-interface ProjectRow {
-  id: string;
-  name: string;
-  color: string;
-  rate: number | null;
-  currency: string;
-  archived: number;
-  created_at: number;
-}
-
-interface NoteRow {
-  id: string;
-  text: string;
-  created_at: number;
-  updated_at: number;
-  days: string;
-}
-
-const toEntry = (r: EntryRow): Entry => ({
-  id: r.id,
-  description: r.description,
-  note: r.note,
-  projectId: r.project_id,
-  day: r.day,
-  start: r.start_at,
-  end: r.end_at,
-  duration: r.duration_ms,
-  billable: r.billable === 1,
-  locked: r.locked === 1,
-  createdAt: r.created_at,
-  updatedAt: r.updated_at,
-});
-
-const toProject = (r: ProjectRow): Project => ({
-  id: r.id,
-  name: r.name,
-  color: r.color,
-  rate: r.rate,
-  currency: r.currency,
-  archived: r.archived === 1,
-  createdAt: r.created_at,
-});
-
-const toNote = (r: NoteRow): Note => ({
-  id: r.id,
-  text: r.text,
-  days: r.days ? r.days.split(',').sort() : [],
-  createdAt: r.created_at,
-  updatedAt: r.updated_at,
-});
 
 export function listProjects(db: Db): Project[] {
   const rows = db.prepare('SELECT * FROM projects ORDER BY name COLLATE NOCASE').all();
@@ -98,10 +42,6 @@ export function listEntries(db: Db, range?: { from: number; to: number }): Entry
   return (rows as unknown as EntryRow[]).map(toEntry);
 }
 
-const NOTES_SQL = `
-  SELECT n.*, group_concat(d.day) AS days
-  FROM notes n LEFT JOIN note_days d ON d.note_id = n.id`;
-
 export function listNotes(db: Db): Note[] {
   const rows = db.prepare(`${NOTES_SQL} GROUP BY n.id ORDER BY min(d.day), n.created_at`).all();
   return (rows as unknown as NoteRow[]).map(toNote);
@@ -109,6 +49,11 @@ export function listNotes(db: Db): Note[] {
 
 export function snapshot(db: Db): Snapshot {
   return { projects: listProjects(db), entries: listEntries(db), notes: listNotes(db) };
+}
+
+/** The change log and the current data, read together so they match. */
+export function history(db: Db): History {
+  return { events: listHistory(db), snapshot: snapshot(db) };
 }
 
 /** Validates a request body (throws ValidationError with a readable message). */
@@ -119,8 +64,8 @@ export function parseChange(body: unknown): ChangeInput {
 }
 
 /**
- * Applies a change set atomically and returns the rows as stored.
- * See `Change` (shared/types.ts) for the order of application.
+ * Applies a change set atomically, records it in the change log (server/journal.ts) and returns the
+ * rows as stored. See `Change` (shared/types.ts) for the order of application.
  */
 export function applyChange(db: Db, change: ChangeInput, now = Date.now()): Snapshot {
   const upsertProject = db.prepare(`
@@ -146,9 +91,24 @@ export function applyChange(db: Db, change: ChangeInput, now = Date.now()): Snap
   const addNoteDay = db.prepare('INSERT INTO note_days (note_id, day) VALUES (?, ?)');
 
   const stored = db.prepare('SELECT * FROM entries WHERE id = ?');
+  const entriesOf = db.prepare('SELECT id FROM entries WHERE project_id = ?');
   try {
     transaction(db, () => {
       assertUnlocked(change, (id) => stored.get(id) as EntryRow | undefined);
+      // Every row this change can touch — deleting a project also clears it from its entries.
+      const touched: Touched = {
+        projects: new Set([...change.upsertProjects.map((p) => p.id), ...change.deleteProjects]),
+        entries: new Set([
+          ...change.deleteEntries,
+          ...change.upsertEntries.map((e) => e.id),
+          ...change.deleteProjects.flatMap((id) =>
+            (entriesOf.all(id) as { id: string }[]).map((r) => r.id),
+          ),
+        ]),
+        notes: new Set([...change.deleteNotes, ...change.upsertNotes.map((n) => n.id)]),
+      };
+      const before = readTouched(db, touched);
+
       for (const p of change.upsertProjects)
         upsertProject.run({
           id: p.id,
@@ -182,6 +142,7 @@ export function applyChange(db: Db, change: ChangeInput, now = Date.now()): Snap
         clearNoteDays.run(n.id);
         for (const day of n.days) addNoteDay.run(n.id, day);
       }
+      recordChange(db, now, change.label, diffRows(before, readTouched(db, touched)));
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -244,6 +205,8 @@ function assertUnlocked(change: ChangeInput, stored: (id: string) => EntryRow | 
 
 export function resetAll(db: Db): void {
   transaction(db, () => {
-    db.exec('DELETE FROM note_days; DELETE FROM notes; DELETE FROM entries; DELETE FROM projects;');
+    db.exec(
+      'DELETE FROM note_days; DELETE FROM notes; DELETE FROM entries; DELETE FROM projects; DELETE FROM changes;',
+    );
   });
 }

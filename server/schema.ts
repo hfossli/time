@@ -62,6 +62,8 @@ export const noteInput = z.object({
 });
 
 export const changeInput = z.object({
+  /** What the user did ("Paste 5 rows"), kept in the change log. */
+  label: z.string().trim().max(200).default(''),
   upsertProjects: z.array(projectInput).default([]),
   deleteEntries: z.array(id).default([]),
   upsertEntries: z.array(entryInput).default([]),

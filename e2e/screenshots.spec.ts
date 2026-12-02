@@ -2,13 +2,40 @@
  * Captures each view with realistic sample data into screenshots/ (see AGENTS.md).
  * Run with `pnpm e2e screenshots`.
  */
-import { expect, test } from '@playwright/test';
-import { open, resetDb, seed } from './helpers.ts';
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import { sampleData } from '../server/sample.ts';
+import { NOW, open, resetDb, seed } from './helpers.ts';
 
 test.beforeEach(async ({ request }, testInfo) => {
   await resetDb(request);
-  if (!testInfo.title.includes('empty')) await seed(request);
+  if (!/empty|history/.test(testInfo.title)) await seed(request);
 });
+
+/** The sample data as it would have been tracked: day by day, then a few edits and a delete. */
+async function seedHistory(request: APIRequestContext) {
+  const data = sampleData(NOW);
+  const post = async (label: string, change: object) =>
+    expect((await request.post('/api/change', { data: { ...change, label } })).ok()).toBe(true);
+  await post('Create projects', { upsertProjects: data.upsertProjects });
+  const days = [...new Set(data.upsertEntries.map((e) => e.day))].sort();
+  for (const day of days) {
+    const entries = data.upsertEntries.filter((e) => e.day === day);
+    await post(`Track ${entries.length} entries`, { upsertEntries: entries });
+    const notes = data.upsertNotes.filter((n) => n.days[0] === day);
+    if (notes.length) await post('Add note', { upsertNotes: notes });
+  }
+  const recent = data.upsertEntries.filter((e) => e.day === '2026-12-01');
+  await post('Edit entry', { upsertEntries: [{ ...recent[1], description: 'Pairing on auth' }] });
+  await post('Delete entry', { deleteEntries: [recent[3].id] });
+  await post('Move entry', { upsertEntries: [{ ...recent[2], day: '2026-12-02' }] });
+}
+
+async function openChangesAt(page: Page, back: number) {
+  await page.getByRole('button', { name: 'Changes' }).click();
+  await expect(page.getByTestId('changes-position')).not.toHaveText(/^0 \/ 0$/);
+  for (let i = 0; i < back; i++) await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(700); // let the pops land
+}
 
 for (const theme of ['dark', 'light'] as const) {
   for (const view of ['month', 'week', 'day', 'table'] as const) {
@@ -269,4 +296,33 @@ test('reports: a span of months picked with Shift+click, by week', async ({ page
   await page.getByTestId('report-breakdown').getByRole('button', { name: 'Weeks' }).click();
   await picker.locator('.pp-cell[data-week="44"]').hover();
   await page.screenshot({ path: 'screenshots/reports-range-dark.png', animations: 'disabled' });
+});
+
+test('changes: scrubbing back through history (week)', async ({ page, request }) => {
+  await seedHistory(request);
+  await open(page, 'week');
+  await openChangesAt(page, 4);
+  const bar = (await page.locator('.changes-bar').boundingBox())!;
+  await page.mouse.move(bar.x + bar.width * 0.62, bar.y + bar.height / 2);
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: 'screenshots/changes-dark.png', animations: 'disabled' });
+});
+
+test('changes: entries pop in while scrubbing (history, mid-animation)', async ({
+  page,
+  request,
+}) => {
+  await seedHistory(request);
+  await open(page, 'week');
+  await openChangesAt(page, 6); // just before Tuesday's entries were tracked
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: 'screenshots/changes-pop-dark.png' });
+});
+
+test('changes: month view at an earlier version (history, light)', async ({ page, request }) => {
+  await seedHistory(request);
+  await open(page, 'month', 'light');
+  await openChangesAt(page, 9);
+  await page.screenshot({ path: 'screenshots/changes-month-light.png', animations: 'disabled' });
 });

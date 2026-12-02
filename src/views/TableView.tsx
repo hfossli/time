@@ -768,6 +768,7 @@ export function TableView() {
                 role="row"
                 aria-rowindex={r + 1}
                 data-row={r}
+                data-entry-id={entry?.id}
                 onContextMenu={(e) => onRowMenu(e, r)}
               >
                 <div className="tv-cell rownum" onMouseDown={(e) => onRowNumDown(e, r)}>

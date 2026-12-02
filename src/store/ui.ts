@@ -16,6 +16,7 @@ import {
 import { DEFAULT_SORT, type SortState } from '../lib/table.ts';
 import type { Slot } from '../lib/track.ts';
 import { createStore } from './createStore.ts';
+import { blockedByPast } from './past.ts';
 
 export type ViewKind = 'month' | 'week' | 'day' | 'table' | 'reports';
 export type TableUnit = CalendarUnit | 'all';
@@ -141,7 +142,10 @@ export function setView(view: ViewKind): void {
     return ui.set({ view, reportRange: monthRange(s.date.getFullYear(), s.date.getMonth()) });
   ui.set({ view });
 }
-export const openDialog = (dialog: Dialog) =>
+export function openDialog(dialog: Dialog): void {
+  // Tracking and editing wait while the Changes panel shows an earlier version.
+  if ((dialog?.kind === 'track' || dialog?.kind === 'project') && blockedByPast()) return;
   ui.set((s) => ({ dialog, dialogKey: s.dialogKey + 1 }));
+}
 export const closeDialog = () => ui.set({ dialog: null });
 export const toggleTheme = () => ui.set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' }));

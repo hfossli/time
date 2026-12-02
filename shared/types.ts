@@ -75,6 +75,33 @@ export interface Snapshot {
   notes: Note[];
 }
 
+/** One row a change touched: how it looked before and after (null = didn't exist). */
+export type HistoryRecord =
+  | { kind: 'project'; id: string; before: Project | null; after: Project | null }
+  | { kind: 'entry'; id: string; before: Entry | null; after: Entry | null }
+  | { kind: 'note'; id: string; before: Note | null; after: Note | null };
+
+/** A change as recorded in the change log, oldest first by `seq`. */
+export interface HistoryEvent {
+  seq: number;
+  /** When the server applied it (epoch ms). */
+  at: number;
+  /** What the user did, e.g. "Paste 5 rows"; '' when the client didn't say. */
+  label: string;
+  /**
+   * Rebuilt from creation times for data that existed before the change log was kept: rows appear as
+   * they were when the log started, at the moment they were created.
+   */
+  reconstructed: boolean;
+  records: HistoryRecord[];
+}
+
+/** The change log and the data it leads up to, read together. */
+export interface History {
+  events: HistoryEvent[];
+  snapshot: Snapshot;
+}
+
 export interface ApiError {
   error: string;
 }

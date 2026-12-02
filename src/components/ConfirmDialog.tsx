@@ -1,4 +1,4 @@
-import { LockOpen } from 'lucide-react';
+import { History, LockOpen } from 'lucide-react';
 import { answerConfirm, confirmStore } from '../store/confirm.ts';
 import { Modal } from './Modal.tsx';
 
@@ -9,7 +9,7 @@ export function ConfirmDialog() {
     <Modal onClose={() => answerConfirm(false)} narrow label={request.title}>
       <div className="confirm">
         <div className="confirm-icon">
-          <LockOpen size={18} />
+          {request.icon === 'restore' ? <History size={18} /> : <LockOpen size={18} />}
         </div>
         <h2>{request.title}</h2>
         <p>{request.message}</p>

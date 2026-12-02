@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { doRedo, doUndo, openNewEntry, openNewNote, toggleTimer } from './actions.ts';
+import { ChangesPanel } from './components/ChangesPanel.tsx';
 import { CommandPalette } from './components/CommandPalette.tsx';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
 import { ContextMenu } from './components/ContextMenu.tsx';
@@ -14,7 +15,10 @@ import { TrackDialog } from './components/TrackDialog.tsx';
 import { isTypingTarget } from './hooks.ts';
 import { hoveredDay } from './hoverDay.ts';
 import { fromDayKey } from './lib/time.ts';
+import { confirmStore } from './store/confirm.ts';
 import { snapshotQuery } from './store/data.ts';
+import { past } from './store/past.ts';
+import { closeChanges, timeMachine, toggleChanges, useTimeMachine } from './store/timeMachine.ts';
 import { goToday, openDialog, setView, step, ui, useUi } from './store/ui.ts';
 import { DayView, WeekView } from './views/CalendarViews.tsx';
 import { MonthView } from './views/MonthView.tsx';
@@ -33,6 +37,8 @@ export function App() {
   const theme = useUi((s) => s.theme);
   const dialog = useUi((s) => s.dialog);
   const dialogKey = useUi((s) => s.dialogKey);
+  const changesOpen = useTimeMachine((s) => s.open);
+  const inPast = past.use((p) => p.state !== null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -49,6 +55,10 @@ export function App() {
         return;
       }
       if (ui.get().dialog || isTypingTarget(e.target)) return;
+      if (e.key === 'Escape' && timeMachine.get().open && !confirmStore.get().request) {
+        closeChanges();
+        return;
+      }
       if (mod && key === 'z') {
         e.preventDefault();
         if (e.shiftKey) doRedo();
@@ -75,6 +85,7 @@ export function App() {
       else if (key === 'c') openNewEntry(dayUnderPointer());
       else if (key === 'n') openNewNote(dayUnderPointer());
       else if (key === 's') toggleTimer();
+      else if (key === 'h') toggleChanges();
       else if (e.key === '?') openDialog({ kind: 'shortcuts' });
       else return;
       e.preventDefault();
@@ -88,7 +99,7 @@ export function App() {
       <Sidebar />
       <main className="main">
         <Header />
-        <div className="view" data-view={view}>
+        <div className={`view ${inPast ? 'past' : ''}`} data-view={view}>
           {snapshot.isError ? (
             <div className="center-msg">Couldn't load your data: {snapshot.error.message}</div>
           ) : !snapshot.isSuccess ? (
@@ -105,6 +116,7 @@ export function App() {
             <ReportsView />
           )}
         </div>
+        {changesOpen && <ChangesPanel />}
       </main>
       {dialog?.kind === 'track' && <TrackDialog key={dialogKey} init={dialog.init} />}
       {dialog?.kind === 'project' && <ProjectDialog projectId={dialog.projectId} />}

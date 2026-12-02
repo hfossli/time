@@ -1,10 +1,14 @@
+import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { type Db, openDatabase } from './db.ts';
+import { type Db, migrate, openDatabase } from './db.ts';
+import { backfillJournal, listHistory } from './journal.ts';
 import {
   applyChange,
+  history,
   listEntries,
   listNotes,
   parseChange,
+  resetAll,
   snapshot,
   ValidationError,
 } from './repo.ts';
@@ -213,5 +217,92 @@ describe('locked entries', () => {
   it('saving a locked entry unchanged is fine', () => {
     apply({ upsertEntries: [entry('l', 0, 3_600_000, { locked: true })] });
     expect(snapshot(db).entries).toHaveLength(1);
+  });
+});
+
+describe('the change log', () => {
+  it('records each change with the label and the rows before and after', () => {
+    apply({ label: 'Create entry', upsertEntries: [entry('e1', 0, 10)] });
+    apply({ label: 'Edit entry', upsertEntries: [entry('e1', 0, 20)] });
+    apply({ label: 'Delete entry', deleteEntries: ['e1'] });
+    const events = listHistory(db);
+    expect(events.map((e) => e.label)).toEqual(['Create entry', 'Edit entry', 'Delete entry']);
+    expect(events[0]).toMatchObject({
+      at: 1_000,
+      reconstructed: false,
+      records: [{ kind: 'entry', id: 'e1', before: null, after: { end: 10 } }],
+    });
+    expect(events[1].records).toMatchObject([{ before: { end: 10 }, after: { end: 20 } }]);
+    expect(events[2].records).toMatchObject([{ before: { end: 20 }, after: null }]);
+    expect(events[0].seq).toBeLessThan(events[1].seq);
+  });
+
+  it('skips saves that change nothing, and failed changes', () => {
+    apply({ upsertEntries: [entry('e1', 0, 10)] });
+    apply({ upsertEntries: [entry('e1', 0, 10)] }); // only updatedAt would move
+    apply({ deleteEntries: ['nope'] });
+    expect(() => apply({ upsertEntries: [entry('x', 0, 1, { projectId: 'nope' })] })).toThrow(
+      /Unknown project/,
+    );
+    expect(listHistory(db)).toHaveLength(1);
+  });
+
+  it('records entries a project deletion clears', () => {
+    apply({ upsertProjects: [project], upsertEntries: [entry('e1', 0, 10, { projectId: 'p1' })] });
+    apply({ deleteProjects: ['p1'] });
+    expect(listHistory(db).at(-1)!.records).toMatchObject([
+      { kind: 'project', id: 'p1', after: null },
+      { kind: 'entry', id: 'e1', before: { projectId: 'p1' }, after: { projectId: null } },
+    ]);
+  });
+
+  it('records notes with their days', () => {
+    apply({ upsertNotes: [{ id: 'n1', text: 'Offsite', days: ['2026-12-01'] }] });
+    apply({ upsertNotes: [{ id: 'n1', text: 'Offsite', days: ['2026-12-02'] }] });
+    expect(listHistory(db).at(-1)!.records).toMatchObject([
+      { kind: 'note', before: { days: ['2026-12-01'] }, after: { days: ['2026-12-02'] } },
+    ]);
+  });
+
+  it('rebuilds creation events for data from before the log, grouped by creation time', () => {
+    apply({
+      upsertProjects: [{ ...project, createdAt: 50 }],
+      upsertEntries: [
+        entry('a', 0, 10, { createdAt: 100 }),
+        entry('b', 10, 20, { createdAt: 100 }),
+        entry('c', 20, 30, { createdAt: 200, description: 'edited later' }),
+      ],
+    });
+    db.exec('DELETE FROM changes');
+    backfillJournal(db);
+    const events = listHistory(db);
+    expect(events.map((e) => [e.at, e.records.map((r) => r.id)])).toEqual([
+      [50, ['p1']],
+      [100, ['a', 'b']],
+      [200, ['c']],
+    ]);
+    expect(events.every((e) => e.reconstructed && e.records.every((r) => !r.before))).toBe(true);
+    expect(events[2].records[0].after).toMatchObject({ description: 'edited later' });
+  });
+
+  it('starts with the data already in an existing database when it is added', () => {
+    const old = new DatabaseSync(':memory:');
+    migrate(old, 5); // the last version without a change log
+    old.exec(`
+      INSERT INTO projects (id, name, color, created_at) VALUES ('p1', 'Acme', '#5e6ad2', 10);
+      INSERT INTO entries (id, project_id, day, duration_ms, created_at, updated_at)
+        VALUES ('e1', 'p1', '2026-11-30', 3600000, 20, 30);`);
+    migrate(old);
+    expect(listHistory(old)).toMatchObject([
+      { at: 10, reconstructed: true, records: [{ kind: 'project', id: 'p1' }] },
+      { at: 20, reconstructed: true, records: [{ kind: 'entry', after: { duration: 3_600_000 } }] },
+    ]);
+  });
+
+  it('is read together with the data, and reset clears it', () => {
+    apply({ upsertEntries: [entry('e1', 0, 10)] });
+    expect(history(db)).toMatchObject({ events: [{}], snapshot: { entries: [{ id: 'e1' }] } });
+    resetAll(db);
+    expect(history(db)).toMatchObject({ events: [], snapshot: { entries: [] } });
   });
 });

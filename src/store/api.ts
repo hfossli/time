@@ -1,6 +1,6 @@
 import { hc } from 'hono/client';
 import type { AppType } from '../../server/app.ts';
-import type { Change, Snapshot } from '../../shared/types.ts';
+import type { Change, History, Snapshot } from '../../shared/types.ts';
 
 /** Typed client for the Hono API (types come from server/app.ts, nothing is shared at runtime). */
 const client = hc<AppType>('/');
@@ -19,6 +19,8 @@ async function unwrap<T>(response: Response): Promise<T> {
 
 export const api = {
   snapshot: async () => unwrap<Snapshot>(await client.api.snapshot.$get()),
-  change: async (change: Change) =>
+  /** `label` says what the user did; it's kept in the change log. */
+  change: async (change: Change & { label?: string }) =>
     unwrap<Snapshot>(await client.api.change.$post({ json: change })),
+  history: async () => unwrap<History>(await client.api.history.$get()),
 };
