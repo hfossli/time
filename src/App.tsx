@@ -121,7 +121,9 @@ export function App() {
         </div>
         {changesOpen && <ChangesPanel />}
       </main>
-      {dialog?.kind === 'track' && <TrackDialog key={dialogKey} init={dialog.init} />}
+      {dialog?.kind === 'track' && (
+        <TrackDialog key={dialogKey} init={dialog.init} place={dialog.place} />
+      )}
       {dialog?.kind === 'project' && <ProjectDialog projectId={dialog.projectId} />}
       {dialog?.kind === 'calendar' && <CalendarDialog calendarId={dialog.calendarId} />}
       {dialog?.kind === 'table-range' && <RangeDialog />}

@@ -20,7 +20,7 @@ import {
 import { type MenuItem, openMenu } from './store/menu.ts';
 import type { Picked } from './views/marquee.tsx';
 import { toast } from './store/toasts.ts';
-import { openDialog, ui, visibleRange } from './store/ui.ts';
+import { type DialogPlace, openDialog, ui, visibleRange } from './store/ui.ts';
 
 export const TIMER_INPUT_ID = 'timer-input';
 
@@ -29,6 +29,35 @@ export function defaultDay(): Date {
   const today = startOfDay(Date.now());
   const range = visibleRange(ui.get());
   return range && (today < range.from || today >= range.to) ? range.from : today;
+}
+
+/** Room the track dialog takes on a side (its width and margin). */
+const DIALOG_PX = 660 + 28;
+
+/**
+ * The side the track dialog opens on so it leaves these days (or this entry / note) in view, where
+ * the preview of what it would save is drawn: beside them if there's room, else away from them.
+ */
+export function placeAwayFrom(target: {
+  days?: string[];
+  entryId?: string;
+  noteId?: string;
+}): DialogPlace {
+  const selector = target.entryId
+    ? `[data-entry-id="${CSS.escape(target.entryId)}"]`
+    : target.noteId
+      ? `[data-note-id="${CSS.escape(target.noteId)}"]`
+      : (target.days ?? []).map((d) => `[data-day="${d}"]`).join(',');
+  if (!selector) return 'center';
+  const rects = [...document.querySelectorAll(`.view :is(${selector})`)]
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0);
+  if (rects.length === 0) return 'center';
+  const left = Math.min(...rects.map((r) => r.left));
+  const right = Math.max(...rects.map((r) => r.right));
+  if (innerWidth - right >= DIALOG_PX) return 'right';
+  if (left >= DIALOG_PX) return 'left';
+  return (left + right) / 2 < innerWidth / 2 ? 'right' : 'left';
 }
 
 /** Opens the track dialog for one or more days, optionally with the same time range on each. */
@@ -50,6 +79,7 @@ export function track(
   openDialog({
     kind: 'track',
     init: { kind: 'new', slots, mode: options.mode, prefill: options.prefill },
+    place: placeAwayFrom({ days: keys }),
   });
 }
 
@@ -71,9 +101,18 @@ export const openNewEntry = (day: Date = defaultDay()) => track([day]);
 export const openNewNote = (day: Date = defaultDay()) => track([day], { mode: 'note' });
 
 export const editEntry = (entry: Entry, mode: 'entry' | 'note' = 'entry') =>
-  openDialog({ kind: 'track', init: { kind: 'entry', entry, mode } });
+  openDialog({
+    kind: 'track',
+    init: { kind: 'entry', entry, mode },
+    place: placeAwayFrom({ entryId: entry.id }),
+  });
 
-export const editNote = (note: Note) => openDialog({ kind: 'track', init: { kind: 'note', note } });
+export const editNote = (note: Note) =>
+  openDialog({
+    kind: 'track',
+    init: { kind: 'note', note },
+    place: placeAwayFrom({ noteId: note.id }),
+  });
 
 export function toggleTimer(): void {
   if (runningEntry()) stopTimer();

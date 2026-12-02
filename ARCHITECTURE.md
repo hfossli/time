@@ -138,6 +138,16 @@ reached from: tapping/dragging week-view day headers (days, no times), dragging 
 across days → the same time range on each day), clicking/dragging month cells (days), `C`, and the
 sidebar.
 
+**Draft preview.** While the dialog is open it publishes what saving would do (`src/store/draft.ts`):
+the resolved slots (`resolveSlots`) with label and project color, the days of a note in note mode, and
+for an edit the entry or note it replaces. The month, week and day views draw it where it would go —
+dashed blocks, lane chips, month chips, tinted days — and hide the replaced entry, so the selection
+stays in view and moves as the quick input or the days grid change.
+
+- An edit only previews once its time or day changes.
+- The dialog opens beside what it's about (`placeAwayFrom` in `src/actions.ts`: right or left of the
+  days or entry, whichever leaves them in view), over a lightly dimmed page.
+
 - The big input is parsed on every keystroke by `parseQuick` (`src/lib/quick.ts`): a duration ("8",
   "6.5", "1h 30m"), a time range ("9-17"), a project (full name, `#prefix`, or a leading first word),
   `$` for billable; the rest is the description. Recognized **tokens** are highlighted in the input

@@ -18,6 +18,7 @@ import {
   startOfMonth,
 } from '../lib/time.ts';
 import { saveEntry, useData } from '../store/data.ts';
+import { type DraftEntry, useDraft } from '../store/draft.ts';
 import { useMenuTargets } from '../store/menu.ts';
 import { Marquee, useMarquee } from './marquee.tsx';
 import { usePageTransition } from './pageTransition.ts';
@@ -80,6 +81,22 @@ export function MonthView() {
     return map;
   }, [entries]);
   const totals = useMemo(() => totalsByDay(entries, now), [entries, now]);
+
+  // What the open track dialog would save, in its days (an edited entry or note moves along).
+  const pending = useDraft();
+  const replaced = pending?.replaces ?? null;
+  const drafts = useMemo(() => {
+    const map = new Map<string, { entries: DraftEntry[]; note: boolean }>();
+    const on = (day: string) => {
+      let d = map.get(day);
+      if (!d) map.set(day, (d = { entries: [], note: false }));
+      return d;
+    };
+    for (const e of pending?.entries ?? []) on(e.day).entries.push(e);
+    for (const day of pending?.noteDays ?? []) on(day).note = true;
+    return map;
+  }, [pending]);
+  const draftColor = { '--c': pending?.color ?? 'var(--accent)' } as React.CSSProperties;
 
   const rowHeight = height / weeks.length || 120;
   const capacity = Math.max(1, Math.floor((rowHeight - CELL_HEAD - 6) / CHIP));
@@ -219,16 +236,18 @@ export function MonthView() {
                 {week.map((d, j) => {
                   const index = w * 7 + j;
                   const key = dayKey(d);
-                  const notes = notesByDay.get(key) ?? [];
-                  const list = byDay.get(key) ?? [];
-                  const room = Math.max(0, capacity - notes.length);
+                  const notes = (notesByDay.get(key) ?? []).filter((n) => n.id !== replaced);
+                  const list = (byDay.get(key) ?? []).filter((e) => e.id !== replaced);
+                  const draft = drafts.get(key);
+                  const drafted = (draft?.entries.length ?? 0) + (draft?.note ? 1 : 0);
+                  const room = Math.max(0, capacity - notes.length - drafted);
                   const overflow = list.length > room;
                   const visible = overflow ? list.slice(0, Math.max(0, room - 1)) : list;
                   const total = totals.get(key);
                   return (
                     <div
                       key={key}
-                      className={`mv-cell ${d.getMonth() !== date.getMonth() ? 'outside' : ''} ${isSameDay(d, now) ? 'today' : ''} ${dropKey === key ? 'drop' : ''} ${selected(index) ? 'selected' : ''}`}
+                      className={`mv-cell ${d.getMonth() !== date.getMonth() ? 'outside' : ''} ${isSameDay(d, now) ? 'today' : ''} ${dropKey === key ? 'drop' : ''} ${selected(index) || draft ? 'selected' : ''}`}
                       data-day={key}
                       data-index={index}
                       onDragOver={(e) => {
@@ -271,6 +290,24 @@ export function MonthView() {
                         )}
                         <span className="mv-cell-total">{total ? formatDuration(total) : ''}</span>
                       </div>
+                      {draft?.note && (
+                        <span className="note-chip draft" data-testid="draft-note">
+                          <StickyNote size={10} />
+                          <span>{pending!.label}</span>
+                        </span>
+                      )}
+                      {draft?.entries.map((e, k) => (
+                        <span
+                          key={`draft-${k}`}
+                          className="mv-chip draft"
+                          data-testid="draft-chip"
+                          style={draftColor}
+                        >
+                          <span className="dot" style={draftColor} />
+                          <span className="grow">{pending!.label}</span>
+                          <span className="d">{draftDuration(e, now)}</span>
+                        </span>
+                      ))}
                       {notes.map((n) => (
                         <button
                           key={n.id}
@@ -348,4 +385,10 @@ export function MonthView() {
       )}
     </div>
   );
+}
+
+/** A draft entry's length for its chip: its time range (up to now while running) or its hours. */
+function draftDuration(e: DraftEntry, now: number): string {
+  const ms = e.start === null ? e.duration : (e.end ?? Math.max(now, e.start)) - e.start;
+  return ms > 0 ? formatDuration(ms) : '–';
 }

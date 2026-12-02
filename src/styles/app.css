@@ -4042,3 +4042,62 @@ body {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* ——— The track dialog's draft, drawn behind it where it would go ——————————————————— */
+
+.overlay.light {
+  background: color-mix(in srgb, var(--overlay) 45%, transparent);
+}
+.overlay.place-left {
+  justify-content: flex-start;
+  padding-left: 28px;
+}
+.overlay.place-right {
+  justify-content: flex-end;
+  padding-right: 28px;
+}
+.tg-preview.draft {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow: hidden;
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--c) 85%, transparent);
+  background: color-mix(in srgb, var(--c) 18%, var(--bg-panel));
+  animation: draft-in 160ms ease-out;
+}
+.tg-preview.draft .label {
+  order: -1;
+  font-weight: 600;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tg-preview.draft .time {
+  color: var(--text-2);
+}
+.lane-chip.draft,
+.mv-chip.draft {
+  border: 1px dashed color-mix(in srgb, var(--c) 85%, transparent);
+  background: color-mix(in srgb, var(--c) 16%, var(--bg-panel));
+  animation: draft-in 160ms ease-out;
+}
+.note-chip.draft {
+  border: 1px dashed var(--note-text);
+  animation: draft-in 160ms ease-out;
+}
+@keyframes draft-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tg-preview.draft,
+  .lane-chip.draft,
+  .mv-chip.draft,
+  .note-chip.draft {
+    animation: none;
+  }
+}

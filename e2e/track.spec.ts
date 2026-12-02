@@ -465,3 +465,107 @@ test('N and C act on the day under the pointer', async ({ page }) => {
   await page.keyboard.press('n');
   await expect(dialog(page).getByTestId('note-day')).toContainText('2 Dec');
 });
+
+test('what the dialog would save is drawn behind it, and follows what you fill in', async ({
+  page,
+}) => {
+  await open(page, 'week');
+  await page.locator('.tg-scroll').evaluate((el) => (el.scrollTop = 7 * 56));
+  const grid = (await page.getByTestId('time-grid').boundingBox())!;
+  const col = grid.width / 7;
+  const y = (h: number) => grid.y + h * 56;
+  await page.mouse.move(grid.x + col * 0.5, y(9));
+  await page.mouse.down();
+  await page.mouse.move(grid.x + col * 0.5, y(11), { steps: 6 });
+  await page.mouse.up();
+
+  // The range stays in view behind the dialog — which opens beside it, not on top of it.
+  const draft = page.getByTestId('draft-block');
+  await expect(draft).toHaveCount(1);
+  await expect(draft).toContainText('09:00 – 11:00');
+  await expect(draft).toContainText('New entry');
+  const box = (await dialog(page).boundingBox())!;
+  expect(box.x).toBeGreaterThan(grid.x + col);
+
+  // It follows the quick input and the days grid.
+  await page.keyboard.type('Acme planning');
+  await expect(draft).toContainText('planning');
+  const slots = dialog(page).getByTestId('slot');
+  await slots.first().locator('[data-col="end"]').click();
+  await page.keyboard.type('12');
+  await page.keyboard.press('Enter');
+  await expect(draft).toContainText('09:00 – 12:00');
+  await dialog(page).getByRole('button', { name: 'Add day' }).click();
+  await expect(draft).toHaveCount(2);
+  await expect(
+    page.locator('.tg-day[data-day="2026-12-01"] [data-testid="draft-block"]'),
+  ).toHaveCount(1);
+
+  // Gone when the dialog closes.
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(draft).toHaveCount(0);
+});
+
+test('the month view keeps the picked days and shows the hours going into them', async ({
+  page,
+}) => {
+  await open(page, 'month');
+  const a = (await page.locator('.mv-cell[data-day="2026-12-07"]').boundingBox())!;
+  const b = (await page.locator('.mv-cell[data-day="2026-12-08"]').boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height - 15);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height - 15, { steps: 6 });
+  await page.mouse.up();
+  const chips = page.getByTestId('draft-chip');
+  await expect(chips).toHaveCount(2);
+  await expect(chips.first()).toContainText('–'); // how long? not yet
+  await expect(page.locator('.mv-cell[data-day="2026-12-07"]')).toHaveClass(/selected/);
+  await page.keyboard.type('7.5 Workshop');
+  await expect(chips.first()).toHaveText(/Workshop\s*7:30/);
+
+  // Note mode previews a note on those days instead.
+  await dialog(page).getByRole('button', { name: 'Private note' }).click();
+  await expect(page.getByTestId('draft-note')).toHaveCount(2);
+  await expect(chips).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('draft-note')).toHaveCount(0);
+});
+
+test('editing an entry’s time moves it in the background before saving', async ({
+  page,
+  request,
+}) => {
+  await seed(request, {
+    upsertEntries: [
+      {
+        id: 'e1',
+        description: 'Review',
+        note: '',
+        projectId: 'acme',
+        day: '2026-12-01',
+        start: Date.parse('2026-12-01T10:00:00+01:00'),
+        end: Date.parse('2026-12-01T11:00:00+01:00'),
+        duration: 3_600_000,
+        billable: false,
+        locked: false,
+        createdAt: 0,
+        updatedAt: 0,
+      },
+    ],
+  });
+  await open(page, 'week');
+  const entry = page.locator('.view [data-entry-id="e1"]');
+  await entry.click();
+  await expect(page.getByTestId('draft-block')).toHaveCount(0); // just opened: nothing moves yet
+  const slot = dialog(page).getByTestId('slot');
+  await slot.locator('[data-col="start"]').click();
+  await page.keyboard.type('9');
+  await page.keyboard.press('Enter');
+  await expect(entry).toHaveCount(0); // hidden while its new place is previewed
+  await expect(page.getByTestId('draft-block')).toHaveCount(1);
+  await expect(page.getByTestId('draft-block')).toContainText('09:00 – 11:00');
+  await expect(page.getByTestId('draft-block')).toContainText('Review');
+  await page.keyboard.press('Escape');
+  await expect(entry).toBeVisible();
+});

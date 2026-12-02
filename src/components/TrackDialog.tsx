@@ -35,9 +35,10 @@ import {
   updateEntry,
   useData,
 } from '../store/data.ts';
+import { type Draft, showDraft } from '../store/draft.ts';
 import { lastUsed, remember } from '../store/memory.ts';
 import { toast } from '../store/toasts.ts';
-import { closeDialog, type TrackInit, ui } from '../store/ui.ts';
+import { closeDialog, type DialogPlace, type TrackInit, ui } from '../store/ui.ts';
 import { DatePicker } from './DatePicker.tsx';
 import { Modal } from './Modal.tsx';
 import { type CellWrite, SlotGrid, type SlotRow } from './SlotGrid.tsx';
@@ -88,7 +89,7 @@ function nextRow(rows: SlotRow[]): SlotRow {
  * The big input understands "8", "Huma 6.5 design review", "9-17", "Note: …" (src/lib/quick.ts);
  * recognized parts light up in the input and in the pills below. A time range per day is optional.
  */
-export function TrackDialog({ init }: { init: TrackInit }) {
+export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPlace }) {
   const projects = useData((s) => s.projects);
   const projectList = useProjectList();
   const editing: Entry | null = init.kind === 'entry' ? init.entry : null;
@@ -186,6 +187,59 @@ export function TrackDialog({ init }: { init: TrackInit }) {
     r.error ? null : r.start !== null && r.end === null ? now - r.start : r.duration,
   );
   const sameDuration = durations.every((d) => d !== null && d === durations[0]);
+
+  // ——— A preview of what would be saved, drawn behind the dialog (src/store/draft.ts) ——————
+
+  const preview = useMemo((): Draft | null => {
+    if (mode === 'note') {
+      if (editing && noteTarget === 'entry') return null; // an entry's own note: nothing moves
+      const days = [...new Set(editing ? [editing.day] : slots.map((s) => s.day))].sort();
+      if (editingNote && days.join() === editingNote.days.join()) return null;
+      return {
+        entries: [],
+        noteDays: days,
+        label: noteText.trim().split('\n')[0] || 'New note',
+        color: null,
+        replaces: editingNote?.id ?? null,
+      };
+    }
+    if (readOnly) return null;
+    const entries = resolved.map((r) => ({
+      day: r.day,
+      start: r.start,
+      end: r.end,
+      duration: r.error ? 0 : r.duration,
+    }));
+    if (editing) {
+      const [r] = entries;
+      const unchanged =
+        r.day === editing.day &&
+        r.start === editing.start &&
+        r.end === editing.end &&
+        r.duration === editing.duration;
+      if (unchanged) return null; // just looking at it: keep the entry as it is
+    }
+    return {
+      entries,
+      noteDays: [],
+      label: description.trim() || project?.name || 'New entry',
+      color: project?.color ?? null,
+      replaces: editing?.id ?? null,
+    };
+  }, [
+    mode,
+    editing,
+    noteTarget,
+    slots,
+    editingNote,
+    noteText,
+    readOnly,
+    resolved,
+    description,
+    project,
+  ]);
+  useEffect(() => showDraft(preview), [preview]);
+  useEffect(() => () => showDraft(null), []);
 
   // ——— Handlers ————————————————————————————————————————————————————————————
 
@@ -384,7 +438,7 @@ export function TrackDialog({ init }: { init: TrackInit }) {
   // ——— Render ——————————————————————————————————————————————————————————————
 
   return (
-    <Modal onClose={closeDialog} label={title}>
+    <Modal onClose={closeDialog} label={title} place={place} light>
       <div
         className="track"
         onKeyDown={(e) => {

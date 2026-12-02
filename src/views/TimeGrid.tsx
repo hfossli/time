@@ -31,6 +31,7 @@ import {
 } from '../lib/time.ts';
 import { useCalendarEvents, useCalendars } from '../store/calendars.ts';
 import { saveEntry, useData } from '../store/data.ts';
+import { type Draft, useDraft } from '../store/draft.ts';
 import { step } from '../store/ui.ts';
 import { useMenuTargets } from '../store/menu.ts';
 import { Marquee, useMarquee } from './marquee.tsx';
@@ -90,6 +91,14 @@ export function TimeGrid({ days }: { days: Date[] }) {
   const entries = useEntriesIn(range, now);
   const notesByDay = useNotesByDay(days);
   const calendar = useCalendarLayer(range, now);
+  // What the open track dialog would save, drawn where it would go (an edited entry moves along).
+  const pending = useDraft();
+  const replaced = pending?.replaces ?? null;
+  const drafts = useMemo(() => draftOnDays(pending, days, now), [pending, days, now]);
+  const listed = useMemo(
+    () => (replaced ? entries.filter((e) => e.id !== replaced) : entries),
+    [entries, replaced],
+  );
   const menuTargets = useMenuTargets();
   const marquee = useMarquee(marqueeMenu);
   const picked = (id: string) => menuTargets.includes(id) || marquee.isHit(id);
@@ -139,12 +148,12 @@ export function TimeGrid({ days }: { days: Date[] }) {
   };
 
   // Entries with a time of day go in the hour grid; the rest ("8h") in the lane under the headers.
-  const timed = useMemo(() => entries.filter(isTimed), [entries]);
+  const timed = useMemo(() => listed.filter(isTimed), [listed]);
   const untimedByDay = useMemo(() => {
     const map = new Map<string, Entry[]>();
-    for (const e of entries) if (e.start === null) map.set(e.day, [...(map.get(e.day) ?? []), e]);
+    for (const e of listed) if (e.start === null) map.set(e.day, [...(map.get(e.day) ?? []), e]);
     return map;
-  }, [entries]);
+  }, [listed]);
   const [laneDrop, setLaneDrop] = useState<string | null>(null);
 
   const shown = useMemo(() => {
@@ -197,7 +206,11 @@ export function TimeGrid({ days }: { days: Date[] }) {
     }
     return map;
   }, [calendar.byDay]);
-  const hasLane = notesByDay.size > 0 || untimedByDay.size > 0 || allDayByDay.size > 0;
+  const hasLane =
+    notesByDay.size > 0 ||
+    untimedByDay.size > 0 ||
+    allDayByDay.size > 0 ||
+    [...drafts.values()].some((d) => d.untimed.length > 0 || d.note);
 
   // Scroll to the start of the working day (earliest entry, 08:00 or now) — once per visible range.
   const rangeKey = `${dayKey(days[0])}+${days.length}`;
@@ -393,7 +406,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
               return (
                 <div
                   key={i}
-                  className={`tg-dayhead ${i === todayIndex ? 'today' : ''} ${headSelected(i) ? 'selected' : ''}`}
+                  className={`tg-dayhead ${i === todayIndex ? 'today' : ''} ${headSelected(i) || drafts.has(dayKey(d)) ? 'selected' : ''}`}
                   title="Track time on this day — drag across days to track several"
                   data-day={dayKey(d)}
                 >
@@ -445,19 +458,38 @@ export function TimeGrid({ days }: { days: Date[] }) {
                       <span>{ev.title || 'Busy'}</span>
                     </span>
                   ))}
-                  {(notesByDay.get(key) ?? []).map((n) => (
-                    <button
-                      key={n.id}
-                      className={`note-chip ${picked(n.id) ? 'menu-target' : ''}`}
-                      data-note-id={n.id}
-                      onClick={() => editNote(n)}
-                      onContextMenu={(e) => noteMenu(e, n)}
-                      title={n.text}
-                    >
+                  {drafts.get(key)?.note && (
+                    <span className="note-chip draft" data-testid="draft-note">
                       <StickyNote size={10} />
-                      <span>{n.text}</span>
-                    </button>
+                      <span>{pending!.label}</span>
+                    </span>
+                  )}
+                  {drafts.get(key)?.untimed.map((ms, j) => (
+                    <span
+                      key={`draft-${j}`}
+                      className="lane-chip draft"
+                      data-testid="draft-chip"
+                      style={{ '--c': pending!.color ?? 'var(--accent)' } as React.CSSProperties}
+                    >
+                      <span className="grow">{pending!.label}</span>
+                      <span className="d">{ms ? formatDuration(ms, 'short') : 'how long?'}</span>
+                    </span>
                   ))}
+                  {(notesByDay.get(key) ?? [])
+                    .filter((n) => n.id !== replaced)
+                    .map((n) => (
+                      <button
+                        key={n.id}
+                        className={`note-chip ${picked(n.id) ? 'menu-target' : ''}`}
+                        data-note-id={n.id}
+                        onClick={() => editNote(n)}
+                        onContextMenu={(e) => noteMenu(e, n)}
+                        title={n.text}
+                      >
+                        <StickyNote size={10} />
+                        <span>{n.text}</span>
+                      </button>
+                    ))}
                   {(untimedByDay.get(key) ?? []).map((e) => {
                     const p = e.projectId ? projects.get(e.projectId) : undefined;
                     return (
@@ -575,6 +607,25 @@ export function TimeGrid({ days }: { days: Date[] }) {
                       </div>
                     );
                   })}
+                  {drafts.get(dayKey(day))?.timed.map((seg, j) => (
+                    <div
+                      key={`draft-${j}`}
+                      className="tg-preview draft"
+                      data-testid="draft-block"
+                      style={
+                        {
+                          '--c': pending!.color ?? 'var(--accent)',
+                          top: (minutesOfDay(seg.start) / 60) * HOUR_PX,
+                          height: Math.max(((seg.end - seg.start) / 3_600_000) * HOUR_PX - 1, 13),
+                        } as React.CSSProperties
+                      }
+                    >
+                      <span className="time">
+                        {formatTime(seg.start)} – {formatTime(seg.end)}
+                      </span>
+                      <span className="label">{pending!.label}</span>
+                    </div>
+                  ))}
                   {create && inCreate(i) && <CreatePreview drag={create} />}
                   {i === todayIndex && (
                     <div className="tg-now" style={{ top: (minutesOfDay(now) / 60) * HOUR_PX }} />
@@ -589,6 +640,36 @@ export function TimeGrid({ days }: { days: Date[] }) {
       <div className="page-ghost" ref={ghostLayer} />
     </div>
   );
+}
+
+/** The track dialog's draft on each of `days`: timed parts (clipped to the day), untimed hours, a note. */
+function draftOnDays(preview: Draft | null, days: Date[], now: number) {
+  const byDay = new Map<
+    string,
+    { timed: { start: number; end: number }[]; untimed: number[]; note: boolean }
+  >();
+  if (!preview) return byDay;
+  const visible = new Set(days.map(dayKey));
+  const on = (day: string) => {
+    let d = byDay.get(day);
+    if (!d) byDay.set(day, (d = { timed: [], untimed: [], note: false }));
+    return d;
+  };
+  for (const e of preview.entries) {
+    if (e.start === null) {
+      if (visible.has(e.day)) on(e.day).untimed.push(e.duration);
+      continue;
+    }
+    const end = e.end ?? Math.max(now, e.start + 15 * MINUTE); // running: up to now
+    for (const d of days) {
+      const from = d.getTime();
+      const to = addDays(d, 1).getTime();
+      if (e.start < to && end > from)
+        on(dayKey(d)).timed.push({ start: Math.max(e.start, from), end: Math.min(end, to) });
+    }
+  }
+  for (const day of preview.noteDays) if (visible.has(day)) on(day).note = true;
+  return byDay;
 }
 
 function CreatePreview({ drag }: { drag: Extract<Drag, { kind: 'create' }> }) {

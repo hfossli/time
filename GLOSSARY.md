@@ -102,6 +102,9 @@ their project's sidebar row and a toast offers **Clear filter** (`src/filterNoti
 **Track dialog** (`TrackDialog`) — The one dialog for adding or editing time (and private notes). Opened
 by tapping a day header, dragging in the calendar, clicking a month cell, or `C`.
 
+**Draft** (draft preview, `src/store/draft.ts`) — What the open track dialog would save, drawn dashed in
+the month, week and day views behind it (an edited entry moves there). The dialog opens beside it.
+
 **Quick entry** — The dialog's big input ("8 hours"). Understands a duration (`8`, `6.5`, `1h 30m`), a
 time range (`9-17`), a project (`Huma`, `#hu`), `$` for billable and `Note:`; the rest is the
 description. Parsed by `parseQuick`.

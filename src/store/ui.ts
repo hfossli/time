@@ -35,8 +35,15 @@ export type TrackInit =
   | { kind: 'entry'; entry: Entry; mode?: 'entry' | 'note' }
   | { kind: 'note'; note: Note };
 
+export type DialogPlace = 'center' | 'left' | 'right';
+
 export type Dialog =
-  | { kind: 'track'; init: TrackInit }
+  | {
+      kind: 'track';
+      init: TrackInit;
+      /** The side the dialog opens on, to leave what it's about in view (see `placeAwayFrom`). */
+      place?: DialogPlace;
+    }
   | { kind: 'project'; projectId: string | null }
   | { kind: 'calendar'; calendarId: string | null }
   | { kind: 'palette' }

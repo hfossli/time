@@ -471,3 +471,19 @@ test('reports: accumulated hours this month (light)', async ({ page }) => {
     animations: 'disabled',
   });
 });
+
+test('track dialog beside the preview of what it would save (week)', async ({ page }) => {
+  await open(page, 'week');
+  await page.keyboard.press(']');
+  await expect(page.locator('.page-ghost > *')).toHaveCount(0);
+  await page.locator('.tg-scroll').evaluate((el) => (el.scrollTop = 7 * 56));
+  const grid = (await page.getByTestId('time-grid').boundingBox())!;
+  const col = grid.width / 7;
+  await page.mouse.move(grid.x + col * 0.5, grid.y + 9 * 56);
+  await page.mouse.down();
+  await page.mouse.move(grid.x + col * 1.5, grid.y + 15.5 * 56, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.type('Acme onsite workshop');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'screenshots/track-draft-week-dark.png', animations: 'disabled' });
+});
