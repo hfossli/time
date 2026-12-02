@@ -105,6 +105,38 @@ test('drag 9–17 across three days in the week view', async ({ page, request })
   ]);
 });
 
+test('a drag snaps to the nearest 15-minute line at both ends; a click takes the slot clicked in', async ({
+  page,
+}) => {
+  await open(page, 'week');
+  await page.locator('.tg-scroll').evaluate((el) => (el.scrollTop = 7 * 56));
+  const grid = (await page.getByTestId('time-grid').boundingBox())!;
+  const x = grid.x + grid.width / 14; // Monday
+  const y = (h: number, m = 0) => grid.y + ((h * 60 + m) / 60) * 56;
+  const slot = dialog(page).getByTestId('slot');
+  const expectRange = async (start: string, end: string) => {
+    await expect(slot.locator('[data-col="start"]')).toHaveText(start);
+    await expect(slot.locator('[data-col="end"]')).toHaveText(end);
+    await page.keyboard.press('Escape');
+  };
+  const drag = async (from: number, to: number) => {
+    await page.mouse.move(x, from);
+    await page.mouse.down();
+    await page.mouse.move(x, to, { steps: 6 });
+    await page.mouse.up();
+  };
+
+  await drag(y(9) - 3, y(10) + 3); // pressed just above 09:00
+  await expectRange('09:00', '10:00');
+  await drag(y(9) + 3, y(10) - 3); // …or just below
+  await expectRange('09:00', '10:00');
+  await drag(y(10) + 3, y(9) - 3); // upwards
+  await expectRange('09:00', '10:00');
+
+  await page.mouse.click(x, y(9) - 3); // a click inside 08:45–09:00
+  await expectRange('08:45', '09:45');
+});
+
 test('drag across day headers, then type a range that applies to every day', async ({
   page,
   request,

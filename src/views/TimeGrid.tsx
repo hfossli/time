@@ -13,6 +13,7 @@ import {
 import { useEntriesIn, useNow } from '../hooks.ts';
 import { calendarStatus, type CalendarStatus, eventsByDay } from '../lib/calendar.ts';
 import { isMissingDuration, isTimed } from '../lib/entry.ts';
+import { createSpan, snapMinutes } from '../lib/grid.ts';
 import { layoutIntervals } from '../lib/layout.ts';
 import { createWheelStepper } from '../lib/wheel.ts';
 import { entryEnd, totalsByDay } from '../lib/stats.ts';
@@ -36,7 +37,6 @@ import { Marquee, useMarquee } from './marquee.tsx';
 import { usePageTransition } from './pageTransition.ts';
 
 const HOUR_PX = 56;
-const SNAP = 15;
 const MIN_MINUTES = 15;
 
 type Timed = Entry & { start: number };
@@ -47,11 +47,10 @@ type Drag =
       kind: 'create';
       day0: number;
       day1: number;
-      anchor: number;
+      /** Minutes of the day where it was pressed and where the pointer is, unsnapped (`createSpan`). */
+      point: number;
       current: number;
       moved: boolean;
-      /** Where it started, not snapped (a click inside a calendar event tracks that event). */
-      point: number;
     }
   | {
       kind: 'move' | 'resize-start' | 'resize-end';
@@ -64,7 +63,7 @@ type Drag =
       preview: Timed;
     };
 
-const snap = (min: number) => Math.round(min / SNAP) * SNAP;
+const snap = (min: number) => snapMinutes(min);
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** Notes on each day of `days`. */
@@ -280,15 +279,13 @@ export function TimeGrid({ days }: { days: Date[] }) {
         preview: entry,
       });
     } else {
-      const slot = Math.floor(minutes / SNAP) * SNAP;
       update({
         kind: 'create',
         day0: day,
         day1: day,
-        anchor: slot,
-        current: slot,
-        moved: false,
         point: minutes,
+        current: minutes,
+        moved: false,
       });
     }
   };
@@ -298,12 +295,11 @@ export function TimeGrid({ days }: { days: Date[] }) {
     if (!d) return;
     const { day, minutes } = pointerAt(e.clientX, e.clientY);
     if (d.kind === 'create') {
-      const current = snap(minutes);
       update({
         ...d,
         day1: day,
-        current,
-        moved: d.moved || current !== d.anchor || day !== d.day0,
+        current: minutes,
+        moved: d.moved || snap(minutes) !== snap(d.point) || day !== d.day0,
       });
       return;
     }
@@ -347,7 +343,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
         );
         if (meeting) return trackEvent(meeting);
       }
-      const [lo, hi] = createSpan(d);
+      const [lo, hi] = createSpan(d.point, d.current);
       const [first, last] = [Math.min(d.day0, d.day1), Math.max(d.day0, d.day1)];
       track(days.slice(first, last + 1), { start: lo, end: hi });
       return;
@@ -595,15 +591,8 @@ export function TimeGrid({ days }: { days: Date[] }) {
   );
 }
 
-/** Minutes [start, end] of a create drag: a plain click makes one hour. */
-function createSpan(d: Extract<Drag, { kind: 'create' }>): [number, number] {
-  if (d.anchor === d.current) return [d.anchor, Math.min(d.anchor + 60, 1440)];
-  const lo = Math.min(d.anchor, d.current);
-  return [lo, Math.max(d.anchor, d.current, lo + MIN_MINUTES)];
-}
-
 function CreatePreview({ drag }: { drag: Extract<Drag, { kind: 'create' }> }) {
-  const [lo, hi] = createSpan(drag);
+  const [lo, hi] = createSpan(drag.point, drag.current);
   return (
     <div
       className="tg-preview"

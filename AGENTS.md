@@ -29,6 +29,7 @@
 | `src/lib/calendar.ts`, `src/store/calendars.ts`         | Is a meeting tracked, events by day, project from title; calendar queries (`CalendarDialog`, sidebar)    |
 | `src/components/CalendarDrop.tsx`                       | Drop an .ics file anywhere to import a calendar (a newer export updates it)                              |
 | `src/lib/time.ts`, `parse.ts`, `stats.ts`, `layout.ts`  | Calendar math, forgiving input parsing, totals, overlapping blocks                                       |
+| `src/lib/grid.ts`                                       | The hour grid's 15-minute snapping and what a click or drag tracks                                       |
 | `src/store/data.ts`                                     | TanStack Query client + snapshot query, `commit` (optimistic, ordered, undoable changes), domain actions |
 | `src/store/api.ts`                                      | Typed Hono RPC client (`hono/client`)                                                                    |
 | `src/store/ui.ts`                                       | View, date, dialogs, preferences (localStorage)                                                          |
