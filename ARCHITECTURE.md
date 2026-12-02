@@ -168,7 +168,8 @@ sidebar.
   (`src/lib/layout.ts`), and a **lane** under the day headers for notes and untimed entries (drag an
   untimed entry to another day), pointer interactions: drag on empty space to create (across days too), drag a
   block to move, drag top/bottom edge to resize, 15-minute snapping (`src/lib/grid.ts`: a drag runs
-  between the lines nearest where it was pressed and where it is; a click takes the slot clicked in). Day adds a summary side panel with
+  between the lines nearest where it was pressed and where it is; a click makes an hour from the
+  nearest line). Day adds a summary side panel with
   notes.
 - **Table** (`src/views/TableView.tsx`): a spreadsheet of a week, month, year, everything, or a
   **custom** period (`ui.tableRange`, picked in `RangeDialog` — the Reports period picker in a dialog;

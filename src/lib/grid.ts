@@ -8,15 +8,15 @@ export const snapMinutes = (minutes: number, step = SNAP) => Math.round(minutes 
 
 /**
  * The minutes `[start, end]` a create gesture tracks, from where it was pressed to where the pointer
- * is (unsnapped minutes). A drag runs between the grid lines nearest those two points — pressing just
- * above 09:00 starts at 09:00, just as pressing just below does. A click (both points nearest the same
- * line) makes an hour from the top of the slot clicked in.
+ * is (unsnapped minutes). Everything goes to the nearest grid line — pressing just above 09:00 is
+ * 09:00, just as pressing just below is — from the moment it's pressed: a drag runs between the two
+ * lines, a click (both points nearest the same line) makes an hour from it.
  */
 export function createSpan(from: number, to: number, step = SNAP): [number, number] {
   const a = snapMinutes(from, step);
   const b = snapMinutes(to, step);
   if (a === b) {
-    const start = Math.min(Math.floor(from / step) * step, DAY - step);
+    const start = Math.min(a, DAY - step);
     return [start, Math.min(start + 60, DAY)];
   }
   return [Math.min(a, b), Math.max(a, b)];

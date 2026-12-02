@@ -19,9 +19,10 @@ describe('hour grid', () => {
     expect(createSpan(at(8, 59), at(9, 16))).toEqual([at(9), at(9, 15)]);
   });
 
-  it('makes an hour from the slot clicked in when the pointer stays at the same line', () => {
-    expect(createSpan(at(8, 59), at(8, 59))).toEqual([at(8, 45), at(9, 45)]);
+  it('makes an hour from the nearest line on a click — the same line a drag would start at', () => {
+    expect(createSpan(at(8, 59), at(8, 59))).toEqual([at(9), at(10)]);
     expect(createSpan(at(9, 5), at(9, 2))).toEqual([at(9), at(10)]);
+    expect(createSpan(at(8, 50), at(8, 50))).toEqual([at(8, 45), at(9, 45)]);
     expect(createSpan(at(23, 50), at(23, 50))).toEqual([at(23, 45), at(24)]);
     expect(createSpan(at(24), at(24))).toEqual([at(23, 45), at(24)]);
   });

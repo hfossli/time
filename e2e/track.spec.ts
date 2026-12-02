@@ -105,9 +105,7 @@ test('drag 9–17 across three days in the week view', async ({ page, request })
   ]);
 });
 
-test('a drag snaps to the nearest 15-minute line at both ends; a click takes the slot clicked in', async ({
-  page,
-}) => {
+test('pressing, dragging and clicking all snap to the nearest 15-minute line', async ({ page }) => {
   await open(page, 'week');
   await page.locator('.tg-scroll').evaluate((el) => (el.scrollTop = 7 * 56));
   const grid = (await page.getByTestId('time-grid').boundingBox())!;
@@ -126,14 +124,21 @@ test('a drag snaps to the nearest 15-minute line at both ends; a click takes the
     await page.mouse.up();
   };
 
-  await drag(y(9) - 3, y(10) + 3); // pressed just above 09:00
+  // The preview starts at 09:00 the moment it's pressed just above 09:00.
+  await page.mouse.move(x, y(9) - 3);
+  await page.mouse.down();
+  await expect(page.locator('.tg-preview')).toHaveText('09:00 – 10:00');
+  await page.mouse.move(x, y(10) + 3, { steps: 6 });
+  await page.mouse.up();
   await expectRange('09:00', '10:00');
   await drag(y(9) + 3, y(10) - 3); // …or just below
   await expectRange('09:00', '10:00');
   await drag(y(10) + 3, y(9) - 3); // upwards
   await expectRange('09:00', '10:00');
 
-  await page.mouse.click(x, y(9) - 3); // a click inside 08:45–09:00
+  await page.mouse.click(x, y(9) - 3); // a click just above 09:00
+  await expectRange('09:00', '10:00');
+  await page.mouse.click(x, y(8, 50)); // nearer 08:45
   await expectRange('08:45', '09:45');
 });
 
