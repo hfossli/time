@@ -112,6 +112,12 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
     error       TEXT                        -- why the last fetch failed; null when it worked
   );
   `,
+  // 8: calendars imported from an .ics file (dropped or chosen), updated by importing a newer export.
+  `
+  ALTER TABLE calendars ADD COLUMN source TEXT NOT NULL DEFAULT 'url'; -- 'url' (subscribed) or 'file'
+  ALTER TABLE calendars ADD COLUMN file_name TEXT; -- imported: the file's name
+  ALTER TABLE calendars ADD COLUMN feed_name TEXT; -- imported: X-WR-CALNAME, to recognize a newer export
+  `,
 ];
 
 export type Db = DatabaseSync;

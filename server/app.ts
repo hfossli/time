@@ -10,6 +10,7 @@ import {
   addCalendar,
   calendarEvents,
   deleteCalendar,
+  importCalendar,
   listCalendars,
   refreshCalendars,
   updateCalendar,
@@ -25,6 +26,7 @@ import {
   ValidationError,
 } from './repo.ts';
 import {
+  calendarImport,
   calendarInput,
   calendarPatch,
   changeInput,
@@ -68,6 +70,9 @@ export function createApp(db: Db, options: AppOptions = {}) {
     .get('/calendars', (c) => c.json(listCalendars(db)))
     .post('/calendars', requireJson, zValidator('json', calendarInput, invalid), async (c) =>
       c.json(await addCalendar(db, c.req.valid('json'))),
+    )
+    .post('/calendars/import', requireJson, zValidator('json', calendarImport, invalid), (c) =>
+      c.json(importCalendar(db, c.req.valid('json'))),
     )
     .post('/calendars/refresh', async (c) => {
       await refreshCalendars(db, { force: true });

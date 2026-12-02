@@ -157,7 +157,7 @@ export function CommandPalette() {
       {
         id: 'calendar',
         group: 'View',
-        label: 'Subscribe to a calendar (see what isn’t tracked)',
+        label: 'Add a calendar: subscribe or import .ics (see what isn’t tracked)',
         icon: CalendarPlus,
         run: () => openDialog({ kind: 'calendar', calendarId: null }),
       },

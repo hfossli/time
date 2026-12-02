@@ -112,10 +112,14 @@ export interface Calendar {
   color: string;
   /** Hidden calendars stay subscribed but aren't shown. */
   hidden: boolean;
-  /** Where the feed comes from, e.g. `calendar.google.com`. */
+  /** `url`: subscribed to an iCal address. `file`: imported from an .ics file (dropped or chosen). */
+  source: 'url' | 'file';
+  /** Where the feed comes from, e.g. `calendar.google.com` ('' for files). */
   host: string;
+  /** Imported calendars: the name of the file last imported. */
+  fileName: string | null;
   createdAt: number;
-  /** Last successful fetch (epoch ms), or null. */
+  /** Last successful fetch or import (epoch ms), or null. */
   fetchedAt: number | null;
   /** Why the last fetch failed, or null when it worked. */
   error: string | null;

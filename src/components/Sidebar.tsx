@@ -164,8 +164,8 @@ export function Sidebar() {
         <span>Calendars</span>
         <button
           className="btn icon sm"
-          title="Subscribe to a calendar"
-          aria-label="Subscribe to a calendar"
+          title="Add a calendar: subscribe, or import an .ics file"
+          aria-label="Add a calendar"
           onClick={() => openDialog({ kind: 'calendar', calendarId: null })}
         >
           <Plus size={14} />

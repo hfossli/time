@@ -73,6 +73,19 @@ export const calendarInput = z.object({
   color: color.optional(),
 });
 
+/** Importing an .ics file: its text and name; `calendarId` replaces that imported calendar. */
+export const calendarImport = z.object({
+  ics: z
+    .string()
+    .min(1, 'the file is empty')
+    .max(30 * 1024 * 1024, 'the file is too large'),
+  fileName: z.string().trim().min(1).max(255),
+  calendarId: z.string().max(64).optional(),
+  /** For a new calendar; otherwise the calendar's own name in the file. */
+  name: z.string().trim().max(200).optional(),
+  color: color.optional(),
+});
+
 export const calendarPatch = z.object({
   /** A new address; blank keeps the current one. */
   url: z.string().max(4000).optional(),

@@ -32,6 +32,17 @@ export const api = {
   ) => unwrap<Calendar>(await client.api.calendars[':id'].$patch({ param: { id }, json })),
   deleteCalendar: async (id: string) =>
     unwrap<{ ok: true }>(await client.api.calendars[':id'].$delete({ param: { id } })),
+  /** Imports an .ics file's text; a newer export of an imported calendar replaces it. */
+  importCalendar: async (json: {
+    ics: string;
+    fileName: string;
+    calendarId?: string;
+    name?: string;
+    color?: string;
+  }) =>
+    unwrap<{ calendar: Calendar; created: boolean; events: number }>(
+      await client.api.calendars.import.$post({ json }),
+    ),
   refreshCalendars: async () => unwrap<Calendar[]>(await client.api.calendars.refresh.$post()),
   /** Events in the days `[from, to)`. */
   calendarEvents: async (from: string, to: string) =>

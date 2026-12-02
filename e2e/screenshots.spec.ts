@@ -436,3 +436,15 @@ test('table: a custom period picked in the period picker', async ({ page }) => {
     animations: 'disabled',
   });
 });
+
+test('calendar: dropping an exported .ics file', async ({ page }) => {
+  await open(page, 'week');
+  const dataTransfer = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['BEGIN:VCALENDAR'], 'work.ics', { type: 'text/calendar' }));
+    return transfer;
+  });
+  await page.locator('.view').dispatchEvent('dragenter', { dataTransfer });
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: 'screenshots/calendar-drop-dark.png', animations: 'disabled' });
+});

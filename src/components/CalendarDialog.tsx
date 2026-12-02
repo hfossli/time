@@ -1,8 +1,9 @@
-import { CalendarDays, Check, RefreshCw, ShieldCheck, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { CalendarDays, Check, FileUp, RefreshCw, ShieldCheck, Trash2, X } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { PROJECT_COLORS } from '../../shared/types.ts';
 import { useNow } from '../hooks.ts';
 import {
+  importCalendarFiles,
   refreshCalendarFeeds,
   saveCalendar,
   subscribeCalendar,
@@ -23,7 +24,10 @@ const ago = (ms: number) => {
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** Subscribe to a calendar by its iCal address, or edit / remove one. */
+/**
+ * Add a calendar — subscribe by its iCal address, or import an .ics file — or edit / remove one.
+ * An imported calendar is updated by importing (or dropping) a newer export.
+ */
 export function CalendarDialog({ calendarId }: { calendarId: string | null }) {
   const calendars = useCalendars();
   const existing = calendarId ? calendars.find((c) => c.id === calendarId) : undefined;
@@ -35,6 +39,20 @@ export function CalendarDialog({ calendarId }: { calendarId: string | null }) {
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const isFile = existing?.source === 'file';
+
+  /** Imports the chosen file: a new calendar, or a newer export of this one. */
+  const importFile = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setBusy(true);
+    const imported = await importCalendarFiles(
+      [...files],
+      existing ? { calendarId: existing.id } : { name: name.trim() || undefined, color },
+    );
+    setBusy(false);
+    if (imported > 0) closeDialog();
+  };
 
   const save = async () => {
     setBusy(true);
@@ -69,11 +87,11 @@ export function CalendarDialog({ calendarId }: { calendarId: string | null }) {
   };
 
   return (
-    <Modal onClose={closeDialog} label={existing ? 'Edit calendar' : 'Subscribe to a calendar'}>
+    <Modal onClose={closeDialog} label={existing ? 'Edit calendar' : 'Add a calendar'}>
       <div className="dialog-head">
         <span className="crumb">
           <CalendarDays size={12} />
-          {existing ? 'Edit calendar' : 'Subscribe to a calendar'}
+          {existing ? 'Edit calendar' : 'Add a calendar'}
         </span>
         <span className="spacer" />
         <button className="btn icon sm" onClick={closeDialog} aria-label="Close">
@@ -87,51 +105,98 @@ export function CalendarDialog({ calendarId }: { calendarId: string | null }) {
         }}
       >
         <div className="dialog-body cal-dialog">
-          <label className="cal-label" htmlFor="calendar-url">
-            {existing ? 'iCal address' : 'Paste the calendar’s iCal address'}
-          </label>
-          <textarea
-            id="calendar-url"
-            className="input cal-url"
-            autoFocus
-            rows={2}
-            spellCheck={false}
-            placeholder={
-              existing
-                ? `From ${existing.host} — paste a new address to replace it`
-                : 'https://calendar.google.com/calendar/ical/…/basic.ics'
-            }
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                void save();
-              }
-            }}
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".ics,.ical,text/calendar"
+            hidden
+            data-testid="calendar-file"
+            onChange={(e) => void importFile(e.target.files)}
           />
-          <details className="cal-help" open={!existing}>
-            <summary>Where do I find it?</summary>
-            <ul>
-              <li>
-                <b>Google Calendar</b>: Settings → your calendar (under “Settings for my calendars”)
-                → <i>Integrate calendar</i> → <i>Secret address in iCal format</i>.
-              </li>
-              <li>
-                <b>Outlook / Microsoft 365</b>: Settings → Calendar → Shared calendars →{' '}
-                <i>Publish a calendar</i> → the ICS link.
-              </li>
-              <li>
-                <b>iCloud</b>: share the calendar as a <i>Public Calendar</i> and copy its webcal://
-                link.
-              </li>
-            </ul>
-          </details>
-          <p className="cal-secret">
-            <ShieldCheck size={13} />
-            The address works like a password. It’s kept only in your local database and only sent
-            to the calendar’s own server. Events you declined are left out.
-          </p>
+          {isFile ? (
+            <div className="cal-file-info">
+              <p>
+                Imported from <b>{existing.fileName}</b>
+                {existing.fetchedAt ? `, ${ago(now - existing.fetchedAt)}` : ''}. Export a newer
+                copy from your calendar and drop it anywhere in the app to update it — or choose it
+                here.
+              </p>
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={busy}
+                onClick={() => fileInput.current?.click()}
+              >
+                <FileUp size={14} />
+                Import a newer export…
+              </button>
+            </div>
+          ) : (
+            <>
+              <label className="cal-label" htmlFor="calendar-url">
+                {existing ? 'iCal address' : 'Paste the calendar’s iCal address'}
+              </label>
+              <textarea
+                id="calendar-url"
+                className="input cal-url"
+                autoFocus
+                rows={2}
+                spellCheck={false}
+                placeholder={
+                  existing
+                    ? `From ${existing.host} — paste a new address to replace it`
+                    : 'https://calendar.google.com/calendar/ical/…/basic.ics'
+                }
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    void save();
+                  }
+                }}
+              />
+              <details className="cal-help" open={!existing}>
+                <summary>Where do I find it?</summary>
+                <ul>
+                  <li>
+                    <b>Google Calendar</b>: Settings → your calendar (under “Settings for my
+                    calendars”) → <i>Integrate calendar</i> → <i>Secret address in iCal format</i>.
+                  </li>
+                  <li>
+                    <b>Outlook / Microsoft 365</b>: Settings → Calendar → Shared calendars →{' '}
+                    <i>Publish a calendar</i> → the ICS link.
+                  </li>
+                  <li>
+                    <b>iCloud</b>: share the calendar as a <i>Public Calendar</i> and copy its
+                    webcal:// link.
+                  </li>
+                </ul>
+              </details>
+              <p className="cal-secret">
+                <ShieldCheck size={13} />
+                The address works like a password. It’s kept only in your local database and only
+                sent to the calendar’s own server. Events you declined are left out.
+              </p>
+              {!existing && (
+                <div className="cal-file-option">
+                  <span className="cal-or">Can only export your calendar?</span>
+                  <button
+                    type="button"
+                    className="btn secondary sm"
+                    disabled={busy}
+                    onClick={() => fileInput.current?.click()}
+                  >
+                    <FileUp size={13} />
+                    Import an .ics file…
+                  </button>
+                  <span className="field-hint">
+                    Or drop it anywhere in the app. Dropping a newer export later updates it.
+                  </span>
+                </div>
+              )}
+            </>
+          )}
 
           <div className="field-row" style={{ marginTop: 14 }}>
             <label htmlFor="calendar-name">Name</label>
@@ -161,7 +226,7 @@ export function CalendarDialog({ calendarId }: { calendarId: string | null }) {
               ))}
             </div>
           </div>
-          {existing && (
+          {existing && !isFile && (
             <div className={`cal-status ${existing.error ? 'bad' : ''}`}>
               {existing.error
                 ? existing.error
@@ -188,7 +253,9 @@ export function CalendarDialog({ calendarId }: { calendarId: string | null }) {
               onClick={() => {
                 void unsubscribeCalendar(existing.id).then(
                   () => {
-                    toast(`Unsubscribed from ${existing.name}`);
+                    toast(
+                      isFile ? `Removed ${existing.name}` : `Unsubscribed from ${existing.name}`,
+                    );
                     closeDialog();
                   },
                   (e: unknown) => setError(message(e)),
@@ -196,7 +263,7 @@ export function CalendarDialog({ calendarId }: { calendarId: string | null }) {
               }}
             >
               <Trash2 size={14} />
-              Unsubscribe
+              {isFile ? 'Remove' : 'Unsubscribe'}
             </button>
           )}
           <span className="spacer" />

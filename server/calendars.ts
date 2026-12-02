@@ -17,7 +17,11 @@ const MAX_FEED_BYTES = 30 * 1024 * 1024;
 interface CalendarRow {
   id: string;
   name: string;
+  /** '' for imported files. */
   url: string;
+  source: 'url' | 'file';
+  file_name: string | null;
+  feed_name: string | null;
   color: string;
   hidden: number;
   created_at: number;
@@ -33,7 +37,9 @@ const toCalendar = (r: CalendarRow): Calendar => ({
   name: r.name,
   color: r.color,
   hidden: r.hidden === 1,
-  host: hostOf(r.url),
+  source: r.source,
+  host: r.source === 'url' ? hostOf(r.url) : '',
+  fileName: r.file_name,
   createdAt: r.created_at,
   fetchedAt: r.fetched_at,
   error: r.error,
@@ -197,7 +203,7 @@ export async function updateCalendar(
   fetchImpl?: typeof fetch,
 ): Promise<Calendar> {
   const row = rowById(db, id);
-  if (patch.url !== undefined && patch.url.trim() !== '') {
+  if (patch.url !== undefined && patch.url.trim() !== '' && row.source === 'url') {
     const url = normalizeFeedUrl(patch.url);
     const { text } = await load(url, fetchImpl);
     db.prepare(
@@ -235,7 +241,9 @@ export async function refreshCalendars(
   await Promise.all(
     rows(db)
       .filter(
-        (r) => force || now - Math.max(r.fetched_at ?? 0, attempted.get(r.id) ?? 0) > FEED_TTL_MS,
+        (r) =>
+          r.source === 'url' &&
+          (force || now - Math.max(r.fetched_at ?? 0, attempted.get(r.id) ?? 0) > FEED_TTL_MS),
       )
       .map((r) => {
         const running = inflight.get(r.id);
@@ -261,6 +269,56 @@ export async function refreshCalendars(
         return job;
       }),
   );
+}
+
+/**
+ * Imports an .ics file (an export from a calendar you can't subscribe to). A newer export of a calendar
+ * already imported replaces it: recognized by the calendar's own name in the file (`X-WR-CALNAME`), or
+ * else by the file's name — or `calendarId` says which one to replace.
+ */
+export function importCalendar(
+  db: DatabaseSync,
+  input: { ics: string; fileName: string; calendarId?: string; name?: string; color?: string },
+): { calendar: Calendar; created: boolean; events: number } {
+  let feed: Feed;
+  try {
+    feed = parseFeed(input.ics);
+  } catch {
+    throw new ValidationError(`${input.fileName} isn’t a calendar file (.ics)`);
+  }
+  const files = rows(db).filter((r) => r.source === 'file');
+  const match = input.calendarId
+    ? files.find((r) => r.id === input.calendarId)
+    : (files.find((r) => feed.name !== null && r.feed_name === feed.name) ??
+      files.find((r) => r.file_name === input.fileName));
+  if (input.calendarId && !match) throw new ValidationError('No such imported calendar');
+  const now = Date.now();
+  let id: string;
+  if (match) {
+    id = match.id;
+    db.prepare(
+      `UPDATE calendars SET feed = ?, fetched_at = ?, error = NULL, file_name = ?, feed_name = ?
+       WHERE id = ?`,
+    ).run(input.ics, now, input.fileName, feed.name, id);
+    cache.delete(id);
+  } else {
+    id = crypto.randomUUID();
+    const name = input.name || feed.name || input.fileName.replace(/\.(ics|ical|icalendar)$/i, '');
+    db.prepare(
+      `INSERT INTO calendars (id, name, url, source, file_name, feed_name, color, created_at, fetched_at, feed)
+       VALUES (?, ?, '', 'file', ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      id,
+      name,
+      input.fileName,
+      feed.name,
+      input.color ?? PROJECT_COLORS[(rows(db).length + 6) % PROJECT_COLORS.length],
+      now,
+      now,
+      input.ics,
+    );
+  }
+  return { calendar: toCalendar(rowById(db, id)), created: !match, events: feed.events.length };
 }
 
 /**

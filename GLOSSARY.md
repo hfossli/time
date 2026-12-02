@@ -188,8 +188,13 @@ sums them as numbers; the table shows `h:mm` (ADR 0012).
 
 ## Calendars
 
-**Calendar** (`Calendar`) — A subscribed calendar: an iCal feed read by the server. Shown and hidden
-from the sidebar's Calendars section; its color marks its events.
+**Calendar** (`Calendar`) — A calendar shown next to tracked time: **subscribed** (an iCal feed the
+server fetches) or **imported** (an .ics file). Shown and hidden from the sidebar's Calendars section;
+its color marks its events.
+
+**Import** (an .ics file) — Drop an exported calendar file anywhere in the app, or choose it in the
+calendar dialog. A newer export of the same calendar (same name inside, or same file name) replaces
+the imported copy.
 
 **iCal address** (secret address) — The URL of a calendar's iCal feed, e.g. Google's "Secret address
 in iCal format". Works like a password: kept only on the server (the browser sees just the host).

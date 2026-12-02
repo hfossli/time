@@ -4,6 +4,7 @@ import {
   calendarEvents,
   deleteCalendar,
   fetchFeed,
+  importCalendar,
   listCalendars,
   normalizeFeedUrl,
   refreshCalendars,
@@ -127,5 +128,61 @@ describe('subscribing', () => {
     expect(listCalendars(db)[0]).toMatchObject({ name: 'Jobb', hidden: true, color: '#eb5757' });
     deleteCalendar(db, calendar.id);
     expect(listCalendars(db)).toEqual([]);
+  });
+});
+
+describe('importing .ics files', () => {
+  it('adds a calendar from a file, named after the calendar in it', async () => {
+    const result = importCalendar(db, { ics: feed('Customer call'), fileName: 'work.ics' });
+    expect(result).toMatchObject({
+      created: true,
+      events: 2,
+      calendar: { name: 'Work', source: 'file', fileName: 'work.ics', host: '', error: null },
+    });
+    const week = await calendarEvents(db, '2026-11-30', '2026-12-07', offline);
+    expect(week.map((e) => e.title)).toEqual(['Customer call']);
+  });
+
+  it('updates the same calendar from a newer export, even under another file name', async () => {
+    const first = importCalendar(db, { ics: feed('Old'), fileName: 'work.ics' });
+    const second = importCalendar(db, { ics: feed('New'), fileName: 'work (1).ics' });
+    expect(second).toMatchObject({ created: false, calendar: { id: first.calendar.id } });
+    expect(listCalendars(db)).toHaveLength(1);
+    expect(listCalendars(db)[0].fileName).toBe('work (1).ics');
+    expect((await calendarEvents(db, '2026-12-02', '2026-12-03', offline))[0].title).toBe('New');
+  });
+
+  it('recognizes a calendar without a name by its file name; a calendarId picks one', () => {
+    const unnamed = (title: string) => feed(title).replace('X-WR-CALNAME:Work\r\n', '');
+    const a = importCalendar(db, { ics: unnamed('A'), fileName: 'export.ics' });
+    expect(a.calendar.name).toBe('export');
+    expect(importCalendar(db, { ics: unnamed('B'), fileName: 'export.ics' }).created).toBe(false);
+    expect(importCalendar(db, { ics: unnamed('C'), fileName: 'other.ics' }).created).toBe(true);
+    const replaced = importCalendar(db, {
+      ics: feed('D', 'Something else'),
+      fileName: 'x.ics',
+      calendarId: a.calendar.id,
+    });
+    expect(replaced).toMatchObject({ created: false, calendar: { id: a.calendar.id } });
+    expect(listCalendars(db)).toHaveLength(2);
+  });
+
+  it('takes a name and color for a new calendar', () => {
+    const { calendar } = importCalendar(db, {
+      ics: feed('Call'),
+      fileName: 'work.ics',
+      name: 'Jobb',
+      color: '#eb5757',
+    });
+    expect(calendar).toMatchObject({ name: 'Jobb', color: '#eb5757' });
+  });
+
+  it('refuses files that aren’t calendars, and never fetches imported calendars', async () => {
+    expect(() => importCalendar(db, { ics: '<html></html>', fileName: 'page.ics' })).toThrow(
+      /page\.ics isn’t a calendar file/,
+    );
+    importCalendar(db, { ics: feed('Call'), fileName: 'work.ics' });
+    await refreshCalendars(db, { force: true, fetchImpl: offline });
+    expect(listCalendars(db)[0].error).toBeNull();
   });
 });

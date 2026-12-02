@@ -107,6 +107,11 @@ ADR 0013.
   - All-day events go in the "no time" lane.
   - Month: a count per day that opens the day.
 
+**Imported calendars** (ADR 0015) — `source = 'file'`: an .ics file dropped on the window
+(`CalendarDrop`) or chosen in `CalendarDialog`, posted as text to `POST /api/calendars/import`
+(`importCalendar`). A newer export of the same calendar (same `X-WR-CALNAME`, else same file name)
+replaces the stored copy. They are never fetched; otherwise they work like subscriptions.
+
 ## Changes: the time machine
 
 The **Changes** button (header, `H`) opens `ChangesPanel` below the view. It loads `/api/history` once

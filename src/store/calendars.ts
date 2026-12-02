@@ -91,6 +91,53 @@ export function toggleCalendar(calendar: Calendar): void {
     .finally(reload);
 }
 
+/** Calendar files by name or type (.ics, the usual export). */
+export const isCalendarFile = (file: File) =>
+  /\.(ics|ical|icalendar)$/i.test(file.name) || file.type === 'text/calendar';
+
+const MAX_FILE_BYTES = 30 * 1024 * 1024;
+
+/**
+ * Imports dropped or chosen .ics files, each as a calendar; a newer export of a calendar already
+ * imported updates it (or `calendarId` says which one to replace; `name` and `color` are for a new one). Says how it went in a toast.
+ * Returns how many were imported.
+ */
+export async function importCalendarFiles(
+  files: File[],
+  options: { calendarId?: string; name?: string; color?: string } = {},
+): Promise<number> {
+  const calendars = files.filter(isCalendarFile);
+  if (calendars.length === 0) {
+    toast('Only calendar files (.ics) can be imported', { tone: 'error' });
+    return 0;
+  }
+  let imported = 0;
+  for (const file of calendars) {
+    if (file.size > MAX_FILE_BYTES) {
+      toast(`${file.name} is too large to import`, { tone: 'error' });
+      continue;
+    }
+    try {
+      const result = await api.importCalendar({
+        ics: await file.text(),
+        fileName: file.name,
+        ...options,
+      });
+      const events = result.events === 1 ? '1 event' : `${result.events} events`;
+      toast(
+        result.created
+          ? `Added ${result.calendar.name} from ${file.name} (${events}) — drop a newer export any time to update it`
+          : `Updated ${result.calendar.name} from ${file.name} (${events})`,
+      );
+      imported++;
+    } catch (error) {
+      toast(error instanceof Error ? error.message : String(error), { tone: 'error' });
+    }
+  }
+  reload();
+  return imported;
+}
+
 /** Fetches every feed now. */
 export async function refreshCalendarFeeds(): Promise<void> {
   const list = await api.refreshCalendars();

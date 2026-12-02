@@ -23,8 +23,8 @@ Want something to look at first? `pnpm seed` fills an empty database with a few 
 - **Reports** per calendar month (or any period) with hourly rates, billable amounts, a chart of the
   hours, and copy / CSV for invoicing.
 - **Changes:** scrub back through every edit in any view, and restore an earlier version.
-- **Calendars:** subscribe to your calendar's secret iCal address and see the meetings you haven't
-  tracked yet.
+- **Calendars:** subscribe to your calendar's secret iCal address — or drop an exported .ics file on
+  the app — and see the meetings you haven't tracked yet.
 
 ## Your data
 

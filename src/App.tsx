@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { doRedo, doUndo, openNewEntry, openNewNote, toggleTimer } from './actions.ts';
 import { CalendarDialog } from './components/CalendarDialog.tsx';
+import { CalendarDrop } from './components/CalendarDrop.tsx';
 import { ChangesPanel } from './components/ChangesPanel.tsx';
 import { CommandPalette } from './components/CommandPalette.tsx';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
@@ -129,6 +130,7 @@ export function App() {
       <ContextMenu />
       <ConfirmDialog />
       <FlyingCards />
+      <CalendarDrop />
       <Toasts />
     </div>
   );

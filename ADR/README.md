@@ -17,3 +17,4 @@ Supersede rather than edit accepted decisions.
 - [0012 — Durations are copied as decimal hours](0012-durations-copy-as-decimal-hours.md)
 - [0013 — Calendar subscriptions via secret iCal addresses](0013-calendar-subscriptions-via-ical.md)
 - [0014 — An hours chart in Reports, in the projects' own colors](0014-hours-chart-in-reports.md)
+- [0015 — Importing calendars from .ics files](0015-importing-ics-files.md)

@@ -132,3 +132,81 @@ test('explains addresses that don’t work, and edits or removes a calendar', as
   await expect(page.locator('[data-calendar-row]')).toHaveCount(0);
   await expect(page.locator('.tg-cal')).toHaveCount(0);
 });
+
+/** Drops a file on the app the way the browser does: dragenter, dragover, drop with the file. */
+async function dropFile(page: Page, name: string, content: string, type = 'text/calendar') {
+  const dataTransfer = await page.evaluateHandle(
+    ([n, c, t]) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([c], n, { type: t }));
+      return transfer;
+    },
+    [name, content, type],
+  );
+  const view = page.locator('.view');
+  await view.dispatchEvent('dragenter', { dataTransfer });
+  await expect(page.getByTestId('calendar-drop')).toBeVisible();
+  await view.dispatchEvent('dragover', { dataTransfer });
+  await view.dispatchEvent('drop', { dataTransfer });
+  await expect(page.getByTestId('calendar-drop')).toHaveCount(0);
+}
+
+test('drop an exported .ics file to add a calendar, and a newer export to update it', async ({
+  page,
+}) => {
+  await open(page, 'week');
+  await dropFile(page, 'work.ics', ics('Work', WEEK_MEETINGS));
+  await expect(page.getByTestId('toast').last()).toContainText('Added Work from work.ics');
+  await expect(page.locator('[data-calendar-row]')).toHaveText(['Work']);
+  await expect(meeting(page, 'Customer call')).toHaveAttribute('data-status', 'untracked');
+
+  // A newer export (the browser named it differently) replaces the old one.
+  const newer = [
+    ...WEEK_MEETINGS.filter((m) => m.uid !== 'call'),
+    { uid: 'board', title: 'Board meeting', start: '20261202T150000', end: '20261202T160000' },
+  ];
+  await dropFile(page, 'work (1).ics', ics('Work', newer));
+  await expect(page.getByTestId('toast').last()).toContainText('Updated Work from work (1).ics');
+  await expect(page.locator('[data-calendar-row]')).toHaveCount(1);
+  await expect(meeting(page, 'Board meeting')).toBeVisible();
+  await expect(meeting(page, 'Customer call')).toHaveCount(0);
+
+  // Not a calendar.
+  await dropFile(page, 'notes.txt', 'hello', 'text/plain');
+  await expect(page.getByTestId('toast').last()).toContainText('Only calendar files (.ics)');
+
+  // The calendar's dialog says where it came from and takes a newer export too; Remove removes it.
+  await page.getByRole('button', { name: 'Edit Work' }).click();
+  await expect(dialog(page)).toContainText('Imported from work (1).ics');
+  await expect(dialog(page).getByLabel('iCal address')).toHaveCount(0);
+  await dialog(page)
+    .getByTestId('calendar-file')
+    .setInputFiles({
+      name: 'work-dec.ics',
+      mimeType: 'text/calendar',
+      buffer: Buffer.from(ics('Renamed in Outlook', WEEK_MEETINGS)),
+    });
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByTestId('toast').last()).toContainText('Updated Work from work-dec.ics');
+  await expect(meeting(page, 'Customer call')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit Work' }).click();
+  await dialog(page).getByRole('button', { name: 'Remove' }).click();
+  await expect(page.locator('[data-calendar-row]')).toHaveCount(0);
+  await expect(page.locator('.tg-cal')).toHaveCount(0);
+});
+
+test('import an .ics file from the add-calendar dialog', async ({ page }) => {
+  await open(page, 'week');
+  await page.getByRole('button', { name: 'Add your calendar to see what isn’t tracked' }).click();
+  await expect(dialog(page).getByRole('button', { name: 'Import an .ics file…' })).toBeVisible();
+  await dialog(page)
+    .getByTestId('calendar-file')
+    .setInputFiles({
+      name: 'export.ics',
+      mimeType: 'text/calendar',
+      buffer: Buffer.from(ics('Jobb', WEEK_MEETINGS)),
+    });
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.locator('[data-calendar-row]')).toHaveText(['Jobb']);
+  await expect(meeting(page, 'Planning')).toHaveAttribute('data-status', 'upcoming');
+});
