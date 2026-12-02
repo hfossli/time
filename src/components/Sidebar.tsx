@@ -1,7 +1,10 @@
 import {
   CalendarDays,
+  CalendarPlus,
   CalendarRange,
+  Check,
   Clock,
+  TriangleAlert,
   Columns3,
   Keyboard,
   Moon,
@@ -17,6 +20,7 @@ import { openNewEntry } from '../actions.ts';
 import { modKey, useNow, useProjectList } from '../hooks.ts';
 import { totalsByProject } from '../lib/stats.ts';
 import { formatDuration } from '../lib/time.ts';
+import { toggleCalendar, useCalendars } from '../store/calendars.ts';
 import { useData } from '../store/data.ts';
 import {
   openDialog,
@@ -44,6 +48,7 @@ export function Sidebar() {
   const rangeEnd = useUi((s) => visibleRange(s)?.to.getTime() ?? null);
   const entries = useData((s) => s.entries);
   const projects = useProjectList();
+  const calendars = useCalendars();
   const now = useNow(60_000);
 
   const totals = useMemo(
@@ -154,6 +159,61 @@ export function Sidebar() {
           <span className="meta num">{formatDuration(unassigned)}</span>
         </button>
       )}
+
+      <div className="nav-title">
+        <span>Calendars</span>
+        <button
+          className="btn icon sm"
+          title="Subscribe to a calendar"
+          aria-label="Subscribe to a calendar"
+          onClick={() => openDialog({ kind: 'calendar', calendarId: null })}
+        >
+          <Plus size={14} />
+        </button>
+      </div>
+      {calendars.length === 0 && (
+        <button
+          className="nav-item cal-invite"
+          onClick={() => openDialog({ kind: 'calendar', calendarId: null })}
+        >
+          <CalendarPlus size={14} />
+          <span className="grow">Add your calendar to see what isn’t tracked</span>
+        </button>
+      )}
+      {calendars.map((c) => (
+        <div
+          key={c.id}
+          className={`nav-item cal-row ${c.hidden ? 'off' : ''}`}
+          data-calendar-row={c.id}
+          role="checkbox"
+          aria-checked={!c.hidden}
+          tabIndex={0}
+          title={c.hidden ? `Show ${c.name}` : `Hide ${c.name}`}
+          onClick={() => toggleCalendar(c)}
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleCalendar(c)}
+        >
+          <span className="cal-check" style={{ '--c': c.color } as React.CSSProperties}>
+            {!c.hidden && <Check size={10} strokeWidth={3.5} />}
+          </span>
+          <span className="grow">{c.name}</span>
+          {c.error && (
+            <span className="cal-error" title={c.error} aria-label={c.error}>
+              <TriangleAlert size={13} />
+            </span>
+          )}
+          <button
+            className="btn icon sm more"
+            style={{ width: 20, height: 20 }}
+            aria-label={`Edit ${c.name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              openDialog({ kind: 'calendar', calendarId: c.id });
+            }}
+          >
+            <MoreHorizontal size={14} />
+          </button>
+        </div>
+      ))}
 
       <div className="sidebar-footer">
         <button

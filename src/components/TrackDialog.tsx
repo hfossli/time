@@ -107,6 +107,17 @@ export function TrackDialog({ init }: { init: TrackInit }) {
         fromFilter: false,
       };
     const memory = lastUsed();
+    const prefill = init.kind === 'new' ? init.prefill : undefined;
+    // Tracking a calendar event: its title, and the project it names (if any).
+    if (prefill)
+      return {
+        projectId: prefill.projectId,
+        description: prefill.description,
+        billable: memory.billable,
+        locked: false,
+        fromMemory: false,
+        fromFilter: false,
+      };
     // With a project filter on, new time goes into that project (so it stays in view).
     const filter = ui.get().projectFilter;
     const remembered =

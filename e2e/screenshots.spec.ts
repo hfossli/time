@@ -4,6 +4,7 @@
  */
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import { sampleData } from '../server/sample.ts';
+import { type FeedEvent, ics, serveFeed } from './calendarFeed.ts';
 import { NOW, open, resetDb, seed } from './helpers.ts';
 
 test.beforeEach(async ({ request }, testInfo) => {
@@ -325,4 +326,69 @@ test('changes: month view at an earlier version (history, light)', async ({ page
   await open(page, 'month', 'light');
   await openChangesAt(page, 9);
   await page.screenshot({ path: 'screenshots/changes-month-light.png', animations: 'disabled' });
+});
+
+/** Meetings around the sample week: some tracked, some not, some still to come. */
+const SAMPLE_MEETINGS: FeedEvent[] = [
+  {
+    uid: 'standup',
+    title: 'Standup',
+    start: '20261019T090000',
+    end: '20261019T091500',
+    rrule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
+  },
+  { uid: 'review', title: 'Design review', start: '20261130T101500', end: '20261130T111500' },
+  { uid: 'acme', title: 'Acme weekly', start: '20261201T111500', end: '20261201T120000' },
+  { uid: 'nw', title: 'Northwind sync', start: '20261202T113000', end: '20261202T120000' },
+  { uid: 'call', title: 'Customer call', start: '20261202T133000', end: '20261202T141500' },
+  { uid: 'sprint', title: 'Sprint planning', start: '20261203T100000', end: '20261203T113000' },
+  { uid: 'conf', title: 'Oslo Tech Conference', start: '20261203', end: '20261204' },
+  { uid: 'demo', title: 'Customer demo', start: '20261204T130000', end: '20261204T140000' },
+];
+
+async function withCalendar(request: APIRequestContext, run: () => Promise<void>) {
+  const feed = await serveFeed(() => ics('Work', SAMPLE_MEETINGS));
+  try {
+    const res = await request.post('/api/calendars', { data: { url: feed.url } });
+    expect(res.ok(), await res.text()).toBe(true);
+    await run();
+  } finally {
+    await feed.close();
+  }
+}
+
+test('calendar: meetings next to tracked time (week)', async ({ page, request }) => {
+  await withCalendar(request, async () => {
+    await open(page, 'week');
+    await expect(page.locator('.tg-cal').first()).toBeVisible();
+    await page
+      .locator('.tg-cal.untracked')
+      .filter({ hasText: 'Customer call' })
+      .getByRole('button')
+      .hover();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: 'screenshots/calendar-week-dark.png', animations: 'disabled' });
+  });
+});
+
+test('calendar: untracked meetings per day (month, light)', async ({ page, request }) => {
+  await withCalendar(request, async () => {
+    await open(page, 'month', 'light');
+    await expect(page.getByTestId('untracked-meetings').first()).toBeVisible();
+    await page.screenshot({ path: 'screenshots/calendar-month-light.png', animations: 'disabled' });
+  });
+});
+
+test('calendar: subscribe dialog', async ({ page }) => {
+  await open(page, 'week');
+  await page.getByRole('button', { name: 'Add your calendar to see what isn’t tracked' }).click();
+  await page
+    .getByLabel('Paste the calendar’s iCal address')
+    .fill(
+      'https://calendar.google.com/calendar/ical/you%40example.com/private-5c1f0e9d2b7a4c3e8f6a1b0d9e2c4f7a/basic.ics',
+    );
+  await page.screenshot({
+    path: 'screenshots/calendar-subscribe-dark.png',
+    animations: 'disabled',
+  });
 });

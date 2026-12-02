@@ -24,6 +24,8 @@
 | `server/journal.ts`, `server/backup.ts`                 | The change log (every change with rows before/after) and daily database backups                          |
 | `src/lib/history.ts`, `src/store/timeMachine.ts`        | Replaying the change log, restore; the Changes panel's state (`ChangesPanel`, `changeAnimations.ts`)     |
 | `src/store/past.ts`                                     | While Changes shows an earlier version: views read it (`useData`) and editing is blocked                 |
+| `server/calendars.ts`, `server/ical.ts`                 | Subscribed calendars: fetching iCal feeds (secret addresses stay server-side), events via ical.js        |
+| `src/lib/calendar.ts`, `src/store/calendars.ts`         | Is a meeting tracked, events by day, project from title; calendar queries (`CalendarDialog`, sidebar)    |
 | `src/lib/time.ts`, `parse.ts`, `stats.ts`, `layout.ts`  | Calendar math, forgiving input parsing, totals, overlapping blocks                                       |
 | `src/store/data.ts`                                     | TanStack Query client + snapshot query, `commit` (optimistic, ordered, undoable changes), domain actions |
 | `src/store/api.ts`                                      | Typed Hono RPC client (`hono/client`)                                                                    |

@@ -24,13 +24,20 @@ export type Theme = 'dark' | 'light';
 
 /** What the track dialog opens with: new time on some days, an existing entry, or an existing note. */
 export type TrackInit =
-  | { kind: 'new'; slots: Slot[]; mode?: 'entry' | 'note' }
+  | {
+      kind: 'new';
+      slots: Slot[];
+      mode?: 'entry' | 'note';
+      /** What the time is for, e.g. from a calendar event (instead of what was used last). */
+      prefill?: { description: string; projectId: string | null };
+    }
   | { kind: 'entry'; entry: Entry; mode?: 'entry' | 'note' }
   | { kind: 'note'; note: Note };
 
 export type Dialog =
   | { kind: 'track'; init: TrackInit }
   | { kind: 'project'; projectId: string | null }
+  | { kind: 'calendar'; calendarId: string | null }
   | { kind: 'palette' }
   | { kind: 'shortcuts' }
   | null;

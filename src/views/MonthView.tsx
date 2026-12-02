@@ -1,4 +1,4 @@
-import { Lock, Plus, StickyNote } from 'lucide-react';
+import { CalendarClock, Lock, Plus, StickyNote } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Entry } from '../../shared/types.ts';
 import { editEntry, editNote, entryMenu, marqueeMenu, noteMenu, track } from '../actions.ts';
@@ -11,6 +11,7 @@ import {
   atMinutes,
   dayKey,
   formatDuration,
+  formatTime,
   isSameDay,
   minutesOfDay,
   monthGridDays,
@@ -21,7 +22,7 @@ import { useMenuTargets } from '../store/menu.ts';
 import { Marquee, useMarquee } from './marquee.tsx';
 import { usePageTransition } from './pageTransition.ts';
 import { step, ui, useUi } from '../store/ui.ts';
-import { useNotesByDay } from './TimeGrid.tsx';
+import { useCalendarLayer, useNotesByDay } from './TimeGrid.tsx';
 
 const CELL_HEAD = 30;
 const CHIP = 23;
@@ -52,6 +53,7 @@ export function MonthView() {
   const range = useMemo(() => ({ from: days[0], to: addDays(days[days.length - 1], 1) }), [days]);
   const entries = useEntriesIn(range, now);
   const notesByDay = useNotesByDay(days);
+  const calendar = useCalendarLayer(range, now);
   const menuTargets = useMenuTargets();
   const marquee = useMarquee(marqueeMenu);
   const picked = (id: string) => menuTargets.includes(id) || marquee.isHit(id);
@@ -253,6 +255,20 @@ export function MonthView() {
                         <span className="mv-add" aria-hidden>
                           <Plus size={12} />
                         </span>
+                        {(calendar.untracked.get(key) ?? 0) > 0 && (
+                          <button
+                            className="mv-untracked"
+                            data-testid="untracked-meetings"
+                            title={`Not tracked: ${(calendar.byDay.get(key) ?? [])
+                              .filter((m) => calendar.status.get(m.id) === 'untracked')
+                              .map((m) => `${formatTime(m.start!)} ${m.title || 'Busy'}`)
+                              .join(', ')} — open the day`}
+                            onClick={() => ui.set({ view: 'day', date: d })}
+                          >
+                            <CalendarClock size={11} />
+                            {calendar.untracked.get(key)}
+                          </button>
+                        )}
                         <span className="mv-cell-total">{total ? formatDuration(total) : ''}</span>
                       </div>
                       {notes.map((n) => (

@@ -1,6 +1,6 @@
 import { hc } from 'hono/client';
 import type { AppType } from '../../server/app.ts';
-import type { Change, History, Snapshot } from '../../shared/types.ts';
+import type { Calendar, CalendarEvent, Change, History, Snapshot } from '../../shared/types.ts';
 
 /** Typed client for the Hono API (types come from server/app.ts, nothing is shared at runtime). */
 const client = hc<AppType>('/');
@@ -23,4 +23,17 @@ export const api = {
   change: async (change: Change & { label?: string }) =>
     unwrap<Snapshot>(await client.api.change.$post({ json: change })),
   history: async () => unwrap<History>(await client.api.history.$get()),
+  calendars: async () => unwrap<Calendar[]>(await client.api.calendars.$get()),
+  addCalendar: async (json: { url: string; name?: string; color?: string }) =>
+    unwrap<Calendar>(await client.api.calendars.$post({ json })),
+  updateCalendar: async (
+    id: string,
+    json: { url?: string; name?: string; color?: string; hidden?: boolean },
+  ) => unwrap<Calendar>(await client.api.calendars[':id'].$patch({ param: { id }, json })),
+  deleteCalendar: async (id: string) =>
+    unwrap<{ ok: true }>(await client.api.calendars[':id'].$delete({ param: { id } })),
+  refreshCalendars: async () => unwrap<Calendar[]>(await client.api.calendars.refresh.$post()),
+  /** Events in the days `[from, to)`. */
+  calendarEvents: async (from: string, to: string) =>
+    unwrap<CalendarEvent[]>(await client.api['calendar-events'].$get({ query: { from, to } })),
 };

@@ -175,6 +175,24 @@ changes nothing.
 **Decimal hours** — How durations are copied and exported (`2`, `1.5`, `1,5` in Norway), so Excel
 sums them as numbers; the table shows `h:mm` (ADR 0012).
 
+## Calendars
+
+**Calendar** (`Calendar`) — A subscribed calendar: an iCal feed read by the server. Shown and hidden
+from the sidebar's Calendars section; its color marks its events.
+
+**iCal address** (secret address) — The URL of a calendar's iCal feed, e.g. Google's "Secret address
+in iCal format". Works like a password: kept only on the server (the browser sees just the host).
+
+**Meeting** (`CalendarEvent`) — One occurrence of a calendar event in the views: dashed, behind the
+entries. **All-day** events go in the "no time" lane.
+
+**Tracked / untracked meeting** — A past meeting is _tracked_ when timed entries cover at least 75% of
+it; otherwise it's _untracked_: it gets a **Track** button, and is counted in the day header and month
+cell. Upcoming, free (marked free in the calendar) and all-day events are never counted.
+
+**Track a meeting** (`trackEvent`) — Opens the track dialog with the meeting's time, title and the
+project named in its title.
+
 ## Data flow
 
 **Change** (`Change`) — An atomic set of project/entry/note upserts and deletes. The only way data

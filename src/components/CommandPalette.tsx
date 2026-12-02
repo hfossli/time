@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
+  CalendarPlus,
   CalendarRange,
   CircleSlash,
   Columns3,
@@ -152,6 +153,13 @@ export function CommandPalette() {
         icon: History,
         keys: ['H'],
         run: toggleChanges,
+      },
+      {
+        id: 'calendar',
+        group: 'View',
+        label: 'Subscribe to a calendar (see what isn’t tracked)',
+        icon: CalendarPlus,
+        run: () => openDialog({ kind: 'calendar', calendarId: null }),
       },
       {
         id: 'today',

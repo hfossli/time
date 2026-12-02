@@ -102,6 +102,44 @@ export interface History {
   snapshot: Snapshot;
 }
 
+/**
+ * A subscribed calendar: an iCal feed (e.g. Google's "secret address in iCal format"), read-only.
+ * Its address works like a password, so it stays on the server; the browser only sees `host`.
+ */
+export interface Calendar {
+  id: string;
+  name: string;
+  color: string;
+  /** Hidden calendars stay subscribed but aren't shown. */
+  hidden: boolean;
+  /** Where the feed comes from, e.g. `calendar.google.com`. */
+  host: string;
+  createdAt: number;
+  /** Last successful fetch (epoch ms), or null. */
+  fetchedAt: number | null;
+  /** Why the last fetch failed, or null when it worked. */
+  error: string | null;
+}
+
+/** One occurrence of a calendar event (repeating events are expanded), as returned for a range. */
+export interface CalendarEvent {
+  /** Unique per occurrence. */
+  id: string;
+  calendarId: string;
+  /** '' when the feed only says busy. */
+  title: string;
+  location: string;
+  allDay: boolean;
+  /** Timed events: epoch ms. Null for all-day events. */
+  start: number | null;
+  end: number | null;
+  /** All-day events: first and last day, both included (`YYYY-MM-DD`). Null for timed events. */
+  firstDay: string | null;
+  lastDay: string | null;
+  /** Shown as free (e.g. reminders, birthdays): doesn't need tracking. */
+  free: boolean;
+}
+
 export interface ApiError {
   error: string;
 }

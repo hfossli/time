@@ -61,6 +61,29 @@ export const noteInput = z.object({
   createdAt: timestamp.optional(),
 });
 
+const color = z
+  .string()
+  .regex(/^#[0-9a-f]{6}$/i, 'color must be #rrggbb')
+  .transform((c) => c.toLowerCase());
+
+/** Subscribing to a calendar: its iCal address (checked and fetched by the server). */
+export const calendarInput = z.object({
+  url: z.string().max(4000),
+  name: z.string().trim().max(200).optional(),
+  color: color.optional(),
+});
+
+export const calendarPatch = z.object({
+  /** A new address; blank keeps the current one. */
+  url: z.string().max(4000).optional(),
+  name: z.string().trim().min(1, 'calendar name is required').max(200).optional(),
+  color: color.optional(),
+  hidden: z.boolean().optional(),
+});
+
+/** Days `[from, to)` as `YYYY-MM-DD`. */
+export const dayRangeQuery = z.object({ from: day, to: day });
+
 export const changeInput = z.object({
   /** What the user did ("Paste 5 rows"), kept in the change log. */
   label: z.string().trim().max(200).default(''),

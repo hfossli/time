@@ -1,8 +1,9 @@
 /** Cross-cutting user actions shared by keyboard shortcuts, the command palette and buttons. */
 
 import { Lock, LockOpen, Trash2 } from 'lucide-react';
-import type { Entry, Note } from '../shared/types.ts';
-import { dayKey, startOfDay } from './lib/time.ts';
+import type { CalendarEvent, Entry, Note } from '../shared/types.ts';
+import { guessProject } from './lib/calendar.ts';
+import { dayKey, minutesOfDay, startOfDay } from './lib/time.ts';
 import type { Slot } from './lib/track.ts';
 import { isRunning } from './lib/entry.ts';
 import { confirmAction } from './store/confirm.ts';
@@ -33,7 +34,12 @@ export function defaultDay(): Date {
 /** Opens the track dialog for one or more days, optionally with the same time range on each. */
 export function track(
   days: (Date | string)[],
-  options: { start?: number; end?: number; mode?: 'entry' | 'note' } = {},
+  options: {
+    start?: number;
+    end?: number;
+    mode?: 'entry' | 'note';
+    prefill?: { description: string; projectId: string | null };
+  } = {},
 ): void {
   const keys = [...new Set(days.map((d) => (typeof d === 'string' ? d : dayKey(d))))].sort();
   const slots: Slot[] = keys.map((day) => ({
@@ -41,7 +47,24 @@ export function track(
     start: options.start ?? null,
     end: options.end ?? null,
   }));
-  openDialog({ kind: 'track', init: { kind: 'new', slots, mode: options.mode } });
+  openDialog({
+    kind: 'track',
+    init: { kind: 'new', slots, mode: options.mode, prefill: options.prefill },
+  });
+}
+
+/** Tracks a calendar event's time, described by its title (and its project, if the title names one). */
+export function trackEvent(event: CalendarEvent): void {
+  if (event.start === null || event.end === null) return;
+  const start = minutesOfDay(event.start);
+  const sameDay = dayKey(event.start) === dayKey(Math.max(event.start, event.end - 1));
+  const end = sameDay ? start + Math.round((event.end - event.start) / 60_000) : 24 * 60;
+  const project = guessProject(event.title, getData().projects.values());
+  track([dayKey(event.start)], {
+    start,
+    end: Math.min(Math.max(end, start + 15), 24 * 60),
+    prefill: { description: event.title, projectId: project?.id ?? null },
+  });
 }
 
 export const openNewEntry = (day: Date = defaultDay()) => track([day]);

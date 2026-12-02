@@ -206,7 +206,7 @@ function assertUnlocked(change: ChangeInput, stored: (id: string) => EntryRow | 
 export function resetAll(db: Db): void {
   transaction(db, () => {
     db.exec(
-      'DELETE FROM note_days; DELETE FROM notes; DELETE FROM entries; DELETE FROM projects; DELETE FROM changes;',
+      'DELETE FROM note_days; DELETE FROM notes; DELETE FROM entries; DELETE FROM projects; DELETE FROM changes; DELETE FROM calendars;',
     );
   });
 }

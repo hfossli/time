@@ -86,6 +86,27 @@ change. On an error: toast, clear undo history, refetch the server's truth. Undo
 stored inverse. The server applies a change in exactly the order listed above, which is chosen so that
 every inverse is valid too (see ADR 0002).
 
+## Calendars (subscribed iCal feeds)
+
+ADR 0013.
+
+- **Subscribing.** You paste a secret iCal address in `CalendarDialog`, opened from the sidebar's
+  Calendars section. `POST /api/calendars` cleans the address, fetches the feed and stores it in
+  `calendars` with the feed text.
+- **The address stays on the server.** The browser only ever gets `host`.
+- **Events.** `GET /api/calendar-events?from&to` (days) refreshes feeds older than 5 minutes, then
+  expands occurrences with ical.js (`server/ical.ts`): repeats, exceptions, VTIMEZONEs, IANA TZIDs.
+  Declined and cancelled events are dropped.
+- **Hidden calendars** are filtered on the client.
+- **Calendars aren't a `Change`:** they're settings, read-only feeds, kept out of undo and the change
+  log.
+- **Display.** `useCalendarLayer` (TimeGrid) gives each event a status: tracked (≥ 75% covered by
+  timed entries of any project), untracked, upcoming or free (`src/lib/calendar.ts`).
+  - Week/day: dashed blocks behind entries, a Track button and a click-inside both open the track
+    dialog prefilled (`trackEvent`), and a count in each day header.
+  - All-day events go in the "no time" lane.
+  - Month: a count per day that opens the day.
+
 ## Changes: the time machine
 
 The **Changes** button (header, `H`) opens `ChangesPanel` below the view. It loads `/api/history` once

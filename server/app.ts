@@ -6,6 +6,14 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import {
+  addCalendar,
+  calendarEvents,
+  deleteCalendar,
+  listCalendars,
+  refreshCalendars,
+  updateCalendar,
+} from './calendars.ts';
 import type { Db } from './db.ts';
 import {
   applyChange,
@@ -16,7 +24,14 @@ import {
   snapshot,
   ValidationError,
 } from './repo.ts';
-import { changeInput, describeError, rangeQuery } from './schema.ts';
+import {
+  calendarInput,
+  calendarPatch,
+  changeInput,
+  dayRangeQuery,
+  describeError,
+  rangeQuery,
+} from './schema.ts';
 
 export interface AppOptions {
   /** Enables POST /api/reset (e2e tests only). */
@@ -49,6 +64,26 @@ export function createApp(db: Db, options: AppOptions = {}) {
     .post('/change', requireJson, zValidator('json', changeInput, invalid), (c) =>
       c.json(applyChange(db, c.req.valid('json'))),
     )
+    // Subscribed calendars (iCal feeds). Not part of `Change`: settings, not tracked data.
+    .get('/calendars', (c) => c.json(listCalendars(db)))
+    .post('/calendars', requireJson, zValidator('json', calendarInput, invalid), async (c) =>
+      c.json(await addCalendar(db, c.req.valid('json'))),
+    )
+    .post('/calendars/refresh', async (c) => {
+      await refreshCalendars(db, { force: true });
+      return c.json(listCalendars(db));
+    })
+    .patch('/calendars/:id', requireJson, zValidator('json', calendarPatch, invalid), async (c) =>
+      c.json(await updateCalendar(db, c.req.param('id'), c.req.valid('json'))),
+    )
+    .delete('/calendars/:id', (c) => {
+      deleteCalendar(db, c.req.param('id'));
+      return c.json({ ok: true });
+    })
+    .get('/calendar-events', zValidator('query', dayRangeQuery, invalid), async (c) => {
+      const { from, to } = c.req.valid('query');
+      return c.json(await calendarEvents(db, from, to));
+    })
     .post('/reset', (c) => {
       if (!options.allowReset) throw new HTTPException(404, { message: 'Not found' });
       resetAll(db);

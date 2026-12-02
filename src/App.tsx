@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { doRedo, doUndo, openNewEntry, openNewNote, toggleTimer } from './actions.ts';
+import { CalendarDialog } from './components/CalendarDialog.tsx';
 import { ChangesPanel } from './components/ChangesPanel.tsx';
 import { CommandPalette } from './components/CommandPalette.tsx';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
@@ -120,6 +121,7 @@ export function App() {
       </main>
       {dialog?.kind === 'track' && <TrackDialog key={dialogKey} init={dialog.init} />}
       {dialog?.kind === 'project' && <ProjectDialog projectId={dialog.projectId} />}
+      {dialog?.kind === 'calendar' && <CalendarDialog calendarId={dialog.calendarId} />}
       {dialog?.kind === 'palette' && <CommandPalette />}
       {dialog?.kind === 'shortcuts' && <ShortcutsDialog />}
       <ContextMenu />

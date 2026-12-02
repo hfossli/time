@@ -98,6 +98,20 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
     db.exec(CHANGES_TABLE);
     backfillJournal(db);
   },
+  // 7: subscribed calendars (server/calendars.ts). The feed address is a secret.
+  `
+  CREATE TABLE calendars (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL,
+    url         TEXT NOT NULL,              -- the feed's address; never sent to the browser
+    color       TEXT NOT NULL,
+    hidden      INTEGER NOT NULL DEFAULT 0,
+    created_at  INTEGER NOT NULL,
+    fetched_at  INTEGER,                    -- last successful fetch
+    feed        TEXT,                       -- the iCal text of that fetch
+    error       TEXT                        -- why the last fetch failed; null when it worked
+  );
+  `,
 ];
 
 export type Db = DatabaseSync;

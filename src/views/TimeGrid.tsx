@@ -1,8 +1,17 @@
-import { Lock, StickyNote } from 'lucide-react';
+import { CalendarDays, Lock, Plus, StickyNote } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Entry, Note } from '../../shared/types.ts';
-import { editEntry, editNote, entryMenu, marqueeMenu, noteMenu, track } from '../actions.ts';
+import type { CalendarEvent, Entry, Note } from '../../shared/types.ts';
+import {
+  editEntry,
+  editNote,
+  entryMenu,
+  marqueeMenu,
+  noteMenu,
+  track,
+  trackEvent,
+} from '../actions.ts';
 import { useEntriesIn, useNow } from '../hooks.ts';
+import { calendarStatus, type CalendarStatus, eventsByDay } from '../lib/calendar.ts';
 import { isMissingDuration, isTimed } from '../lib/entry.ts';
 import { layoutIntervals } from '../lib/layout.ts';
 import { createWheelStepper } from '../lib/wheel.ts';
@@ -19,6 +28,7 @@ import {
   minutesOfDay,
   startOfWeek,
 } from '../lib/time.ts';
+import { useCalendarEvents, useCalendars } from '../store/calendars.ts';
 import { saveEntry, useData } from '../store/data.ts';
 import { step } from '../store/ui.ts';
 import { useMenuTargets } from '../store/menu.ts';
@@ -33,7 +43,16 @@ type Timed = Entry & { start: number };
 const LANE_DRAG = 'application/x-time-untimed';
 
 type Drag =
-  | { kind: 'create'; day0: number; day1: number; anchor: number; current: number; moved: boolean }
+  | {
+      kind: 'create';
+      day0: number;
+      day1: number;
+      anchor: number;
+      current: number;
+      moved: boolean;
+      /** Where it started, not snapped (a click inside a calendar event tracks that event). */
+      point: number;
+    }
   | {
       kind: 'move' | 'resize-start' | 'resize-end';
       entry: Timed;
@@ -71,6 +90,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
   const range = useMemo(() => ({ from: days[0], to: addDays(days[days.length - 1], 1) }), [days]);
   const entries = useEntriesIn(range, now);
   const notesByDay = useNotesByDay(days);
+  const calendar = useCalendarLayer(range, now);
   const menuTargets = useMenuTargets();
   const marquee = useMarquee(marqueeMenu);
   const picked = (id: string) => menuTargets.includes(id) || marquee.isHit(id);
@@ -153,14 +173,32 @@ export function TimeGrid({ days }: { days: Date[] }) {
             end: Math.max(s.end, s.start + MINUTE),
           })),
         );
-        return { day, segments, layout };
+        const meetings = (calendar.byDay.get(dayKey(day)) ?? [])
+          .filter((e) => !e.allDay)
+          .map((e) => ({ event: e, start: Math.max(e.start!, from), end: Math.min(e.end!, to) }));
+        const meetingLayout = layoutIntervals(
+          meetings.map((m) => ({
+            id: m.event.id,
+            start: m.start,
+            end: Math.max(m.end, m.start + 15 * MINUTE),
+          })),
+        );
+        return { day, segments, layout, meetings, meetingLayout };
       }),
-    [days, shown, now],
+    [days, shown, now, calendar.byDay],
   );
 
   const dayTotals = useMemo(() => totalsByDay(entries, now), [entries, now]);
   const todayIndex = days.findIndex((d) => isSameDay(d, now));
-  const hasLane = notesByDay.size > 0 || untimedByDay.size > 0;
+  const allDayByDay = useMemo(() => {
+    const map = new Map<string, CalendarEvent[]>();
+    for (const [day, list] of calendar.byDay) {
+      const allDay = list.filter((e) => e.allDay);
+      if (allDay.length) map.set(day, allDay);
+    }
+    return map;
+  }, [calendar.byDay]);
+  const hasLane = notesByDay.size > 0 || untimedByDay.size > 0 || allDayByDay.size > 0;
 
   // Scroll to the start of the working day (earliest entry, 08:00 or now) — once per visible range.
   const rangeKey = `${dayKey(days[0])}+${days.length}`;
@@ -218,6 +256,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     const target = e.target as HTMLElement;
+    if (target.closest('[data-cal-track]')) return; // the button tracks the meeting
     const block = target.closest<HTMLElement>('[data-entry-id]');
     const { day, minutes } = pointerAt(e.clientX, e.clientY);
     daysRef.current!.setPointerCapture(e.pointerId);
@@ -242,7 +281,15 @@ export function TimeGrid({ days }: { days: Date[] }) {
       });
     } else {
       const slot = Math.floor(minutes / SNAP) * SNAP;
-      update({ kind: 'create', day0: day, day1: day, anchor: slot, current: slot, moved: false });
+      update({
+        kind: 'create',
+        day0: day,
+        day1: day,
+        anchor: slot,
+        current: slot,
+        moved: false,
+        point: minutes,
+      });
     }
   };
 
@@ -288,6 +335,18 @@ export function TimeGrid({ days }: { days: Date[] }) {
     update(null);
     if (!d) return;
     if (d.kind === 'create') {
+      // A click (no drag) inside a meeting that isn't tracked tracks that meeting.
+      if (!d.moved) {
+        const at = atMinutes(days[d.day0], d.point);
+        const meeting = (calendar.byDay.get(dayKey(days[d.day0])) ?? []).find(
+          (m) =>
+            !m.allDay &&
+            m.start! <= at &&
+            at < m.end! &&
+            (calendar.status.get(m.id) === 'untracked' || calendar.status.get(m.id) === 'upcoming'),
+        );
+        if (meeting) return trackEvent(meeting);
+      }
       const [lo, hi] = createSpan(d);
       const [first, last] = [Math.min(d.day0, d.day1), Math.max(d.day0, d.day1)];
       track(days.slice(first, last + 1), { start: lo, end: hi });
@@ -349,6 +408,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
                   <span className="total">
                     {total ? formatDuration(total) : <span className="add">+ Track</span>}
                   </span>
+                  <UntrackedBadge count={calendar.untracked.get(dayKey(d)) ?? 0} />
                 </div>
               );
             })}
@@ -377,6 +437,18 @@ export function TimeGrid({ days }: { days: Date[] }) {
                     if (entry && entry.day !== key) saveEntry({ ...entry, day: key }, 'Move entry');
                   }}
                 >
+                  {(allDayByDay.get(key) ?? []).map((ev) => (
+                    <span
+                      key={ev.id}
+                      className="cal-chip"
+                      data-cal-event={ev.id}
+                      style={{ '--c': calendar.color(ev) } as React.CSSProperties}
+                      title={`${ev.title || 'Busy'} · ${calendar.name(ev)}`}
+                    >
+                      <CalendarDays size={10} />
+                      <span>{ev.title || 'Busy'}</span>
+                    </span>
+                  ))}
                   {(notesByDay.get(key) ?? []).map((n) => (
                     <button
                       key={n.id}
@@ -446,12 +518,24 @@ export function TimeGrid({ days }: { days: Date[] }) {
               onPointerCancel={() => update(null)}
               data-testid="time-grid"
             >
-              {columns.map(({ day, segments, layout }, i) => (
+              {columns.map(({ day, segments, layout, meetings, meetingLayout }, i) => (
                 <div
                   key={i}
                   data-day={dayKey(day)}
                   className={`tg-day ${i === todayIndex ? 'today' : ''} ${day.getDay() === 0 || day.getDay() === 6 ? 'weekend' : ''}`}
                 >
+                  {meetings.map(({ event, start, end }) => (
+                    <MeetingBlock
+                      key={event.id}
+                      event={event}
+                      top={(minutesOfDay(start) / 60) * HOUR_PX}
+                      height={Math.max(((end - start) / 3_600_000) * HOUR_PX - 1, 12)}
+                      place={meetingLayout.get(event.id)!}
+                      status={calendar.status.get(event.id) ?? 'free'}
+                      color={calendar.color(event)}
+                      calendarName={calendar.name(event)}
+                    />
+                  ))}
                   {segments.map(({ entry, start, end }) => {
                     const place = layout.get(entry.id)!;
                     const top = (minutesOfDay(start) / 60) * HOUR_PX;
@@ -526,6 +610,95 @@ function CreatePreview({ drag }: { drag: Extract<Drag, { kind: 'create' }> }) {
       style={{ top: (lo / 60) * HOUR_PX, height: ((hi - lo) / 60) * HOUR_PX }}
     >
       {formatClock(lo)} – {formatClock(hi)}
+    </div>
+  );
+}
+
+/**
+ * Subscribed calendars' events for the visible days: by day, whether each is tracked (looking at every
+ * entry, not just the filtered ones), and how many meetings per day aren't.
+ */
+export function useCalendarLayer(range: { from: Date; to: Date }, now: number) {
+  const events = useCalendarEvents(range.from, range.to);
+  const calendars = useCalendars();
+  const entries = useData((s) => s.entries);
+  return useMemo(() => {
+    const from = range.from.getTime();
+    const to = range.to.getTime();
+    const nearby = [...entries.values()].filter(
+      (e) => e.start !== null && e.start < to && (e.end ?? now) > from,
+    );
+    const status = new Map<string, CalendarStatus>(
+      events.map((e) => [e.id, calendarStatus(e, nearby, now)]),
+    );
+    const byDay = eventsByDay(events);
+    const untracked = new Map<string, number>();
+    for (const [day, list] of byDay)
+      untracked.set(day, list.filter((e) => status.get(e.id) === 'untracked').length);
+    const byId = new Map(calendars.map((c) => [c.id, c]));
+    return {
+      byDay,
+      status,
+      untracked,
+      color: (e: CalendarEvent) => byId.get(e.calendarId)?.color ?? '#8a8f98',
+      name: (e: CalendarEvent) => byId.get(e.calendarId)?.name ?? 'Calendar',
+    };
+  }, [events, calendars, entries, range, now]);
+}
+
+function UntrackedBadge({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <span
+      className="untracked-badge"
+      title={`${count} ${count === 1 ? 'meeting' : 'meetings'} in your calendar not tracked`}
+    >
+      {count}
+    </span>
+  );
+}
+
+/** A calendar event behind the entries: dashed, with a Track button while it isn't tracked. */
+function MeetingBlock(p: {
+  event: CalendarEvent;
+  top: number;
+  height: number;
+  place: { lane: number; lanes: number; span: number };
+  status: CalendarStatus;
+  color: string;
+  calendarName: string;
+}) {
+  const { event, place, status } = p;
+  const compact = p.height < 34;
+  const time = `${formatTime(event.start!)} – ${formatTime(event.end!)}`;
+  return (
+    <div
+      className={`tg-cal ${status} ${compact ? 'compact' : ''}`}
+      data-cal-event={event.id}
+      data-status={status}
+      style={
+        {
+          '--c': p.color,
+          top: p.top,
+          height: p.height,
+          left: `calc(${(place.lane / place.lanes) * 100}% + 1px)`,
+          width: `calc(${(place.span / place.lanes) * 100}% - 2px)`,
+        } as React.CSSProperties
+      }
+    >
+      <div className="tg-cal-title">{event.title || 'Busy'}</div>
+      {!compact && <div className="tg-cal-time">{time}</div>}
+      {status === 'untracked' && (
+        <button
+          className="tg-cal-track"
+          data-cal-track
+          title={`Track “${event.title || 'Busy'}” ${time} (${p.calendarName})`}
+          onClick={() => trackEvent(event)}
+        >
+          <Plus size={11} strokeWidth={2.5} />
+          Track
+        </button>
+      )}
     </div>
   );
 }

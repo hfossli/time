@@ -1,0 +1,134 @@
+import { expect, type Page, test } from '@playwright/test';
+import type { Entry } from '../shared/types.ts';
+import { ics, serveFeed, WEEK_MEETINGS } from './calendarFeed.ts';
+import { open, resetDb, seed, settled, snapshot } from './helpers.ts';
+
+const OWNER = 'me@example.com';
+let feed: Awaited<ReturnType<typeof serveFeed>>;
+
+test.beforeAll(async () => {
+  feed = await serveFeed(() => ics(OWNER, WEEK_MEETINGS));
+});
+test.afterAll(async () => feed.close());
+
+test.beforeEach(async ({ request }) => {
+  await resetDb(request);
+  const at = (time: string) => new Date(`2026-12-01T${time}:00+01:00`).getTime();
+  const tracked: Entry = {
+    id: 'review',
+    description: 'Design review',
+    note: '',
+    projectId: null,
+    day: '2026-12-01',
+    start: at('13:00'),
+    end: at('14:00'),
+    duration: 3_600_000,
+    billable: false,
+    locked: false,
+    createdAt: 0,
+    updatedAt: 0,
+  };
+  await seed(request, {
+    upsertProjects: [
+      {
+        id: 'acme',
+        name: 'Acme',
+        color: '#5e6ad2',
+        rate: null,
+        currency: 'NOK',
+        archived: false,
+        createdAt: 0,
+      },
+    ],
+    upsertEntries: [tracked],
+  });
+});
+
+const meeting = (page: Page, title: string) => page.locator('.tg-cal').filter({ hasText: title });
+const dialog = (page: Page) => page.getByRole('dialog');
+
+async function subscribe(page: Page, url: string) {
+  await page.getByRole('button', { name: 'Add your calendar to see what isn’t tracked' }).click();
+  await dialog(page).getByLabel('Paste the calendar’s iCal address').fill(url);
+  await dialog(page).getByRole('button', { name: 'Subscribe' }).click();
+}
+
+test('subscribe to a calendar and track the meetings that aren’t tracked', async ({
+  page,
+  request,
+}) => {
+  await open(page, 'week');
+  // Pasted addresses often wrap; the line break is ignored.
+  await subscribe(page, `${feed.url.slice(0, 25)}\n  ${feed.url.slice(25)}`);
+  await expect(page.getByTestId('toast').first()).toContainText(`Subscribed to ${OWNER}`);
+  await expect(page.locator('[data-calendar-row]')).toContainText(OWNER);
+
+  // Meetings show behind the entries: tracked, untracked, upcoming; declined ones not at all.
+  await expect(meeting(page, 'Customer call')).toHaveAttribute('data-status', 'untracked');
+  await expect(meeting(page, 'Design review')).toHaveAttribute('data-status', 'tracked');
+  await expect(meeting(page, 'Planning')).toHaveAttribute('data-status', 'upcoming');
+  await expect(meeting(page, 'Standup')).toHaveCount(5); // a repeating event, Monday to Friday
+  await expect(meeting(page, 'Declined meeting')).toHaveCount(0);
+  await expect(page.getByTestId('day-lane').locator('.cal-chip')).toContainText('Team offsite');
+  await expect(page.locator('.tg-dayhead[data-day="2026-12-02"] .untracked-badge')).toHaveText('2');
+
+  // Track: the dialog opens with the meeting's time and title.
+  await meeting(page, 'Customer call').getByRole('button', { name: 'Track' }).click();
+  await expect(dialog(page).getByTestId('slot').locator('[data-col="start"]')).toHaveText('10:00');
+  await expect(dialog(page).getByTestId('slot').locator('[data-col="end"]')).toHaveText('11:00');
+  await expect(dialog(page).getByTestId('pill-description')).toContainText('Customer call');
+  await page.keyboard.press('Enter');
+  await settled(page);
+  expect((await snapshot(request)).entries.map((e) => e.description).sort()).toEqual([
+    'Customer call',
+    'Design review',
+  ]);
+  await expect(meeting(page, 'Customer call')).toHaveAttribute('data-status', 'tracked');
+
+  // A click inside a meeting tracks it too — with the project its title names.
+  const acme = (await meeting(page, 'Acme sync').boundingBox())!;
+  await page.mouse.click(acme.x + 20, acme.y + acme.height - 4);
+  await expect(dialog(page).getByTestId('pill-description')).toContainText('Acme sync');
+  await expect(dialog(page).getByTestId('pill-project')).toContainText('Acme');
+  await page.keyboard.press('Escape');
+
+  // Hide the calendar from the sidebar, and show it again.
+  await page.locator('[data-calendar-row]').click();
+  await expect(page.locator('.tg-cal')).toHaveCount(0);
+  await page.locator('[data-calendar-row]').click();
+  await expect(meeting(page, 'Customer call')).toBeVisible();
+
+  // The month view counts what isn't tracked per day; the count opens the day.
+  await page.keyboard.press('1');
+  const monday = page.locator('.mv-cell[data-day="2026-11-30"] [data-testid="untracked-meetings"]');
+  await expect(monday).toContainText('2'); // standup + Acme sync
+  await monday.click();
+  await expect(page.getByTestId('range-title')).toContainText('Monday 30 November');
+  await expect(meeting(page, 'Acme sync')).toBeVisible();
+});
+
+test('explains addresses that don’t work, and edits or removes a calendar', async ({ page }) => {
+  await open(page, 'week');
+  await subscribe(page, 'https://calendar.google.com/calendar/u/0?cid=bWVAZXhhbXBsZS5jb20');
+  await expect(dialog(page).getByRole('alert')).toContainText('Secret address in iCal format');
+  await dialog(page).getByLabel('Paste the calendar’s iCal address').fill(feed.missing);
+  await dialog(page).getByRole('button', { name: 'Subscribe' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('doesn’t know this address');
+
+  await dialog(page).getByLabel('Paste the calendar’s iCal address').fill(feed.url);
+  await dialog(page).getByRole('button', { name: 'Subscribe' }).click();
+  await expect(dialog(page)).toHaveCount(0);
+
+  await page.getByRole('button', { name: `Edit ${OWNER}` }).click();
+  // (The page's clock is pinned to NOW, the server's isn't: just check where it came from.)
+  await expect(dialog(page)).toContainText(/Updated .* from 127\.0\.0\.1/);
+  await expect(dialog(page).getByLabel('iCal address')).toHaveValue(''); // the secret isn't shown
+  await dialog(page).getByLabel('Name').fill('Work');
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('[data-calendar-row]')).toContainText('Work');
+
+  await page.getByRole('button', { name: 'Edit Work' }).click();
+  await dialog(page).getByRole('button', { name: 'Unsubscribe' }).click();
+  await expect(page.locator('[data-calendar-row]')).toHaveCount(0);
+  await expect(page.locator('.tg-cal')).toHaveCount(0);
+});
