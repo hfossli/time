@@ -48,7 +48,8 @@
 | `data/time.sqlite`                                      | The database (git-ignored). Override with `TIME_DB=/path/to.sqlite`                                      |
 | `data/backups/`                                         | Daily + pre-migration copies of the database (`TIME_BACKUP_DIR`, `TIME_BACKUP=off`)                      |
 
-See ARCHITECTURE.md for how it fits together and GLOSSARY.md for the vocabulary.
+See ARCHITECTURE.md for how it fits together and GLOSSARY.md for the vocabulary. README.md is the
+short introduction for people trying it out — keep it short, and keep its quick start true.
 
 ## Commands
 
