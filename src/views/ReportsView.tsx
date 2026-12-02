@@ -9,6 +9,7 @@ import {
   Timer as TimerIcon,
 } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
+import { AccumulationChart } from '../components/AccumulationChart.tsx';
 import { HoursChart } from '../components/HoursChart.tsx';
 import { PeriodPicker, useFilteredByDay, usePickerTimeline } from '../components/PeriodPicker.tsx';
 import { copyGrid, downloadCsv } from '../exportGrid.ts';
@@ -166,6 +167,8 @@ export function ReportsView() {
               );
           }}
         />
+
+        <AccumulationChart byDay={byDay} range={range} weekStartsOn={weekStartsOn} now={now} />
 
         {unit && (
           <section className="rv-section" data-testid="report-breakdown">

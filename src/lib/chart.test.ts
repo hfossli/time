@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry, Project } from '../../shared/types.ts';
-import { bucketsIn, chartUnits, defaultUnit, hoursChart, hourTicks, OTHER } from './chart.ts';
+import {
+  accumulation,
+  bucketsIn,
+  chartUnits,
+  comparedWithPrevious,
+  defaultUnit,
+  hoursChart,
+  hourTicks,
+  OTHER,
+} from './chart.ts';
 import { monthRange, quarterRange, yearRange } from './period.ts';
 import { groupByDay } from './report.ts';
 import { HOUR } from './time.ts';
@@ -113,5 +122,46 @@ describe('hour ticks', () => {
     expect(hourTicks(2)).toEqual([0, 0.5, 1, 1.5, 2]);
     expect(hourTicks(0)).toEqual([0, 0.5, 1]);
     expect(hourTicks(160)).toEqual([0, 50, 100, 150, 200]);
+  });
+});
+
+describe('accumulation', () => {
+  const byDay = groupByDay([
+    entry('2026-10-01', 4, 'a'),
+    entry('2026-10-02', 3, 'a'),
+    entry('2026-10-31', 5, 'a'), // October's day 31: past November's end
+    entry('2026-11-01', 2, 'a', true),
+    entry('2026-11-03', 6, 'b'),
+  ]);
+  const november = { from: '2026-11-01', to: '2026-11-30' };
+  const midNovember = Date.parse('2026-11-03T12:00:00+01:00');
+
+  it('adds the hours up day by day, next to the previous period’s', () => {
+    const acc = accumulation(byDay, november, MON, midNovember);
+    expect(acc.previous).toEqual({ from: '2026-10-01', to: '2026-10-31' });
+    expect(acc.points).toHaveLength(30);
+    expect(acc.points.slice(0, 3).map((p) => [p.day, p.ms / HOUR, p.billableMs / HOUR])).toEqual([
+      ['2026-11-01', 2, 2],
+      ['2026-11-02', 2, 2],
+      ['2026-11-03', 8, 2],
+    ]);
+    expect(acc.points.slice(0, 3).map((p) => p.previousMs! / HOUR)).toEqual([4, 7, 7]);
+    expect(acc.last).toBe(2); // today
+    expect(acc.previousTotalMs).toBe(12 * HOUR);
+  });
+
+  it('says how far ahead or behind it is — at this point, or in total once it’s over', () => {
+    expect(comparedWithPrevious(accumulation(byDay, november, MON, midNovember))).toEqual({
+      diffMs: 1 * HOUR, // 8 h by day 3 against 7 h
+      over: false,
+    });
+    const later = Date.parse('2026-12-02T12:00:00+01:00');
+    expect(comparedWithPrevious(accumulation(byDay, november, MON, later))).toEqual({
+      diffMs: -4 * HOUR, // 8 h against October's 12 h
+      over: true,
+    });
+    const future = accumulation(byDay, { from: '2027-01-01', to: '2027-01-31' }, MON, later);
+    expect(future.last).toBe(-1);
+    expect(comparedWithPrevious(future)).toBeNull();
   });
 });

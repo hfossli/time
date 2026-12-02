@@ -3933,3 +3933,112 @@ body {
   color: var(--text-2);
   line-height: 1.5;
 }
+
+/* ——— Reports: accumulated hours (this period against the one before) ————————————— */
+
+:root,
+[data-theme='dark'] {
+  --acc-line: #6e7ae0; /* the accent, a step lighter on dark */
+  --acc-previous: #6f6f77; /* de-emphasized; validated against the line and the surface */
+}
+[data-theme='light'] {
+  --acc-line: #5e6ad2;
+  --acc-previous: #8a8a91;
+}
+.ac-key {
+  display: inline-block;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  flex: none;
+}
+.ac-key.current {
+  background: var(--acc-line);
+}
+.ac-key.previous {
+  background: var(--acc-previous);
+}
+.hc-legend .ac-key {
+  width: 12px;
+  height: 2px;
+}
+.ac-pace {
+  margin-left: 14px;
+  font-size: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.ac-plot {
+  cursor: crosshair;
+}
+.ac-svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.ac-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ac-line.current {
+  stroke: var(--acc-line);
+}
+.ac-line.previous {
+  stroke: var(--acc-previous);
+  stroke-width: 1.5;
+}
+.ac-area {
+  fill: var(--acc-line);
+  opacity: 0.1;
+}
+.ac-dot {
+  stroke: var(--bg-panel);
+  stroke-width: 2;
+}
+.ac-dot.current {
+  fill: var(--acc-line);
+}
+.ac-dot.previous {
+  fill: var(--acc-previous);
+}
+.ac-cross {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+.ac-end {
+  position: absolute;
+  transform: translateY(-50%);
+  /* A halo in the surface color, so a line passing behind doesn't run through the text. */
+  text-shadow:
+    0 0 3px var(--bg-panel),
+    0 0 3px var(--bg-panel),
+    0 0 3px var(--bg-panel);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ac-end.current {
+  color: var(--text);
+  font-weight: 600;
+}
+.ac-end.previous {
+  color: var(--text-3);
+}
+.ac-x {
+  grid-column: 2;
+  position: relative;
+  height: 22px;
+}
+.ac-x span {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  font-size: 10.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

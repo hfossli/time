@@ -5,7 +5,7 @@
 
 import type { Entry, Project } from '../../shared/types.ts';
 import { entryDuration } from './entry.ts';
-import { type DayRange, periodsIn, rangeDays } from './period.ts';
+import { type DayRange, periodsIn, rangeDays, shiftRange } from './period.ts';
 import { entriesIn } from './report.ts';
 import { addDays, dayKey, fromDayKey, HOUR } from './time.ts';
 
@@ -141,3 +141,78 @@ export function hourTicks(maxHours: number): number[] {
 }
 
 export const hoursOfMs = (ms: number) => ms / HOUR;
+
+// ——— Accumulation: the hours added up through the period ——————————————————
+
+export interface AccumulationPoint {
+  day: string;
+  /** Hours tracked from the period's first day through this day. */
+  ms: number;
+  billableMs: number;
+  /** The previous period's total by its day with the same number; null past its end. */
+  previousMs: number | null;
+}
+
+export interface Accumulation {
+  points: AccumulationPoint[];
+  /** The last day drawn for the period itself: today, or its last day once it's over; -1 before it. */
+  last: number;
+  /** The period before, of the same kind (October for November, the 75 days before 75 days). */
+  previous: DayRange;
+  previousTotalMs: number;
+}
+
+/**
+ * Running totals per day of `range`, next to the previous period's, day by day (day 18 against day
+ * 18), so you can see whether you're ahead or behind.
+ */
+export function accumulation(
+  byDay: Map<string, Entry[]>,
+  range: DayRange,
+  weekStartsOn: number,
+  now: number,
+): Accumulation {
+  const previous = shiftRange(range, -1, weekStartsOn);
+  const days = bucketsIn(range, 'day', weekStartsOn).map((d) => d.from);
+  const previousDays = bucketsIn(previous, 'day', weekStartsOn).map((d) => d.from);
+  const sum = (day: string) => {
+    let ms = 0;
+    let billableMs = 0;
+    for (const e of byDay.get(day) ?? []) {
+      const d = entryDuration(e, now);
+      ms += d;
+      if (e.billable) billableMs += d;
+    }
+    return { ms, billableMs };
+  };
+  let ms = 0;
+  let billableMs = 0;
+  let previousMs = 0;
+  const points = days.map((day, i) => {
+    const today = sum(day);
+    ms += today.ms;
+    billableMs += today.billableMs;
+    const before = i < previousDays.length ? (previousMs += sum(previousDays[i]).ms) : null;
+    return { day, ms, billableMs, previousMs: before };
+  });
+  const today = dayKey(now);
+  const last = today < range.from ? -1 : today > range.to ? days.length - 1 : days.indexOf(today);
+  return {
+    points,
+    last,
+    previous,
+    previousTotalMs: previousDays.reduce((total, day) => total + sum(day).ms, 0),
+  };
+}
+
+/**
+ * How the period compares with the previous one: at this point of it while it runs (`pace`), or in
+ * total once it's over. Positive when ahead.
+ */
+export function comparedWithPrevious(acc: Accumulation): { diffMs: number; over: boolean } | null {
+  if (acc.last < 0 || acc.previousTotalMs === 0) return null;
+  const point = acc.points[acc.last];
+  const over = acc.last === acc.points.length - 1;
+  const before = over ? acc.previousTotalMs : (point.previousMs ?? acc.previousTotalMs);
+  return { diffMs: point.ms - before, over };
+}

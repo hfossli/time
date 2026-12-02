@@ -1,5 +1,6 @@
 import { BarChart3, Table2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useWidth } from '../hooks.ts';
 import type { Entry, Project } from '../../shared/types.ts';
 import {
   type ChartBucket,
@@ -48,18 +49,6 @@ function names(r: DayRange, unit: ChartUnit, weekStartsOn: number, wide: boolean
 }
 
 const h = (ms: number) => `${formatHours(ms)} h`;
-
-/** An element's width, following resizes (and the element being swapped or appearing later). */
-function useWidth(el: HTMLElement | null): number {
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [el]);
-  return width;
-}
 
 export interface HoursChartProps {
   byDay: Map<string, Entry[]>;

@@ -37,6 +37,10 @@ period, stacked by project in the projects' colors (small projects folded into "
 Hover or arrow keys show a column's numbers; the table button lists them all; a click opens the day,
 or makes the week or month the report period.
 
+**Accumulated hours** (`AccumulationChart`) — In Reports: the period's hours added up day by day,
+against the previous period of the same kind (gray), with how far ahead or behind you are ("4.25 h
+ahead of November at this point").
+
 **Report period** (`DayRange`) — Whole days, both ends included: a week, month, quarter, year or any
 span. Picked in the **period picker**: the year as a timeline of quarters, months and weeks (weeks sit
 under their months). Click one to pick it; Shift+click or drag to another for everything in between;

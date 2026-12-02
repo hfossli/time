@@ -22,6 +22,7 @@
 | `src/lib/report.ts`, `money.ts`                         | Billing reports (project/task totals, amounts per currency), hourly rates and money formatting           |
 | `src/lib/period.ts`, `src/components/PeriodPicker.tsx`  | Periods (weeks, months, quarters, spans) and the timeline picker (Reports; `RangeDialog` for the table)  |
 | `src/lib/chart.ts`, `src/components/HoursChart.tsx`     | The Reports hours chart: hours per day/week/month stacked by project, axis ticks, tooltip, table view    |
+| `src/components/AccumulationChart.tsx`                  | Reports: hours added up through the period, against the previous period (`accumulation`)                 |
 | `server/journal.ts`, `server/backup.ts`                 | The change log (every change with rows before/after) and daily database backups                          |
 | `src/lib/history.ts`, `src/store/timeMachine.ts`        | Replaying the change log, restore; the Changes panel's state (`ChangesPanel`, `changeAnimations.ts`)     |
 | `src/store/past.ts`                                     | While Changes shows an earlier version: views read it (`useData`) and editing is blocked                 |

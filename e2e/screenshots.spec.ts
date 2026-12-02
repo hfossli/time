@@ -448,3 +448,26 @@ test('calendar: dropping an exported .ics file', async ({ page }) => {
   await page.waitForTimeout(250);
   await page.screenshot({ path: 'screenshots/calendar-drop-dark.png', animations: 'disabled' });
 });
+
+test('reports: accumulated hours against the month before, hovering a day', async ({ page }) => {
+  await open(page, 'reports');
+  await page.getByRole('button', { name: 'Last month' }).click();
+  const chart = page.getByTestId('accumulation-chart');
+  await chart.scrollIntoViewIfNeeded();
+  const plot = (await chart.locator('.ac-plot').boundingBox())!;
+  await page.mouse.move(plot.x + (plot.width - 92) * (18 / 30), plot.y + 60);
+  await expect(page.getByTestId('accumulation-tip')).toBeVisible();
+  await page.screenshot({
+    path: 'screenshots/reports-accumulated-dark.png',
+    animations: 'disabled',
+  });
+});
+
+test('reports: accumulated hours this month (light)', async ({ page }) => {
+  await open(page, 'reports', 'light');
+  await page.getByTestId('accumulation-chart').scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: 'screenshots/reports-accumulated-light.png',
+    animations: 'disabled',
+  });
+});

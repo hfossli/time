@@ -136,7 +136,8 @@ test('pick a week, a span of months by Shift+click or drag, presets and drill-do
     .click();
   await expect(title).toContainText('Week 48');
 
-  // Drag across weeks.
+  // Drag across weeks (the picker is back at the top of the page).
+  await week(45).scrollIntoViewIfNeeded();
   const from = (await week(45).boundingBox())!;
   const to = (await week(47).boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -202,4 +203,41 @@ test('hours chart: by day, week or month; hover or arrow keys read a column; a c
   await page.getByRole('button', { name: 'This month' }).click();
   await chart.locator('.hc-col[data-from="2026-12-01"]').click();
   await expect(page.getByTestId('range-title')).toContainText('Tuesday 1 December');
+});
+
+test('accumulated hours: the running total through the period, against the one before', async ({
+  page,
+}) => {
+  await open(page, 'reports');
+  const chart = page.getByTestId('accumulation-chart');
+  await expect(chart.getByRole('list', { name: 'Lines' })).toHaveText(/December\s*November/);
+  await expect(page.getByTestId('accumulation-total')).toHaveText('10.5 h');
+  // November had nothing by its 2nd day.
+  await expect(page.getByTestId('accumulation-pace')).toHaveText(
+    '10.5 h ahead of November at this point',
+  );
+
+  // Arrow keys read it day by day; days still to come say so.
+  await chart.locator('.ac-plot').focus();
+  await page.keyboard.press('Home');
+  const tip = page.getByTestId('accumulation-tip');
+  await expect(tip).toContainText('Tue 1 Dec');
+  await expect(tip.locator('.hc-tip-total')).toHaveText(/7\.5 h\s*7\.5 h billable/);
+  await expect(tip.locator('.hc-tip-row')).toHaveText(/0\s*November, day 1/);
+  await page.keyboard.press('ArrowRight');
+  await expect(tip.locator('.hc-tip-total')).toHaveText(/10\.5 h\s*9\.5 h billable/);
+  await page.keyboard.press('ArrowRight');
+  await expect(tip.locator('.hc-tip-total')).toHaveText('Not yet');
+
+  // The table lists every day.
+  await chart.getByRole('button', { name: 'Table' }).click();
+  const rows = page.getByTestId('accumulation-table').locator('tbody tr');
+  await expect(rows).toHaveCount(31);
+  await expect(rows.nth(1)).toHaveText(/Wed 2 Dec\s*10\.5\s*9\.5\s*0/);
+  await expect(rows.nth(2)).toHaveText(/Thu 3 Dec\s*–\s*–\s*0/);
+
+  // A month that's over is compared in total — and without anything to compare with, it isn't.
+  await page.getByRole('button', { name: 'Last month' }).click();
+  await expect(chart.getByRole('list', { name: 'Lines' })).toHaveText('November');
+  await expect(page.getByTestId('accumulation-pace')).toHaveCount(0);
 });

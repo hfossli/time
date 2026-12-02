@@ -217,7 +217,8 @@ Shared by all views:
   cards, notices (billable time without a rate, missing durations, running timer, filter), the **hours
   chart** (`src/components/HoursChart.tsx`, data from `hoursChart` in `src/lib/chart.ts`: columns per
   day/week/month stacked by project in the projects' colors, plain HTML/CSS, tooltip on hover and arrow
-  keys, a table view; ADR 0014), a breakdown by month or week (a row expands into its projects; its "Open week/month" button
+  keys, a table view; ADR 0014), **accumulated hours** (`AccumulationChart`, `accumulation`: the running
+  total against the previous period of the same kind, SVG in pixels; ADR 0016), a breakdown by month or week (a row expands into its projects; its "Open week/month" button
   makes it the report period) and
   the project table that expands into tasks.
   Entries are grouped by day once (`groupByDay`) so each month/week/period report only reads its own
