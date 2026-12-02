@@ -1,0 +1,59 @@
+import { type APIRequestContext, expect, type Page } from '@playwright/test';
+import { sampleData } from '../server/sample.ts';
+import type { Change, Snapshot } from '../shared/types.ts';
+
+/** Wednesday 2 Dec 2026, 14:30 Oslo time. All tests run "at" this moment. */
+export const NOW = new Date('2026-12-02T14:30:00+01:00');
+
+export async function resetDb(request: APIRequestContext): Promise<void> {
+  expect((await request.post('/api/reset')).ok()).toBe(true);
+}
+
+export async function seed(
+  request: APIRequestContext,
+  change: Change = sampleData(NOW),
+): Promise<void> {
+  const res = await request.post('/api/change', { data: change });
+  expect(res.ok(), await res.text()).toBe(true);
+}
+
+export async function snapshot(request: APIRequestContext): Promise<Snapshot> {
+  return (await (await request.get('/api/snapshot')).json()) as Snapshot;
+}
+
+/** Opens the app at NOW in the given view (persisted prefs are per test context). */
+export async function open(
+  page: Page,
+  view: 'month' | 'week' | 'day' | 'table' | 'reports',
+  theme: 'dark' | 'light' = 'dark',
+) {
+  await page.clock.setFixedTime(NOW);
+  await page.addInitScript(
+    // Only on first load, so preferences changed during the test survive a reload.
+    ([v, t]) =>
+      localStorage.getItem('time.prefs.v1') ??
+      localStorage.setItem(
+        'time.prefs.v1',
+        JSON.stringify({ view: v, theme: t, tableUnit: 'month' }),
+      ),
+    [view, theme],
+  );
+  await page.goto('/');
+  await expect(page.locator(`.view[data-view="${view}"]`)).toBeVisible();
+  await expect(page.getByText('Loading…')).toHaveCount(0);
+}
+
+/** Puts text on the system clipboard and pastes it into the focused element with ⌘/Ctrl+V. */
+export async function pasteText(page: Page, text: string): Promise<void> {
+  await page.evaluate((t) => navigator.clipboard.writeText(t), text);
+  await page.keyboard.press('ControlOrMeta+V');
+}
+
+export async function readClipboard(page: Page): Promise<string> {
+  return page.evaluate(() => navigator.clipboard.readText());
+}
+
+/** Waits until every optimistic change has reached the server. */
+export async function settled(page: Page): Promise<void> {
+  await page.waitForLoadState('networkidle');
+}

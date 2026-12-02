@@ -1,0 +1,141 @@
+import { expect, test } from '@playwright/test';
+import type { Entry } from '../shared/types.ts';
+import { open, readClipboard, resetDb, seed, settled, snapshot } from './helpers.ts';
+
+const HOUR = 3_600_000;
+const entry = (id: string, day: string, hours: number, fields: Partial<Entry> = {}): Entry => ({
+  id,
+  description: '',
+  note: '',
+  projectId: 'acme',
+  day,
+  start: null,
+  end: null,
+  duration: hours * HOUR,
+  billable: true,
+  locked: false,
+  createdAt: 0,
+  updatedAt: 0,
+  ...fields,
+});
+
+test.beforeEach(async ({ request }) => {
+  await resetDb(request);
+  await seed(request, {
+    upsertProjects: [
+      {
+        id: 'acme',
+        name: 'Acme',
+        color: '#5e6ad2',
+        rate: null,
+        currency: 'NOK',
+        archived: false,
+        createdAt: 0,
+      },
+    ],
+    upsertEntries: [
+      entry('a', '2026-12-01', 7.5, { description: 'Design review' }),
+      entry('b', '2026-12-02', 2, { description: 'Design review' }),
+      entry('c', '2026-12-02', 1, { description: 'Standup', billable: false }),
+      entry('d', '2026-11-27', 4, { description: 'Kickoff' }),
+    ],
+  });
+});
+
+test('monthly report: set an hourly rate, see the billable amount, switch months, copy', async ({
+  page,
+  request,
+}) => {
+  await open(page, 'month');
+  await page.keyboard.press('5');
+  await expect(page.getByTestId('range-title')).toContainText('December');
+  const amount = page.getByTestId('report-amount');
+  await expect(amount).toHaveText('—');
+
+  // Billable time without a rate is called out; set the rate from there.
+  const notices = page.getByTestId('report-notices');
+  await expect(notices).toContainText('9.5 h billable on Acme, which has no hourly rate');
+  await notices.getByRole('button', { name: 'Set rate' }).click();
+  await page.getByLabel('Hourly rate').fill('1 200');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(amount).toHaveText(/NOK\s11,400/);
+  await expect(page.getByTestId('report-total')).toHaveText(/NOK\s11,400/);
+  await expect(notices).toHaveCount(0);
+  await settled(page);
+  expect((await snapshot(request)).projects[0]).toMatchObject({ rate: 1200, currency: 'NOK' });
+
+  // Tasks, grouped by description.
+  const acme = page.locator('.rv-line[data-project="acme"]');
+  await expect(acme).toContainText('10.5');
+  await acme.click();
+  await expect(page.locator('.rv-task')).toHaveText([/Design review.*9\.5.*9\.5/, /Standup.*1.*0/]);
+
+  // Copy as a sheet: one row per task, decimal hours.
+  await page.getByRole('button', { name: 'Copy' }).click();
+  await expect(page.getByTestId('toast').first()).toContainText('Copied the December 2026 report');
+  const tsv = await readClipboard(page);
+  expect(tsv.split('\n')[0]).toBe(
+    'Month\tProject\tTask\tHours\tBillable hours\tRate\tCurrency\tAmount',
+  );
+  expect(tsv).toContain('2026-12\tAcme\tDesign review\t9.5\t9.5\t1200\tNOK\t11400');
+
+  // November, from the month strip.
+  await page.locator('.pp-cell[data-month="2026-11"]').click();
+  await expect(page.getByTestId('range-title')).toContainText('November');
+  await expect(amount).toHaveText(/NOK\s4,800/);
+});
+
+test('pick a week, a span of months by Shift+click or drag, presets and drill-down', async ({
+  page,
+  request,
+}) => {
+  const acme = (await snapshot(request)).projects[0];
+  await seed(request, { upsertProjects: [{ ...acme, rate: 1200 }] });
+  await open(page, 'reports');
+  const title = page.getByTestId('range-title');
+  const amount = page.getByTestId('report-amount');
+  const picker = page.getByTestId('period-picker');
+  const week = (n: number) => picker.locator(`.pp-cell[data-week="${n}"]`);
+  const month = (m: string) => picker.locator(`.pp-cell[data-month="${m}"]`);
+  await expect(amount).toHaveText(/NOK\s11,400/);
+
+  // A week: 30 Nov – 6 Dec has 9.5 billable hours.
+  await week(49).click();
+  await expect(title).toContainText('Week 49');
+  await expect(amount).toHaveText(/NOK\s11,400/);
+  await page.getByRole('button', { name: 'Previous', exact: true }).click(); // steps by week
+  await expect(title).toContainText('Week 48');
+  await expect(amount).toHaveText(/NOK\s4,800/);
+
+  // Shift+click spans from the last pick to another: November through December.
+  await month('2026-11').click();
+  await month('2026-12').click({ modifiers: ['Shift'] });
+  await expect(title).toContainText('1 Nov – 31 Dec 2026');
+  await expect(amount).toHaveText(/NOK\s16,200/);
+
+  // …broken down by month or by week; a row opens that period.
+  const breakdown = page.getByTestId('report-breakdown');
+  await expect(breakdown.locator('.rv-period')).toHaveText([
+    /November 2026.*4.*NOK\s4,800/,
+    /December 2026.*10\.5.*NOK\s11,400/,
+  ]);
+  await breakdown.getByRole('button', { name: 'Weeks' }).click();
+  await expect(breakdown.locator('.rv-period').first()).toContainText('Week 44');
+  await breakdown.locator('.rv-period', { hasText: 'Week 48' }).click();
+  await expect(title).toContainText('Week 48');
+
+  // Drag across weeks.
+  const from = (await week(45).boundingBox())!;
+  const to = (await week(47).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(title).toContainText('2–22 Nov 2026');
+
+  // Presets.
+  await picker.getByRole('button', { name: 'Last month' }).click();
+  await expect(title).toContainText('November');
+  await picker.getByRole('button', { name: 'This week' }).click();
+  await expect(title).toContainText('Week 49');
+});

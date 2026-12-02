@@ -1,0 +1,189 @@
+# Glossary
+
+Shared vocabulary for code, UI and conversations. Code names in `backticks`.
+
+## Domain
+
+**Entry** (`Entry`) — One block of tracked time: start, end, description, optional project, billable flag.
+Called a "time entry" in the UI.
+
+**Running entry / timer** — An entry whose `end` is `null`. Its duration grows until it is stopped.
+At most one entry can run. _Starting_ a timer stops the running one; _stopping_ sets `end` to now.
+
+**Project** (`Project`) — A named, colored bucket for entries (a client, product or area). Names are
+unique ignoring case. Deleting a project keeps its entries but clears their project.
+
+**Description** — Free text saying what was done. May be empty or multi-line.
+
+**Locked** — An entry that can't be changed or deleted (e.g. already invoiced). Toggled like Billable:
+the table's Locked column (Space/Enter/click), the **Locked** pill in the track dialog, or Lock/Unlock
+in the quick menu. Unlocking more than one entry asks for confirmation. The server refuses changes to
+locked entries too; unlocking (and changing in the same step) is allowed.
+
+**Billable** — Flag marking an entry as billable to a client. In the table, Space/Enter toggles it for
+every selected row: if all are billable they all turn off, otherwise they all turn on.
+
+**Hourly rate** (`Project.rate`, `Project.currency`) — What a project's billable time is billed at per
+hour, set in the project dialog. Optional; a project without one has no amount.
+
+**Report** — The Reports view (key 5). Covers a **report period** — a calendar month by default, since
+clients are billed per month — and shows hours, billable hours, the **amount** (billable hours × rate, per
+currency), a breakdown by month or week when the period has several, and the time by project and
+**task** (entries grouped by description). Hours are **decimal hours** (7.5 = 7:30). Copy / CSV give a
+flat sheet, one row per month, project and task.
+
+**Report period** (`DayRange`) — Whole days, both ends included: a week, month, quarter, year or any
+span. Picked in the **period picker**: the year as a timeline of quarters, months and weeks (weeks sit
+under their months). Click one to pick it; Shift+click or drag to another for everything in between;
+presets (This week, Last month, …). ‹ › and [ ] step by the period's own kind; a custom span steps by its
+length.
+
+**Private note** (sticky-note icon) — Text only for you; never copied, exported or shown as the description.
+A **day note** (`Note`) is attached to one or more calendar days and shows on those days in every
+calendar view. An **entry note** (`Entry.note`) is attached to a single entry (shown with a lock icon).
+
+**Duration** — How long an entry is; required for every entry. For a timed entry it is `end − start`
+(`now − start` while running). Shown as `h:mm`, e.g. `1:30`. An untimed entry without one shows as
+_required_.
+
+**Time of day** — An entry's optional start and end. An entry with one is **timed** (shown in the hour
+grid); without one it is **untimed** — just hours on a day ("8h on Tuesday"), shown in the lane under
+the week/day headers and with empty Start/End in the table.
+
+**Day** (`Entry.day`) — The calendar day an entry belongs to; always set. For timed entries it's the day
+the entry starts.
+
+**Day total / week total** — Sum of tracked time inside a local calendar day / week. Entries that cross
+midnight count toward each day by the part that falls inside it.
+
+## Time and navigation
+
+**View** (`ViewKind`) — How entries are shown: _Month_, _Week_, _Day_ or _Table_.
+
+**Period** — The span of time the current view shows, e.g. "week 49". The table's period can be a
+week, month, year or _All_. `[` / `]` step one period, `T` goes to today.
+
+**Page slide** — Changing month/week/day (scroll, `[` `]`, buttons, Today) slides the old page out
+and the new one in: vertically for months, sideways for weeks and days (`usePageTransition`).
+
+**Scroll navigation** — Scrolling in the month view, or Shift + scrolling in the week/day view, moves one
+period per **burst** of wheel events (`createWheelStepper`). A new burst starts after a short pause
+(~80 ms), when the direction reverses, or when a decaying stream (a trackpad's invisible momentum tail)
+speeds up again — the deltas since its low point count, so even a light scroll right after a big one
+moves. Ten notches in one flick, or one swipe's momentum, move once. Holding Shift while collecting days
+keeps the collection across months.
+
+**Hovered day** — The calendar day under the pointer (month cell, week/day header or column, lane).
+N (note) and C (track) act on it; elsewhere they use today / the visible period (`src/hoverDay.ts`).
+
+**Week start** — First day of the week, taken from the browser locale (Monday in Norway).
+
+**Project filter** — Restricts all views to one project (or "No project"); set from the sidebar. While
+it's on, new time defaults to that project. Entries saved outside it are announced: cards glide into
+their project's sidebar row and a toast offers **Clear filter** (`src/filterNotice.ts`).
+
+## Tracking
+
+**Track dialog** (`TrackDialog`) — The one dialog for adding or editing time (and private notes). Opened
+by tapping a day header, dragging in the calendar, clicking a month cell, or `C`.
+
+**Quick entry** — The dialog's big input ("8 hours"). Understands a duration (`8`, `6.5`, `1h 30m`), a
+time range (`9-17`), a project (`Huma`, `#hu`), `$` for billable and `Note:`; the rest is the
+description. Parsed by `parseQuick`.
+
+**Token** (`Token`) — A recognized part of the quick entry text (project, duration, range, billable),
+highlighted in the input.
+
+**Pill** — The row of property buttons under the input (project, duration, description, billable). A
+pill confirms what was understood (accent + check mark) and can be edited by hand.
+
+**Remembered** — New time starts with the project, description and billable flag used last
+(`src/store/memory.ts`), marked with a history icon on the pill.
+
+**Slot** (`Slot`) — One day in the track dialog, with an optional start, end and duration of its own.
+Tracking several days creates one entry per slot.
+
+**Days grid** (`SlotGrid`) — The slots shown as a small spreadsheet (Date · Start · End · Duration) with
+the same keys as the table: select cells, type to fill every selected cell, ⌫ to clear, ⌘C/⌘V,
+double-click a date for the date picker, ⌘⌫ to remove days. Values typed in the quick input show in the
+accent colour; editing cells by hand first writes them into the rows (`adoptResolved`).
+
+**Lane** — The row under the week/day headers holding private notes and untimed entries.
+
+**Note mode** — The track dialog writing a private note instead of time; entered with `Note:` or the
+**Private note** button, keeping what was already typed. Enter saves, Shift+Enter adds a line.
+
+**Quick menu** — The small right-click menu on entries and notes (`ContextMenu`). On purpose it only
+offers **Delete** (undo is in the toast). On a table row inside a multi-row selection it deletes every
+selected row.
+
+**Collecting days** — In the month view, hold Shift and drag (or click) several rectangles; releasing
+Shift opens the track dialog with all of them (Mon–Fri + Mon–Wed = a week and a half off, weekend
+skipped). Shift-clicking a collected day removes it; Escape drops the collection.
+
+**Rectangle selection** — Dragging across month cells selects the weekdays between the two corners in
+every week between them (Mon–Tue over three weeks = six days); weekends only when inside the rectangle.
+
+**Marquee** — Ctrl/⌘ + drag in the week, day or month view draws a rectangle; every entry and private
+note it touches is picked and the quick menu opens for all of them ("Delete 2 entries and 1 note", one
+undo). A Ctrl-click without dragging picks just the entry or note under the pointer.
+
+## Table (spreadsheet) terms
+
+**Row** — One entry in the table. **Column** (`ColumnKey`) — Date, Start, End, Duration, Project,
+Description, Billable.
+
+**New entry row** — The first of the table's empty rows (see Empty rows).
+
+**Active cell** — The cell with the accent outline; where typing and pasting start.
+
+**Selection** (`Selection`) — The highlighted rectangle of cells (anchor → focus). Selected via a
+column header or ⌘A it is a _header selection_ (copy includes the header row); via row numbers it is a
+_row selection_ (Delete removes the entries).
+
+**Empty rows** — The table's rows below the data, numbered like a spreadsheet and extended as you
+scroll. Typing or pasting into any of them adds entries right after the last one (entries have no gaps).
+The first one shows "New entry…"; the table opens scrolled to it, and ⌘↓ jumps there.
+
+**Sort** — Each table column header has a small sort button (shown on hover, and always on the sorted
+column with its direction). Click to sort ascending, again to reverse. Empty values sort last; ties stay
+chronological. Clicking the header itself still selects the column. The choice is remembered.
+
+**Header row** — A first pasted row whose cells name columns ("Date", "Prosjekt", "Hours"…). When
+detected, columns are mapped by name instead of position.
+
+**Write** (`RowWrite`) — Text to put into some cells of one row. Typing, pasting, clearing and fill
+down all produce writes.
+
+**Plan** (`Plan`) — The result of interpreting writes against the current rows: entries to create or
+update, projects to create, and per-cell errors.
+
+**Fill** — Typing over a multi-cell selection (every selected cell previews the text; Enter commits), or
+pasting one value over it, writes the value into every selected cell.
+
+**Date picker** — The small month calendar (`DatePicker`): double-click a Date cell in the table, or a day
+chip in the track dialog. Arrows move, PageUp/PageDown change month, Enter picks.
+
+**Clear** — ⌫ / Delete on a selection empties its cells: description, project, billable; Start/End
+(removes the time of day, keeps the hours); Duration (left _required_). Every entry keeps its date.
+Pasted blank cells, in contrast, never clear dates, times or durations.
+**Fill down** (⌘D) copies the top row of the selection into the rows below.
+
+**Round trip** — Copy from the table → paste into Excel/Sheets → copy back → paste over the same rows
+changes nothing.
+
+## Data flow
+
+**Change** (`Change`) — An atomic set of project/entry/note upserts and deletes. The only way data
+changes.
+
+**Commit** (`commit`) — Applying a change locally at once (optimistic), queueing it for the server and
+recording its inverse for undo.
+
+**Inverse** (`invert`) — The change that undoes another change, computed from the state before it.
+
+**Snapshot** (`Snapshot`) — All projects, entries and notes, as loaded from `GET /api/snapshot`; the
+`['snapshot']` query in TanStack Query.
+
+**Change mutation** — The `['change']` TanStack Query mutation that sends one change. All share one
+scope, so changes reach the server in the order they were made.

@@ -1,0 +1,1035 @@
+import { useQuery } from '@tanstack/react-query';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Check,
+  ClipboardPaste,
+  Copy,
+  Download,
+  Lock,
+  StickyNote,
+  Trash2,
+} from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { Entry, Project } from '../../shared/types.ts';
+import { entryMenu, setLocked } from '../actions.ts';
+import { DatePicker } from '../components/DatePicker.tsx';
+import { modKey, useElementSize, useEntriesIn, useNow } from '../hooks.ts';
+import { localeDateOrder } from '../lib/parse.ts';
+import { entryDuration, isMissingDuration, isRunning } from '../lib/entry.ts';
+import { overlaps } from '../lib/stats.ts';
+import {
+  type CellRange,
+  type ColumnKey,
+  COLUMNS,
+  compareRows,
+  formatCell,
+  pasteToWrites,
+  type Plan,
+  planWrites,
+  rangeToGrid,
+  type RowWrite,
+  type TableContext,
+  type WriteOptions,
+} from '../lib/table.ts';
+import { dayKey, formatDuration, fromDayKey, isSameDay, startOfDay } from '../lib/time.ts';
+import { parseTsv, toHtmlTable, toTsv } from '../lib/tsv.ts';
+import { confirmAction } from '../store/confirm.ts';
+import { commit, deleteEntries, newId, snapshotQuery, useData } from '../store/data.ts';
+import { toast } from '../store/toasts.ts';
+import { copyGrid, downloadCsv as saveCsv } from '../exportGrid.ts';
+import { ui, useUi, visibleRange } from '../store/ui.ts';
+
+const ROW_H = 32;
+/** Empty rows always shown below the data; more appear as you scroll (like a spreadsheet). */
+const EMPTY_ROWS = 40;
+const ROW_LIMIT = 100_000;
+const GUTTER = 44;
+const LAST_COL = COLUMNS.length - 1;
+const COLS_TEMPLATE = `${GUTTER}px ${COLUMNS.map((c) => (c.width ? `${c.width}px` : 'minmax(280px, 1fr)')).join(' ')}`;
+const dateOrder = localeDateOrder();
+
+interface Pos {
+  r: number;
+  c: number;
+}
+interface Selection {
+  anchor: Pos;
+  focus: Pos;
+  /** Selected via column header or select-all: copy includes the header row. */
+  header: boolean;
+  /** Selected via row numbers: Delete removes the entries. */
+  rows: boolean;
+}
+interface Editing {
+  r: number;
+  c: number;
+  value: string;
+  /** Typing over a multi-cell selection: the value goes into every cell of this range. */
+  fill?: CellRange;
+}
+
+const toRange = (s: Selection): CellRange => ({
+  r0: Math.min(s.anchor.r, s.focus.r),
+  r1: Math.max(s.anchor.r, s.focus.r),
+  c0: Math.min(s.anchor.c, s.focus.c),
+  c1: Math.max(s.anchor.c, s.focus.c),
+});
+const cellInRange = (r: CellRange, row: number, col: number) =>
+  row >= r.r0 && row <= r.r1 && col >= r.c0 && col <= r.c1;
+const single = (p: Pos): Selection => ({ anchor: p, focus: p, header: false, rows: false });
+
+/**
+ * Spreadsheet-style table of entries. Copy/paste speaks the same tab-separated format as
+ * Excel and Google Sheets (see src/lib/tsv.ts and src/lib/table.ts for the rules).
+ */
+export function TableView() {
+  const projects = useData((s) => s.projects);
+  const ready = useQuery(snapshotQuery).isSuccess;
+  const filter = useUi((s) => s.projectFilter);
+  const tableUnit = useUi((s) => s.tableUnit);
+  const date = useUi((s) => s.date);
+  const weekStartsOn = useUi((s) => s.weekStartsOn);
+  const range = useMemo(
+    () => visibleRange({ view: 'table', tableUnit, date, weekStartsOn }),
+    [tableUnit, date, weekStartsOn],
+  );
+  const now = useNow(15_000);
+  const visible = useEntriesIn(range, now);
+
+  // Rows are sorted by the chosen column, then keep their position while you edit (like a
+  // spreadsheet). Positions are snapshotted when the period, filter or sort changes; rows added since
+  // then go last, in sort order.
+  const sort = useUi((s) => s.tableSort);
+  const sorted = useMemo(
+    () => [...visible].sort(compareRows(sort, projects, now)),
+    [visible, sort, projects, now],
+  );
+  const orderKey = `${range?.from.getTime()}|${range?.to.getTime()}|${filter}|${sort.key}:${sort.dir}|${ready}`;
+  const [positions, setPositions] = useState({ key: '', pos: new Map<string, number>() });
+  if (positions.key !== orderKey)
+    setPositions({ key: orderKey, pos: new Map(sorted.map((e, i) => [e.id, i])) });
+  const rows = useMemo(() => {
+    const pos = positions.pos;
+    return sorted
+      .map((e, i) => ({ e, p: pos.get(e.id) ?? pos.size + i }))
+      .sort((a, b) => a.p - b.p)
+      .map((x) => x.e);
+  }, [sorted, positions]);
+
+  /** The header's sort button: sort by that column, or flip the direction if it already is. */
+  const toggleSort = (key: ColumnKey) =>
+    ui.set({
+      tableSort:
+        sort.key === key ? { key, dir: sort.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' },
+    });
+
+  const [sel, setSel] = useState<Selection | null>(null);
+  const [editing, setEditingState] = useState<Editing | null>(null);
+  /** Double-clicked date cell: shows the month calendar anchored to it. */
+  const [datePicker, setDatePicker] = useState<{ r: number; anchor: HTMLElement } | null>(null);
+  // Mirrors `editing` synchronously so a blur that follows a commit can't commit twice.
+  const editingRef = useRef<Editing | null>(null);
+  const setEditing = (next: Editing | null) => {
+    editingRef.current = next;
+    setEditingState(next);
+  };
+  const [flash, setFlash] = useState<{ ids: Set<string>; n: number }>({ ids: new Set(), n: 0 });
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const selecting = useRef(false);
+  const [scrollTop, setScrollTop] = useState(0);
+  const { height: viewHeight } = useElementSize(scrollRef);
+
+  const maxRow = ROW_LIMIT - 1; // empty rows below the data take input too
+  const clampPos = useCallback(
+    (p: Pos): Pos => ({
+      r: Math.max(0, Math.min(p.r, maxRow)),
+      c: Math.max(0, Math.min(p.c, LAST_COL)),
+    }),
+    [maxRow],
+  );
+  const selRange = useMemo(() => (sel ? toRange(sel) : null), [sel]);
+
+  useEffect(() => {
+    scrollRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    const up = () => (selecting.current = false);
+    window.addEventListener('mouseup', up);
+    return () => window.removeEventListener('mouseup', up);
+  }, []);
+
+  // On load, and when the period or filter changes: show the end of the data and the empty rows
+  // below it, where new entries go.
+  const loadKey = `${range?.from.getTime()}|${range?.to.getTime()}|${filter}|${ready}`;
+  const scrolledFor = useRef('');
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !ready || scrolledFor.current === loadKey) return;
+    scrolledFor.current = loadKey;
+    const end = ROW_H * (1 + rows.length + 4); // header, data and a few empty rows
+    el.scrollTop = Math.max(0, end - el.clientHeight);
+  }, [loadKey, ready, rows.length]);
+
+  // Keep the focused cell in view while navigating with the keyboard.
+  const focusRow = sel?.focus.r;
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el || focusRow === undefined) return;
+    const top = ROW_H + focusRow * ROW_H;
+    if (top < el.scrollTop + ROW_H) el.scrollTop = top - ROW_H;
+    else if (top + ROW_H > el.scrollTop + el.clientHeight)
+      el.scrollTop = top + ROW_H - el.clientHeight;
+  }, [focusRow]);
+
+  const ctx = useCallback((): TableContext => {
+    const today = startOfDay(new Date());
+    const inRange = !range || (today >= range.from && today < range.to);
+    return {
+      projects: [...projects.values()],
+      dateOrder,
+      now: Date.now(),
+      defaultDay: inRange ? today : range!.from,
+      defaultProjectId: filter || null,
+      newId,
+    };
+  }, [projects, range, filter]);
+
+  const commitPlan = useCallback(
+    (plan: Plan, label: string, quiet = false) => {
+      if (plan.lockedSkipped > 0)
+        toast(
+          plan.lockedSkipped === 1
+            ? 'A locked entry was left unchanged — unlock it to edit'
+            : `${plan.lockedSkipped} locked entries were left unchanged — unlock them to edit`,
+        );
+      if (plan.entries.length || plan.projects.length) {
+        commit({ upsertProjects: plan.projects, upsertEntries: plan.entries }, label);
+        setFlash((f) => ({ ids: new Set(plan.entries.map((e) => e.id)), n: f.n + 1 }));
+        const outside = range
+          ? plan.entries.filter(
+              (e) => !overlaps(e, range.from.getTime(), range.to.getTime(), Date.now()),
+            ).length
+          : 0;
+        if (!quiet || outside) {
+          const parts = [];
+          if (plan.created) parts.push(`${plan.created} created`);
+          if (plan.updated) parts.push(`${plan.updated} updated`);
+          if (plan.projects.length)
+            parts.push(`${plan.projects.length} new project${plan.projects.length > 1 ? 's' : ''}`);
+          if (outside) parts.push(`${outside} outside this period`);
+          toast(`${label}: ${parts.join(', ')}`, { undo: true });
+        }
+      }
+      if (plan.errors.length) {
+        const more = plan.errors.length > 2 ? ` (+${plan.errors.length - 2} more)` : '';
+        toast(plan.errors.slice(0, 2).join(' · ') + more, { tone: 'error' });
+      }
+    },
+    [range],
+  );
+
+  /** Commits a plan; unlocking more than one entry asks for confirmation first. */
+  const applyPlan = useCallback(
+    (plan: Plan, label: string, quiet = false) => {
+      if (plan.unlocked <= 1) return commitPlan(plan, label, quiet);
+      void confirmAction({
+        title: `Unlock ${plan.unlocked} entries?`,
+        message: 'Unlocked entries can be changed and deleted again.',
+        confirmLabel: `Unlock ${plan.unlocked} entries`,
+      }).then((ok) => ok && commitPlan(plan, label, quiet));
+    },
+    [commitPlan],
+  );
+
+  const write = useCallback(
+    (writes: RowWrite[], label: string, quiet = false, options?: WriteOptions) => {
+      const plan = planWrites(writes, rows, ctx(), options);
+      applyPlan(plan, label, quiet);
+      return plan;
+    },
+    [rows, ctx, applyPlan],
+  );
+
+  const cellText = (r: number, c: number) =>
+    r < rows.length ? formatCell(rows[r], COLUMNS[c].key, projects, now) : '';
+
+  /** Rows × columns of a selection that hold real entries (the "new entry" row excluded). */
+  const fillCells = (r: CellRange) => {
+    const r1 = Math.min(r.r1, rows.length - 1);
+    return r1 < r.r0 ? 0 : (r1 - r.r0 + 1) * (r.c1 - r.c0 + 1);
+  };
+
+  const startEdit = (p: Pos, value?: string) => {
+    const key = COLUMNS[p.c].key;
+    // Typing over a multi-cell selection fills every selected cell (the selection stays).
+    if (value !== undefined && selRange && fillCells(selRange) > 1) {
+      setEditing({ ...p, value, fill: selRange });
+      return;
+    }
+    if (value === undefined && (key === 'billable' || key === 'locked')) {
+      // Space/Enter toggles every selected row: all on → all off, otherwise all on (like Sheets).
+      const r = selRange && cellInRange(selRange, p.r, p.c) ? selRange : null;
+      const targets = r
+        ? rows.slice(r.r0, Math.min(r.r1, rows.length - 1) + 1)
+        : rows.slice(p.r, p.r + 1);
+      if (targets.length === 0) return;
+      if (key === 'locked') {
+        const lock = !targets.every((e) => e.locked);
+        void setLocked(
+          targets.map((e) => e.id),
+          lock,
+        );
+        return;
+      }
+      const on = !targets.every((e) => e.billable);
+      const first = r ? r.r0 : p.r;
+      write(
+        targets.map((_, i) => ({ row: first + i, cells: { billable: on ? 'yes' : 'no' } })),
+        targets.length === 1
+          ? 'Toggle billable'
+          : `Mark ${targets.length} ${on ? 'billable' : 'not billable'}`,
+        true,
+      );
+      return;
+    }
+    if (p.r < rows.length && rows[p.r].locked && key !== 'locked') {
+      toast('This entry is locked — unlock it to edit');
+      return;
+    }
+    if (key === 'locked') return; // toggled, never typed
+    let initial = value ?? cellText(p.r, p.c);
+    if (key === 'end' && p.r < rows.length && rows[p.r].end === null && value === undefined)
+      initial = '';
+    setSel(single(p));
+    setEditing({ ...p, value: initial });
+  };
+
+  /** Returns false when the value couldn't be parsed (editing continues). */
+  const commitEdit = (): boolean => {
+    const current = editingRef.current;
+    if (!current) return true;
+    const key = COLUMNS[current.c].key;
+    if (current.fill) {
+      const f = current.fill;
+      const cells = Object.fromEntries(
+        COLUMNS.slice(f.c0, f.c1 + 1).map((c) => [c.key, current.value]),
+      );
+      const writes: RowWrite[] = [];
+      for (let row = f.r0; row <= Math.min(f.r1, rows.length - 1); row++)
+        writes.push({ row, cells });
+      setEditing(null);
+      write(writes, `Fill ${fillCells(f)} cells`, true, { blanks: 'clear' });
+      return true;
+    }
+    if (current.value !== cellText(current.r, current.c)) {
+      const plan = planWrites([{ row: current.r, cells: { [key]: current.value } }], rows, ctx(), {
+        blanks: 'clear',
+      });
+      if (plan.errors.length) {
+        toast(plan.errors[0], { tone: 'error' });
+        return false;
+      }
+      setEditing(null);
+      applyPlan(
+        plan,
+        current.r < rows.length ? `Edit ${COLUMNS[current.c].title.toLowerCase()}` : 'Add entry',
+        true,
+      );
+      return true;
+    }
+    setEditing(null);
+    return true;
+  };
+
+  const finishEdit = (dr: number, dc: number) => {
+    const current = editingRef.current;
+    if (!current) return;
+    if (current.fill) {
+      // A fill keeps its selection, so the next keystroke or ⌫ acts on the same cells.
+      const f = current.fill;
+      commitEdit();
+      setSel({
+        anchor: { r: f.r0, c: f.c0 },
+        focus: { r: f.r1, c: f.c1 },
+        header: false,
+        rows: false,
+      });
+      scrollRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    // Typing in an empty row below the data adds the entry right after the last one.
+    const typedValue = current.value.trim() !== '';
+    const r = current.r >= rows.length && typedValue ? rows.length : current.r;
+    if (!commitEdit()) return;
+    const next = clampPos({ r: r + dr, c: current.c + dc });
+    setSel(single(next));
+    scrollRef.current?.focus({ preventScroll: true });
+  };
+
+  const cancelEdit = () => {
+    setEditing(null);
+    scrollRef.current?.focus({ preventScroll: true });
+  };
+
+  // ——— Clipboard ——————————————————————————————————————————————————
+
+  const copySelection = useCallback(
+    (clipboard: DataTransfer, s: Selection | null) => {
+      const r = s ? toRange(s) : { r0: 0, r1: rows.length - 1, c0: 0, c1: LAST_COL };
+      const withHeader = !s || s.header;
+      const grid = rangeToGrid(rows, r, projects, Date.now(), withHeader);
+      if (grid.length === 0) return 0;
+      clipboard.setData('text/plain', toTsv(grid));
+      clipboard.setData('text/html', toHtmlTable(grid, { header: withHeader }));
+      return grid.length - (withHeader ? 1 : 0);
+    },
+    [rows, projects],
+  );
+
+  const clearSelection = useCallback(
+    (s: Selection) => {
+      const r = toRange(s);
+      const cells = Object.fromEntries(COLUMNS.slice(r.c0, r.c1 + 1).map((c) => [c.key, '']));
+      const writes: RowWrite[] = [];
+      for (let row = r.r0; row <= Math.min(r.r1, rows.length - 1); row++)
+        writes.push({ row, cells });
+      const plan = write(writes, 'Clear cells', true, { blanks: 'clear' });
+      if (plan.entries.length === 0 && writes.length > 0 && r.c0 === 0 && r.c1 === 0)
+        toast('Every entry needs a date — it can be changed, not cleared');
+    },
+    [rows, write],
+  );
+
+  const deleteSelectedRows = useCallback(
+    (s: Selection) => {
+      const r = toRange(s);
+      const ids = rows.slice(r.r0, r.r1 + 1).map((e) => e.id);
+      deleteEntries(ids);
+      setSel(single(clampPos({ r: r.r0, c: 0 })));
+    },
+    [rows, clampPos],
+  );
+
+  useEffect(() => {
+    const inTable = () =>
+      !!scrollRef.current?.contains(document.activeElement) && !editingRef.current;
+    const onCopy = (e: ClipboardEvent) => {
+      if (!inTable() || !e.clipboardData) return;
+      e.preventDefault();
+      const n = copySelection(e.clipboardData, sel);
+      if (n > 0) toast(n === 1 ? 'Copied 1 row' : `Copied ${n} rows`);
+    };
+    const onCut = (e: ClipboardEvent) => {
+      if (!inTable() || !e.clipboardData || !sel) return;
+      e.preventDefault();
+      copySelection(e.clipboardData, sel);
+      clearSelection(sel);
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      if (!inTable() || !e.clipboardData) return;
+      e.preventDefault();
+      const grid = parseTsv(e.clipboardData.getData('text/plain'));
+      if (grid.length === 0) return;
+      const r = sel ? toRange(sel) : null;
+      const target = r
+        ? { row: r.r0, col: r.c0, rowCount: r.r1 - r.r0 + 1, colCount: r.c1 - r.c0 + 1 }
+        : { row: rows.length, col: 0, rowCount: 1, colCount: 1 };
+      const writes = pasteToWrites(grid, target, rows.length);
+      write(writes, 'Paste');
+      if (writes.length > 0) {
+        const width = Math.max(...grid.map((g) => g.length));
+        // Pasted below the data, the rows land right after the last entry; the selection follows.
+        const row = Math.min(target.row, rows.length);
+        setSel({
+          anchor: { r: row, c: target.col },
+          focus: {
+            r: row + writes.length - 1,
+            c: Math.min(LAST_COL, target.col + Math.max(width, target.colCount) - 1),
+          },
+          header: false,
+          rows: false,
+        });
+      }
+    };
+    document.addEventListener('copy', onCopy);
+    document.addEventListener('cut', onCut);
+    document.addEventListener('paste', onPaste);
+    return () => {
+      document.removeEventListener('copy', onCopy);
+      document.removeEventListener('cut', onCut);
+      document.removeEventListener('paste', onPaste);
+    };
+  }, [sel, rows, copySelection, clearSelection, write, editingRef]);
+
+  // ——— Keyboard ———————————————————————————————————————————————————
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (editingRef.current) return; // the editor input handles its own keys
+    const mod = e.metaKey || e.ctrlKey;
+    const key = e.key;
+    const arrows: Record<string, Pos> = {
+      ArrowUp: { r: -1, c: 0 },
+      ArrowDown: { r: 1, c: 0 },
+      ArrowLeft: { r: 0, c: -1 },
+      ArrowRight: { r: 0, c: 1 },
+    };
+    if (!sel) {
+      if (arrows[key] || key === 'Tab' || key === 'Enter') {
+        e.preventDefault();
+        setSel(single({ r: 0, c: 0 }));
+      }
+      return;
+    }
+    const handled = () => e.preventDefault();
+
+    if (arrows[key]) {
+      handled();
+      const d = arrows[key];
+      const f = sel.focus;
+      const next = mod
+        ? // ⌘↓ goes to the first empty row, where the next entry goes.
+          { r: d.r ? (d.r < 0 ? 0 : rows.length) : f.r, c: d.c ? (d.c < 0 ? 0 : LAST_COL) : f.c }
+        : { r: f.r + d.r, c: f.c + d.c };
+      const p = clampPos(next);
+      setSel(e.shiftKey ? { ...sel, focus: p } : single(p));
+      return;
+    }
+    switch (true) {
+      case key === 'Tab': {
+        handled();
+        const f = sel.focus;
+        let c = f.c + (e.shiftKey ? -1 : 1);
+        let r = f.r;
+        if (c > LAST_COL) [c, r] = [0, r + 1];
+        if (c < 0) [c, r] = [LAST_COL, r - 1];
+        setSel(single(clampPos({ r, c })));
+        return;
+      }
+      case key === 'Enter' || key === 'F2':
+        handled();
+        startEdit(sel.focus);
+        return;
+      case key === ' ' && ['billable', 'locked'].includes(COLUMNS[sel.focus.c].key):
+        handled();
+        startEdit(sel.focus);
+        return;
+      case key === 'Escape':
+        handled();
+        if (sel.anchor.r !== sel.focus.r || sel.anchor.c !== sel.focus.c) setSel(single(sel.focus));
+        else {
+          setSel(null);
+          scrollRef.current?.blur();
+        }
+        return;
+      case key === 'Backspace' || key === 'Delete':
+        handled();
+        if (mod || sel.rows) deleteSelectedRows(sel);
+        else clearSelection(sel);
+        return;
+      case mod && key.toLowerCase() === 'a':
+        handled();
+        setSel({
+          anchor: { r: 0, c: 0 },
+          focus: { r: Math.max(0, rows.length - 1), c: LAST_COL },
+          header: true,
+          rows: true,
+        });
+        return;
+      case mod && key.toLowerCase() === 'd': {
+        handled();
+        const r = toRange(sel);
+        const sourceRow = r.r0 === r.r1 ? r.r0 - 1 : r.r0;
+        if (sourceRow < 0 || sourceRow >= rows.length) return;
+        const cells = Object.fromEntries(
+          COLUMNS.slice(r.c0, r.c1 + 1).map((c, i) => [c.key, cellText(sourceRow, r.c0 + i)]),
+        ) as Partial<Record<ColumnKey, string>>;
+        const writes: RowWrite[] = [];
+        for (let row = Math.max(r.r0, sourceRow + 1); row <= r.r1; row++)
+          writes.push({ row, cells });
+        write(writes, 'Fill down');
+        return;
+      }
+      case key.length === 1 && !mod: // typing replaces the cell, like a spreadsheet
+        handled();
+        startEdit(sel.focus, key);
+        return;
+    }
+  };
+
+  // ——— Mouse ——————————————————————————————————————————————————————
+
+  const onCellDown = (e: React.MouseEvent, p: Pos) => {
+    const current = editingRef.current;
+    if (current && current.r === p.r && current.c === p.c) return;
+    if (current && !commitEdit()) return;
+    e.preventDefault();
+    scrollRef.current?.focus({ preventScroll: true });
+    // Right-click inside the selection keeps it, so the menu can act on every selected row.
+    if (e.button === 2 && selRange && p.r >= selRange.r0 && p.r <= selRange.r1) return;
+    selecting.current = e.button === 0;
+    setSel(e.shiftKey && sel ? { ...sel, focus: p } : single(p));
+  };
+
+  /** Right-click a row: delete it — or every selected row when it's part of the selection. */
+  const onRowMenu = (e: React.MouseEvent, r: number) => {
+    if (r >= rows.length) return;
+    const inSelection = selRange && r >= selRange.r0 && r <= selRange.r1;
+    const targets = inSelection
+      ? rows.slice(selRange.r0, Math.min(selRange.r1, rows.length - 1) + 1)
+      : [rows[r]];
+    entryMenu(e, targets);
+  };
+  const onCellEnter = (p: Pos) => {
+    if (selecting.current && sel) setSel({ ...sel, focus: p });
+  };
+  const onRowNumDown = (e: React.MouseEvent, r: number) => {
+    if (editingRef.current && !commitEdit()) return;
+    e.preventDefault();
+    scrollRef.current?.focus({ preventScroll: true });
+    const anchor = e.shiftKey && sel ? { r: sel.anchor.r, c: 0 } : { r, c: 0 };
+    setSel({ anchor, focus: { r, c: LAST_COL }, header: false, rows: true });
+  };
+  const onHeaderDown = (e: React.MouseEvent, c: number) => {
+    if (editingRef.current && !commitEdit()) return;
+    e.preventDefault();
+    scrollRef.current?.focus({ preventScroll: true });
+    const last = Math.max(0, rows.length - 1);
+    const anchor = e.shiftKey && sel?.header ? { r: 0, c: sel.anchor.c } : { r: 0, c };
+    setSel({ anchor, focus: { r: last, c }, header: true, rows: false });
+  };
+
+  // ——— Toolbar actions ————————————————————————————————————————————
+
+  const copyAll = async () => {
+    const grid = rangeToGrid(
+      rows,
+      { r0: 0, r1: rows.length - 1, c0: 0, c1: LAST_COL },
+      projects,
+      Date.now(),
+      true,
+    );
+    await copyGrid(grid);
+    toast(`Copied ${rows.length} rows with headers — paste into Excel or Google Sheets`);
+  };
+
+  const downloadCsv = () => {
+    const grid = rangeToGrid(
+      rows,
+      { r0: 0, r1: rows.length - 1, c0: 0, c1: LAST_COL },
+      projects,
+      Date.now(),
+      true,
+    );
+    saveCsv(grid, `time-${range ? dayKey(range.from) : 'all'}.csv`);
+  };
+
+  // ——— Render —————————————————————————————————————————————————————
+
+  const totalMs = rows.reduce((sum, e) => sum + entryDuration(e, now), 0);
+  const missingDurations = rows.filter(isMissingDuration).length;
+  const selectedStats = useMemo(() => {
+    if (!selRange) return null;
+    const r1 = Math.min(selRange.r1, rows.length - 1);
+    const count = (r1 - selRange.r0 + 1) * (selRange.c1 - selRange.c0 + 1);
+    const durationCol = COLUMNS.findIndex((c) => c.key === 'duration');
+    const sumsDuration = selRange.c0 <= durationCol && durationCol <= selRange.c1;
+    let sum = 0;
+    for (let r = selRange.r0; r <= r1; r++) sum += entryDuration(rows[r], now);
+    return { rows: r1 - selRange.r0 + 1, count, sum: sumsDuration ? sum : null };
+  }, [selRange, rows, now]);
+
+  // Empty rows: at least EMPTY_ROWS below the data, and always a screen more than you've scrolled to
+  // or selected — so scrolling down keeps revealing empty rows, like a spreadsheet.
+  const rowCount = Math.min(
+    ROW_LIMIT,
+    Math.max(
+      rows.length + EMPTY_ROWS,
+      Math.ceil((scrollTop + 2 * (viewHeight || 800)) / ROW_H),
+      (sel ? Math.max(sel.anchor.r, sel.focus.r) : 0) + EMPTY_ROWS,
+    ),
+  );
+  const first = Math.max(0, Math.floor(scrollTop / ROW_H) - 10);
+  const last = Math.min(rowCount - 1, Math.ceil((scrollTop + (viewHeight || 800)) / ROW_H) + 10);
+  const rendered: number[] = [];
+  for (let r = first; r <= last; r++) rendered.push(r);
+
+  const isSel = (r: number, c: number) =>
+    !!selRange && r >= selRange.r0 && r <= selRange.r1 && c >= selRange.c0 && c <= selRange.c1;
+
+  return (
+    <div
+      className="tv"
+      style={{ '--cols': COLS_TEMPLATE, '--row-h': `${ROW_H}px` } as React.CSSProperties}
+    >
+      <div className="tv-toolbar">
+        <span className="hint">
+          <span className="kbd">{modKey}</span>
+          <span className="kbd">V</span> paste from Excel / Google Sheets ·
+          <span className="kbd">{modKey}</span>
+          <span className="kbd">A</span> then <span className="kbd">{modKey}</span>
+          <span className="kbd">C</span> copies with headers
+        </span>
+        <span className="spacer" />
+        {sel?.rows && selRange && selRange.r0 < rows.length && (
+          <button className="btn sm danger" onClick={() => deleteSelectedRows(sel)}>
+            <Trash2 size={14} /> Delete {Math.min(selRange.r1, rows.length - 1) - selRange.r0 + 1}{' '}
+            rows
+          </button>
+        )}
+        <button
+          className="btn sm"
+          onClick={copyAll}
+          disabled={rows.length === 0}
+          data-testid="copy-all"
+        >
+          <Copy size={14} /> Copy all
+        </button>
+        <button className="btn sm" onClick={downloadCsv} disabled={rows.length === 0}>
+          <Download size={14} /> CSV
+        </button>
+      </div>
+
+      <div
+        className="tv-scroll"
+        ref={scrollRef}
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+        data-testid="table"
+        role="grid"
+        aria-rowcount={rowCount + 1}
+        aria-colcount={COLUMNS.length}
+      >
+        <div className="tv-row tv-head" role="row">
+          <div
+            className="tv-cell rownum"
+            title="Select all"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              scrollRef.current?.focus({ preventScroll: true });
+              setSel({
+                anchor: { r: 0, c: 0 },
+                focus: { r: Math.max(0, rows.length - 1), c: LAST_COL },
+                header: true,
+                rows: true,
+              });
+            }}
+          />
+          {COLUMNS.map((col, c) => (
+            <div
+              key={col.key}
+              role="columnheader"
+              aria-sort={
+                sort.key === col.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'
+              }
+              data-col={col.key}
+              className={`tv-cell ${col.align ?? ''} ${sel?.header && selRange && c >= selRange.c0 && c <= selRange.c1 ? 'sel-col' : ''} ${sort.key === col.key ? 'sorted' : ''}`}
+              onMouseDown={(e) => onHeaderDown(e, c)}
+            >
+              <span className="text">{col.title}</span>
+              <button
+                className="sort-btn"
+                aria-label={`Sort by ${col.title}`}
+                title={
+                  sort.key === col.key
+                    ? `Sorted ${sort.dir === 'asc' ? 'ascending' : 'descending'} — click to reverse`
+                    : `Sort by ${col.title}`
+                }
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation(); // the header itself selects the column
+                }}
+                onClick={() => toggleSort(col.key)}
+              >
+                {sort.key !== col.key ? (
+                  <ArrowUpDown size={12} />
+                ) : sort.dir === 'asc' ? (
+                  <ArrowUp size={12} />
+                ) : (
+                  <ArrowDown size={12} />
+                )}
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <div className="tv-body" style={{ height: rowCount * ROW_H }}>
+          {rendered.map((r) => {
+            const entry: Entry | undefined = rows[r];
+            const ghost = !entry;
+            return (
+              <div
+                key={entry?.id ?? `empty-${r}`}
+                className={`tv-row ${ghost ? 'tv-ghost' : ''} ${r === rows.length ? 'next' : ''} ${entry?.locked ? 'locked' : ''}`}
+                style={{ top: r * ROW_H }}
+                role="row"
+                aria-rowindex={r + 1}
+                data-row={r}
+                onContextMenu={(e) => onRowMenu(e, r)}
+              >
+                <div className="tv-cell rownum" onMouseDown={(e) => onRowNumDown(e, r)}>
+                  {r + 1}
+                </div>
+                {COLUMNS.map((col, c) => {
+                  const active = sel && sel.focus.r === r && sel.focus.c === c;
+                  const isEditing = editing && editing.r === r && editing.c === c;
+                  const flashing = entry && flash.ids.has(entry.id);
+                  return (
+                    <div
+                      key={`${col.key}-${flashing ? flash.n : 0}`}
+                      role="gridcell"
+                      data-col={col.key}
+                      className={`tv-cell ${col.align ?? ''} ${isSel(r, c) && !active ? 'sel' : ''} ${active ? 'active' : ''} ${flashing ? 'flash' : ''} ${col.key === 'date' || col.key === 'start' || col.key === 'end' ? 'mono' : ''}`}
+                      onMouseDown={(e) => onCellDown(e, { r, c })}
+                      onMouseEnter={() => onCellEnter({ r, c })}
+                      onDoubleClick={(e) => {
+                        if (col.key === 'date') setDatePicker({ r, anchor: e.currentTarget });
+                        else if (col.key !== 'billable') startEdit({ r, c });
+                      }}
+                    >
+                      {isEditing ? (
+                        <CellEditor
+                          editing={editing}
+                          onChange={(value) => setEditing({ ...editing, value })}
+                          onFinish={finishEdit}
+                          onCancel={cancelEdit}
+                          onBlurCommit={() => {
+                            if (!commitEdit()) setEditing(null);
+                          }}
+                        />
+                      ) : entry && editing?.fill && cellInRange(editing.fill, r, c) ? (
+                        // While typing over a selection, every selected cell shows the new value.
+                        <span className="text fill-preview">{editing.value}</span>
+                      ) : entry ? (
+                        <CellContent
+                          entry={entry}
+                          col={col.key}
+                          projects={projects}
+                          now={now}
+                          onToggle={() => startEdit({ r, c })}
+                        />
+                      ) : (
+                        c === 0 && r === rows.length && <span className="text">New entry…</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+
+        {rows.length === 0 && (
+          <div className="tv-empty">
+            <ClipboardPaste size={22} />
+            <h3>No entries in this period</h3>
+            <p>
+              Type in the first row, or copy rows in Excel or Google Sheets and press{' '}
+              <span className="kbd">{modKey}</span>
+              <span className="kbd">V</span> here.
+            </p>
+            <p>
+              Headers like Date, Start, End, Duration, Project and Description are matched
+              automatically.
+            </p>
+          </div>
+        )}
+      </div>
+
+      <div className="tv-footer">
+        <span>
+          <strong>{rows.length}</strong> {rows.length === 1 ? 'entry' : 'entries'}
+        </span>
+        <span>
+          Total <strong>{formatDuration(totalMs)}</strong>
+        </span>
+        {missingDurations > 0 && (
+          <span className="tv-warn" data-testid="missing-durations">
+            {missingDurations} without a duration
+          </span>
+        )}
+        <span className="spacer" />
+        {editing?.fill && (
+          <span className="tv-fill-hint">
+            <span className="kbd">↵</span> fills {fillCells(editing.fill)} cells
+          </span>
+        )}
+        {!editing && selectedStats && selectedStats.count > 1 && (
+          <span data-testid="selection-stats">
+            {selectedStats.rows} rows selected
+            {selectedStats.sum !== null && (
+              <>
+                {' · '}Sum <strong>{formatDuration(selectedStats.sum)}</strong>
+              </>
+            )}
+          </span>
+        )}
+      </div>
+      {datePicker && (
+        <DatePicker
+          anchor={datePicker.anchor}
+          value={rows[datePicker.r]?.day ?? dayKey(ctx().defaultDay)}
+          onSelect={(day) =>
+            write([{ row: datePicker.r, cells: { date: day } }], 'Edit date', true, {
+              blanks: 'clear',
+            })
+          }
+          onClose={() => {
+            setDatePicker(null);
+            scrollRef.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
+      <datalist id="tv-projects">
+        {[...projects.values()].map((p) => (
+          <option key={p.id} value={p.name} />
+        ))}
+      </datalist>
+    </div>
+  );
+}
+
+function CellContent({
+  entry,
+  col,
+  projects,
+  now,
+  onToggle,
+}: {
+  entry: Entry;
+  col: ColumnKey;
+  projects: Map<string, Project>;
+  now: number;
+  onToggle: () => void;
+}) {
+  switch (col) {
+    case 'date':
+      return (
+        <>
+          <span className="text">{entry.day}</span>
+          <span style={{ color: 'var(--text-4)', fontSize: 11 }}>
+            {fromDayKey(entry.day).toLocaleDateString(undefined, { weekday: 'short' })}
+          </span>
+        </>
+      );
+    case 'duration':
+      if (isMissingDuration(entry)) return <span className="required">required</span>;
+      return <span className="text">{formatCell(entry, col, projects, now)}</span>;
+    case 'end':
+      if (isRunning(entry)) return <span className="running">running</span>;
+      if (entry.start === null || entry.end === null) return null;
+      return (
+        <>
+          <span className="text">{formatCell(entry, 'end', projects, now)}</span>
+          {!isSameDay(entry.start, entry.end) && (
+            <span className="plus">
+              +
+              {Math.round(
+                (startOfDay(entry.end).getTime() - startOfDay(entry.start).getTime()) / 86_400_000,
+              )}
+            </span>
+          )}
+        </>
+      );
+    case 'project': {
+      const p = entry.projectId ? projects.get(entry.projectId) : undefined;
+      if (!p) return null;
+      return (
+        <>
+          <span className="dot" style={{ '--c': p.color } as React.CSSProperties} />
+          <span className="text">{p.name}</span>
+        </>
+      );
+    }
+    case 'locked':
+      return (
+        <span
+          className={`tv-check lock ${entry.locked ? 'on' : ''}`}
+          role="checkbox"
+          aria-checked={entry.locked}
+          aria-label="Locked"
+          onClick={(e) => !e.shiftKey && onToggle()}
+        >
+          {entry.locked && <Lock size={10} strokeWidth={2.75} />}
+        </span>
+      );
+    case 'billable':
+      return (
+        <span
+          className={`tv-check ${entry.billable ? 'on' : ''}`}
+          role="checkbox"
+          aria-checked={entry.billable}
+          onClick={(e) => !e.shiftKey && onToggle()}
+        >
+          {entry.billable && <Check size={11} strokeWidth={3} />}
+        </span>
+      );
+    case 'description':
+      return (
+        <>
+          {entry.note && (
+            <span title={`Private note: ${entry.note}`} style={{ display: 'flex' }}>
+              <StickyNote size={11} className="note-icon" />
+            </span>
+          )}
+          <span className="text">{entry.description}</span>
+        </>
+      );
+    default:
+      return <span className="text">{formatCell(entry, col, projects, now)}</span>;
+  }
+}
+
+function CellEditor({
+  editing,
+  onChange,
+  onFinish,
+  onCancel,
+  onBlurCommit,
+}: {
+  editing: Editing;
+  onChange: (value: string) => void;
+  onFinish: (dr: number, dc: number) => void;
+  onCancel: () => void;
+  onBlurCommit: () => void;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  const key = COLUMNS[editing.c].key;
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    el.focus({ preventScroll: true });
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, []);
+  return (
+    <input
+      ref={ref}
+      className="tv-editor"
+      value={editing.value}
+      list={key === 'project' ? 'tv-projects' : undefined}
+      onChange={(e) => onChange(e.target.value)}
+      onBlur={onBlurCommit}
+      onMouseDown={(e) => e.stopPropagation()}
+      aria-label={COLUMNS[editing.c].title}
+      onKeyDown={(e) => {
+        const moves: Record<string, [number, number]> = {
+          Enter: [e.shiftKey ? -1 : 1, 0],
+          Tab: [0, e.shiftKey ? -1 : 1],
+          ArrowUp: [-1, 0],
+          ArrowDown: [1, 0],
+        };
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          onCancel();
+        } else if (moves[e.key] && !(key === 'project' && e.key.startsWith('Arrow'))) {
+          e.preventDefault();
+          e.stopPropagation();
+          onFinish(...moves[e.key]);
+        }
+      }}
+    />
+  );
+}

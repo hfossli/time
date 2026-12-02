@@ -1,0 +1,28 @@
+import { LockOpen } from 'lucide-react';
+import { answerConfirm, confirmStore } from '../store/confirm.ts';
+import { Modal } from './Modal.tsx';
+
+export function ConfirmDialog() {
+  const request = confirmStore.use((s) => s.request);
+  if (!request) return null;
+  return (
+    <Modal onClose={() => answerConfirm(false)} narrow label={request.title}>
+      <div className="confirm">
+        <div className="confirm-icon">
+          <LockOpen size={18} />
+        </div>
+        <h2>{request.title}</h2>
+        <p>{request.message}</p>
+      </div>
+      <div className="dialog-foot">
+        <span className="spacer" />
+        <button className="btn" onClick={() => answerConfirm(false)}>
+          Cancel
+        </button>
+        <button className="btn primary" autoFocus onClick={() => answerConfirm(true)}>
+          {request.confirmLabel}
+        </button>
+      </div>
+    </Modal>
+  );
+}

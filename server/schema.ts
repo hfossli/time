@@ -1,0 +1,85 @@
+/** Request validation (zod). Shapes mirror shared/types.ts; the server fills timestamps. */
+
+import { z } from 'zod';
+
+const id = z.string().regex(/^[\w-]{1,64}$/, 'invalid id');
+const timestamp = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'day must be YYYY-MM-DD');
+
+export const projectInput = z.object({
+  id,
+  name: z.string().trim().min(1, 'project name is required').max(200),
+  color: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i, 'color must be #rrggbb')
+    .transform((c) => c.toLowerCase()),
+  rate: z.number().finite().nonnegative().max(10_000_000).nullable().default(null),
+  currency: z
+    .string()
+    .regex(/^[a-z]{3}$/i, 'currency must be a 3-letter code like NOK')
+    .transform((c) => c.toUpperCase())
+    .default('NOK'),
+  archived: z.boolean().default(false),
+  createdAt: timestamp.optional(),
+});
+
+export const entryInput = z
+  .object({
+    id,
+    description: z.string().max(10_000).default(''),
+    note: z.string().max(20_000).default(''),
+    projectId: id.nullable().default(null),
+    day,
+    start: timestamp.nullable(),
+    end: timestamp.nullable(),
+    duration: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
+    billable: z.boolean().default(false),
+    locked: z.boolean().default(false),
+    createdAt: timestamp.optional(),
+  })
+  .refine((e) => e.start !== null || e.end === null, {
+    message: 'an end needs a start',
+    path: ['end'],
+  })
+  .refine((e) => e.end === null || e.start === null || e.end >= e.start, {
+    message: 'end must not be before start',
+    path: ['end'],
+  })
+  // A timed entry's duration is its time range; a running timer has none yet.
+  .transform((e) =>
+    e.start === null ? e : { ...e, duration: e.end === null ? 0 : e.end - e.start },
+  );
+
+export const noteInput = z.object({
+  id,
+  text: z.string().trim().min(1, 'note text is required').max(20_000),
+  days: z
+    .array(day)
+    .min(1, 'a note needs at least one day')
+    .max(366)
+    .transform((days) => [...new Set(days)].sort()),
+  createdAt: timestamp.optional(),
+});
+
+export const changeInput = z.object({
+  upsertProjects: z.array(projectInput).default([]),
+  deleteEntries: z.array(id).default([]),
+  upsertEntries: z.array(entryInput).default([]),
+  deleteProjects: z.array(id).default([]),
+  deleteNotes: z.array(id).default([]),
+  upsertNotes: z.array(noteInput).default([]),
+});
+
+export type ChangeInput = z.output<typeof changeInput>;
+
+export const rangeQuery = z.object({
+  from: z.coerce.number().default(0),
+  to: z.coerce.number().default(Number.MAX_SAFE_INTEGER),
+});
+
+/** First validation problem as one readable line, e.g. `upsertEntries.0.end: end must not be before start`. */
+export function describeError(error: z.ZodError): string {
+  const issue = error.issues[0];
+  const path = issue.path.join('.');
+  return path ? `${path}: ${issue.message}` : issue.message;
+}

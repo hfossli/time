@@ -1,0 +1,272 @@
+/**
+ * Captures each view with realistic sample data into screenshots/ (see AGENTS.md).
+ * Run with `pnpm e2e screenshots`.
+ */
+import { expect, test } from '@playwright/test';
+import { open, resetDb, seed } from './helpers.ts';
+
+test.beforeEach(async ({ request }, testInfo) => {
+  await resetDb(request);
+  if (!testInfo.title.includes('empty')) await seed(request);
+});
+
+for (const theme of ['dark', 'light'] as const) {
+  for (const view of ['month', 'week', 'day', 'table'] as const) {
+    test(`${view} view (${theme})`, async ({ page }) => {
+      await open(page, view, theme);
+      if (view === 'table') await page.getByTestId('table').focus();
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: `screenshots/${view}-${theme}.png`, animations: 'disabled' });
+    });
+  }
+}
+
+test('entry dialog and command menu', async ({ page }) => {
+  await open(page, 'week');
+  await page.locator('.tg-event').first().click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.screenshot({ path: 'screenshots/entry-dialog-dark.png', animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+K');
+  await page.keyboard.type('view');
+  await page.screenshot({ path: 'screenshots/command-menu-dark.png', animations: 'disabled' });
+});
+
+test('table selection with sum', async ({ page }) => {
+  await open(page, 'table');
+  await page.locator('.tv-row[data-row="2"] [data-col="start"]').click();
+  await page.locator('.tv-row[data-row="9"] [data-col="duration"]').click({ modifiers: ['Shift'] });
+  await expect(page.getByTestId('selection-stats')).toBeVisible();
+  await page.screenshot({ path: 'screenshots/table-selection-dark.png', animations: 'disabled' });
+});
+
+test('empty table invites pasting', async ({ page }) => {
+  await open(page, 'table');
+  await page.screenshot({ path: 'screenshots/table-empty-dark.png', animations: 'disabled' });
+});
+
+test('track dialog understands quick entry', async ({ page }) => {
+  await open(page, 'week');
+  await page.locator('.tg-dayhead[data-day="2026-12-03"]').click();
+  await page.keyboard.type('Northwind API 6.5 rate limiting $');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'screenshots/track-quick-entry-dark.png', animations: 'disabled' });
+});
+
+test('track dialog with several days', async ({ page }) => {
+  await open(page, 'week', 'light');
+  await page.keyboard.press(']');
+  await expect(page.locator('.page-ghost > *')).toHaveCount(0); // let the slide finish
+  await page.locator('.tg-scroll').evaluate((el) => (el.scrollTop = 7 * 56));
+  const grid = (await page.getByTestId('time-grid').boundingBox())!;
+  const col = grid.width / 7;
+  await page.mouse.move(grid.x + col * 0.5, grid.y + 9 * 56 + 2);
+  await page.mouse.down();
+  await page.mouse.move(grid.x + col * 2.5, grid.y + 17 * 56, { steps: 8 });
+  await page.screenshot({ path: 'screenshots/week-drag-days-light.png', animations: 'disabled' });
+  await page.mouse.up();
+  await page.keyboard.type('Acme onsite workshop');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'screenshots/track-multi-day-light.png', animations: 'disabled' });
+});
+
+test('month drag selection and private note mode', async ({ page }) => {
+  await open(page, 'month');
+  const a = (await page.locator('.mv-cell[data-day="2026-12-15"]').boundingBox())!;
+  const b = (await page.locator('.mv-cell[data-day="2026-12-17"]').boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height - 15);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height - 15, { steps: 8 });
+  await page.screenshot({ path: 'screenshots/month-drag-select-dark.png', animations: 'disabled' });
+  await page.mouse.up();
+  await page.keyboard.type('Note: Christmas party prep — out of office from 14');
+  await page.waitForTimeout(300);
+  await page.screenshot({
+    path: 'screenshots/track-private-note-dark.png',
+    animations: 'disabled',
+  });
+});
+
+test('marquee selection and quick menu', async ({ page }) => {
+  await open(page, 'week');
+  const first = (await page.locator('.tg-day').nth(1).locator('.tg-event').nth(1).boundingBox())!;
+  const last = (await page.locator('.tg-day').nth(1).locator('.tg-event').nth(4).boundingBox())!;
+  await page.keyboard.down('Control');
+  await page.mouse.move(first.x + 6, first.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(last.x + last.width - 30, last.y + last.height - 6, { steps: 8 });
+  await page.screenshot({ path: 'screenshots/week-marquee-dark.png', animations: 'disabled' });
+  await page.mouse.up();
+  await page.keyboard.up('Control');
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.screenshot({ path: 'screenshots/week-quick-menu-dark.png', animations: 'disabled' });
+});
+
+test('table: dates without times, required duration, fill a selection', async ({ page }) => {
+  await open(page, 'table');
+  await page.getByTestId('table').focus();
+  await page.evaluate(() =>
+    navigator.clipboard.writeText('14.12.2026\n15.12.2026\n16.12.2026\n17.12.2026'),
+  );
+  await page.locator('.tv-row.next [data-col="date"]').click();
+  await page.keyboard.press('ControlOrMeta+V');
+  const rows = await page.locator('.tv-body .tv-row:not(.tv-ghost)').count();
+  await page.locator(`.tv-row[data-row="${rows - 4}"] [data-col="duration"]`).click();
+  await page
+    .locator(`.tv-row[data-row="${rows - 1}"] [data-col="duration"]`)
+    .click({ modifiers: ['Shift'] });
+  await page.keyboard.type('7,5');
+  await page.screenshot({ path: 'screenshots/table-fill-dark.png', animations: 'disabled' });
+});
+
+test('date picker in the table', async ({ page }) => {
+  await open(page, 'table');
+  await page.locator('.tv-row[data-row="3"] [data-col="date"]').dblclick();
+  await expect(page.locator('.date-picker')).toBeVisible();
+  await page.screenshot({ path: 'screenshots/table-date-picker-dark.png', animations: 'disabled' });
+});
+
+test('month rectangle selection', async ({ page }) => {
+  await open(page, 'month', 'light');
+  const a = (await page.locator('.mv-cell[data-day="2026-12-07"]').boundingBox())!;
+  const b = (await page.locator('.mv-cell[data-day="2026-12-22"]').boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height - 15);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height - 15, { steps: 10 });
+  await page.screenshot({ path: 'screenshots/month-rectangle-light.png', animations: 'disabled' });
+  await page.mouse.up();
+});
+
+test('cards glide into the sidebar when a filter hides new entries', async ({ page }) => {
+  await open(page, 'week');
+  await page.locator('[data-project-row="sample-project-1"]').click();
+  await page.locator('.tg-dayhead[data-day="2026-12-04"]').click();
+  await page.keyboard.type('Northwind API 3 rate limits');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(420);
+  await page.screenshot({ path: 'screenshots/filter-notice-flight-dark.png' });
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: 'screenshots/filter-notice-toast-dark.png' });
+});
+
+test('days grid in the track dialog', async ({ page }) => {
+  await open(page, 'month');
+  const a = (await page.locator('.mv-cell[data-day="2026-12-07"]').boundingBox())!;
+  const b = (await page.locator('.mv-cell[data-day="2026-12-23"]').boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height - 15);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height - 15, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.type('Acme redesign 7.5 discovery');
+  const cell = (row: number, col: string) =>
+    page.getByTestId('slot').nth(row).locator(`[data-col="${col}"]`);
+  await cell(0, 'start').click();
+  await cell(4, 'start').click({ modifiers: ['Shift'] });
+  await page.keyboard.type('8:30');
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: 'screenshots/track-days-grid-dark.png', animations: 'disabled' });
+});
+
+test('locked entries and the unlock confirmation', async ({ page }) => {
+  await open(page, 'table');
+  await page.getByTestId('table').focus();
+  await page
+    .locator('.tv-row[data-row="0"] [data-col="locked"]')
+    .click({ position: { x: 6, y: 6 } });
+  await page
+    .locator('.tv-row[data-row="5"] [data-col="locked"]')
+    .click({ modifiers: ['Shift'], position: { x: 6, y: 6 } });
+  await page.keyboard.press(' ');
+  await page.screenshot({ path: 'screenshots/table-locked-dark.png', animations: 'disabled' });
+  await page.keyboard.press(' ');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.screenshot({ path: 'screenshots/unlock-confirm-dark.png', animations: 'disabled' });
+});
+
+test('shift-collecting days in the month view', async ({ page }) => {
+  await open(page, 'month', 'light');
+  const center = async (day: string) => {
+    const r = (await page.locator(`.mv-cell[data-day="${day}"]`).boundingBox())!;
+    return { x: r.x + r.width / 2, y: r.y + r.height - 15 };
+  };
+  await page.keyboard.down('Shift');
+  for (const [from, to] of [
+    ['2026-12-14', '2026-12-18'],
+    ['2026-12-21', '2026-12-23'],
+  ]) {
+    const a = await center(from);
+    const b = await center(to);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 6 });
+    await page.mouse.up();
+  }
+  await page.screenshot({
+    path: 'screenshots/month-shift-collect-light.png',
+    animations: 'disabled',
+  });
+  await page.keyboard.up('Shift');
+});
+
+test('month slide mid-animation', async ({ page }) => {
+  await open(page, 'month');
+  const grid = (await page.getByTestId('month-grid').boundingBox())!;
+  await page.mouse.move(grid.x + grid.width / 2, grid.y + grid.height / 2);
+  await page.mouse.wheel(0, 120);
+  await page.waitForTimeout(90);
+  await page.screenshot({ path: 'screenshots/month-slide-dark.png' });
+});
+
+test('week slide mid-animation', async ({ page }) => {
+  await open(page, 'week', 'light');
+  const scroll = (await page.locator('.tg-scroll').boundingBox())!;
+  await page.mouse.move(scroll.x + 300, scroll.y + 200);
+  await page.keyboard.down('Shift');
+  await page.mouse.wheel(0, 120);
+  await page.keyboard.up('Shift');
+  await page.waitForTimeout(90);
+  await page.screenshot({ path: 'screenshots/week-slide-light.png' });
+});
+
+test('table sorted by a column', async ({ page }) => {
+  await open(page, 'table');
+  const header = page.locator('.tv-head [data-col="duration"]');
+  await header.hover();
+  await header.getByRole('button', { name: 'Sort by Duration' }).click();
+  await header.getByRole('button', { name: 'Sort by Duration' }).click();
+  await page.locator('.tv-head [data-col="project"]').hover();
+  await page.screenshot({ path: 'screenshots/table-sorted-dark.png', animations: 'disabled' });
+});
+
+test('table opens at the end, with blank rows to type or paste into', async ({ page }) => {
+  await open(page, 'table');
+  await page.getByRole('button', { name: 'All', exact: true }).last().click();
+  await page.locator('.tv-row.next [data-col="date"]').click();
+  await page.screenshot({ path: 'screenshots/table-empty-rows-dark.png', animations: 'disabled' });
+});
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`reports view (${theme})`, async ({ page }) => {
+    await open(page, 'reports', theme);
+    await page.locator('.rv-line[data-project]').first().click();
+    await page.waitForTimeout(100);
+    await page.screenshot({ path: `screenshots/reports-${theme}.png`, animations: 'disabled' });
+  });
+}
+
+test('hourly rate in the project dialog', async ({ page }) => {
+  await open(page, 'reports');
+  await page.locator('.rv-line[data-project]').first().getByRole('button', { name: /\/h/ }).click();
+  await expect(page.getByLabel('Hourly rate')).toBeVisible();
+  await page.screenshot({ path: 'screenshots/project-rate-dark.png', animations: 'disabled' });
+});
+
+test('reports: a span of months picked with Shift+click, by week', async ({ page }) => {
+  await open(page, 'reports');
+  const picker = page.getByTestId('period-picker');
+  await picker.locator('.pp-cell[data-month="2026-10"]').click();
+  await picker.locator('.pp-cell[data-month="2026-12"]').click({ modifiers: ['Shift'] });
+  await page.getByTestId('report-breakdown').getByRole('button', { name: 'Weeks' }).click();
+  await picker.locator('.pp-cell[data-week="44"]').hover();
+  await page.screenshot({ path: 'screenshots/reports-range-dark.png', animations: 'disabled' });
+});

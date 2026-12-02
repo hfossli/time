@@ -1,0 +1,15 @@
+# Architecture decision records
+
+One file per decision: `NNNN-short-title.md` with Status, Date, Context, Decision, Consequences.
+Supersede rather than edit accepted decisions.
+
+- [0001 — SQLite via `node:sqlite`, API in the same process as Vite](0001-sqlite-with-node-sqlite-in-one-process.md)
+- [0002 — One write path: change sets, optimistic updates, undo by inverse](0002-change-sets-optimistic-updates-and-undo.md)
+- [0003 — Spreadsheet clipboard format and cell semantics](0003-spreadsheet-clipboard-format.md)
+- [0004 — Oxc-based toolchain](0004-oxc-toolchain.md)
+- [0005 — Hono with zod validation and a typed RPC client](0005-hono-zod-typed-client.md)
+- [0006 — TanStack Query for server state](0006-tanstack-query-for-server-state.md)
+- [0007 — One track dialog with quick entry; private notes](0007-track-dialog-quick-entry-and-private-notes.md)
+- [0008 — A time of day is optional; day and duration are required](0008-time-of-day-is-optional.md)
+- [0009 — Locked entries](0009-locked-entries.md)
+- [0010 — Monthly reports and hourly rates](0010-monthly-reports-and-hourly-rates.md)

@@ -1,0 +1,148 @@
+/** Cross-cutting user actions shared by keyboard shortcuts, the command palette and buttons. */
+
+import { Lock, LockOpen, Trash2 } from 'lucide-react';
+import type { Entry, Note } from '../shared/types.ts';
+import { dayKey, startOfDay } from './lib/time.ts';
+import type { Slot } from './lib/track.ts';
+import { isRunning } from './lib/entry.ts';
+import { confirmAction } from './store/confirm.ts';
+import {
+  commit,
+  deleteItems,
+  describeItems,
+  getData,
+  redo,
+  runningEntry,
+  stopTimer,
+  undo,
+} from './store/data.ts';
+import { type MenuItem, openMenu } from './store/menu.ts';
+import type { Picked } from './views/marquee.tsx';
+import { toast } from './store/toasts.ts';
+import { openDialog, ui, visibleRange } from './store/ui.ts';
+
+export const TIMER_INPUT_ID = 'timer-input';
+
+/** Today if it's in the visible period, otherwise the first day of the period. */
+export function defaultDay(): Date {
+  const today = startOfDay(Date.now());
+  const range = visibleRange(ui.get());
+  return range && (today < range.from || today >= range.to) ? range.from : today;
+}
+
+/** Opens the track dialog for one or more days, optionally with the same time range on each. */
+export function track(
+  days: (Date | string)[],
+  options: { start?: number; end?: number; mode?: 'entry' | 'note' } = {},
+): void {
+  const keys = [...new Set(days.map((d) => (typeof d === 'string' ? d : dayKey(d))))].sort();
+  const slots: Slot[] = keys.map((day) => ({
+    day,
+    start: options.start ?? null,
+    end: options.end ?? null,
+  }));
+  openDialog({ kind: 'track', init: { kind: 'new', slots, mode: options.mode } });
+}
+
+export const openNewEntry = (day: Date = defaultDay()) => track([day]);
+export const openNewNote = (day: Date = defaultDay()) => track([day], { mode: 'note' });
+
+export const editEntry = (entry: Entry, mode: 'entry' | 'note' = 'entry') =>
+  openDialog({ kind: 'track', init: { kind: 'entry', entry, mode } });
+
+export const editNote = (note: Note) => openDialog({ kind: 'track', init: { kind: 'note', note } });
+
+export function toggleTimer(): void {
+  if (runningEntry()) stopTimer();
+  else document.getElementById(TIMER_INPUT_ID)?.focus();
+}
+
+export function doUndo(): void {
+  const label = undo();
+  toast(label ? `Undid: ${label}` : 'Nothing to undo');
+}
+
+export function doRedo(): void {
+  const label = redo();
+  toast(label ? `Redid: ${label}` : 'Nothing to redo');
+}
+
+type MenuEvent = Parameters<typeof openMenu>[0];
+
+/** Locks or unlocks entries. Unlocking more than one asks for confirmation first. */
+export async function setLocked(ids: string[], locked: boolean): Promise<boolean> {
+  const all = getData().entries;
+  const entries = ids
+    .flatMap((id) => all.get(id) ?? [])
+    .filter((e) => e.locked !== locked && !(locked && isRunning(e)));
+  if (entries.length === 0) return false;
+  const what = describeItems(entries.length, 0);
+  if (!locked && entries.length > 1) {
+    const ok = await confirmAction({
+      title: `Unlock ${what}?`,
+      message: 'Unlocked entries can be changed and deleted again.',
+      confirmLabel: `Unlock ${what}`,
+    });
+    if (!ok) return false;
+  }
+  const now = Date.now();
+  commit(
+    { upsertEntries: entries.map((e) => ({ ...e, locked, updatedAt: now })) },
+    `${locked ? 'Lock' : 'Unlock'} ${what}`,
+  );
+  return true;
+}
+
+/**
+ * The quick menu for entries and/or notes: Delete and Lock/Unlock. Locked entries can't be deleted,
+ * so Delete only counts the unlocked ones (and is disabled when there are none).
+ */
+export function selectionMenu(event: MenuEvent, picked: Picked): void {
+  const { notes } = picked;
+  const all = getData().entries;
+  const entries = picked.entries.flatMap((id) => all.get(id) ?? []);
+  if (entries.length + notes.length === 0) return;
+  const items: MenuItem[] = [];
+  // Delete first (focused, so ↵ deletes); it only counts unlocked entries.
+  const deletable = entries.filter((e) => !e.locked).map((e) => e.id);
+  const none = deletable.length + notes.length === 0;
+  items.push({
+    label: none ? 'Delete — locked' : `Delete ${describeItems(deletable.length, notes.length)}`,
+    icon: Trash2,
+    danger: true,
+    disabled: none,
+    run: () => deleteItems(deletable, notes),
+  });
+  const lockable = entries.filter((e) => !e.locked && !isRunning(e));
+  const locked = entries.filter((e) => e.locked);
+  if (lockable.length > 0)
+    items.push({
+      label: `Lock ${describeItems(lockable.length, 0)}`,
+      icon: Lock,
+      run: () =>
+        void setLocked(
+          lockable.map((e) => e.id),
+          true,
+        ),
+    });
+  else if (locked.length > 0)
+    items.push({
+      label: `Unlock ${describeItems(locked.length, 0)}`,
+      icon: LockOpen,
+      run: () =>
+        void setLocked(
+          locked.map((e) => e.id),
+          false,
+        ),
+    });
+  openMenu(event, items, [...picked.entries, ...notes]);
+}
+
+export const entryMenu = (event: MenuEvent, entries: Entry[]) =>
+  selectionMenu(event, { entries: entries.map((e) => e.id), notes: [] });
+
+export const noteMenu = (event: MenuEvent, note: Note) =>
+  selectionMenu(event, { entries: [], notes: [note.id] });
+
+/** For `useMarquee`: open the quick menu for what the rectangle picked. */
+export const marqueeMenu = (picked: Picked, at: MenuEvent) => selectionMenu(at, picked);
