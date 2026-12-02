@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  ArrowRight,
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
@@ -7,7 +8,7 @@ import {
   Download,
   Timer as TimerIcon,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { HoursChart } from '../components/HoursChart.tsx';
 import { PeriodPicker } from '../components/PeriodPicker.tsx';
 import { copyGrid, downloadCsv } from '../exportGrid.ts';
@@ -103,6 +104,23 @@ export function ReportsView() {
       if (!next.delete(key)) next.add(key);
       return next;
     });
+  /** Breakdown rows expanded into their projects (by unit and first day). */
+  const [openRows, setOpenRows] = useState<Set<string>>(new Set());
+  const toggleRow = (key: string) =>
+    setOpenRows((s) => {
+      const next = new Set(s);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  /** Makes a month or week of the breakdown the report period. */
+  const openPeriod = (r: Report) => {
+    const from = fromDayKey(r.range.from);
+    setReportRange(
+      unit === 'month'
+        ? monthRange(from.getFullYear(), from.getMonth())
+        : weekRange(from, weekStartsOn),
+    );
+  };
   const allExpanded =
     report.lines.length > 0 && report.lines.every((l) => expanded.has(lineKey(l)));
 
@@ -191,31 +209,79 @@ export function ReportsView() {
                 </tr>
               </thead>
               <tbody>
-                {breakdown.map((r) => (
-                  <tr
-                    key={r.range.from}
-                    className="rv-line rv-period"
-                    title={`Show ${periodLabel(r.range, unit, weekStartsOn)}`}
-                    onClick={() => {
-                      const from = fromDayKey(r.range.from);
-                      setReportRange(
-                        unit === 'month'
-                          ? monthRange(from.getFullYear(), from.getMonth())
-                          : weekRange(from, weekStartsOn),
-                      );
-                    }}
-                  >
-                    <td>
-                      <span className="rv-name">
-                        <ChevronRight size={14} className="chev" />
-                        {periodLabel(r.range, unit, weekStartsOn)}
-                      </span>
-                    </td>
-                    <td className="num">{formatHours(r.ms)}</td>
-                    <td className="num">{formatHours(r.billableMs)}</td>
-                    <td className="num strong">{money(r.amounts)}</td>
-                  </tr>
-                ))}
+                {breakdown.map((r) => {
+                  const key = `${unit}:${r.range.from}`;
+                  const open = openRows.has(key);
+                  const label = periodLabel(r.range, unit, weekStartsOn);
+                  return (
+                    <Fragment key={key}>
+                      <tr
+                        className={`rv-line rv-period ${open ? 'open' : ''}`}
+                        aria-expanded={open}
+                        onClick={() => toggleRow(key)}
+                      >
+                        <td>
+                          <span className="rv-name">
+                            <ChevronRight size={14} className="chev" />
+                            {label}
+                            {r.lines.length > 0 && (
+                              <span className="count">
+                                {r.lines.length === 1 ? '1 project' : `${r.lines.length} projects`}
+                              </span>
+                            )}
+                            <button
+                              className="rv-open"
+                              title={`Make ${label} the report period`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openPeriod(r);
+                              }}
+                            >
+                              Open {unit}
+                              <ArrowRight size={12} />
+                            </button>
+                          </span>
+                        </td>
+                        <td className="num">{formatHours(r.ms)}</td>
+                        <td className="num">{formatHours(r.billableMs)}</td>
+                        <td className="num strong">{money(r.amounts)}</td>
+                      </tr>
+                      {open &&
+                        (r.lines.length === 0 ? (
+                          <tr className="rv-task">
+                            <td colSpan={4} className="muted">
+                              No time tracked
+                            </td>
+                          </tr>
+                        ) : (
+                          r.lines.map((line) => (
+                            <tr
+                              key={lineKey(line)}
+                              className="rv-task"
+                              data-period-project={line.projectId ?? ''}
+                            >
+                              <td>
+                                <span className="rv-sub-name">
+                                  <span
+                                    className="dot"
+                                    style={{ background: line.color ?? 'var(--text-4)' }}
+                                  />
+                                  <span className={line.projectId ? '' : 'muted'}>{line.name}</span>
+                                </span>
+                              </td>
+                              <td className="num">{formatHours(line.ms)}</td>
+                              <td className="num">{formatHours(line.billableMs)}</td>
+                              <td className="num">
+                                {line.amount === null || !line.currency
+                                  ? '—'
+                                  : formatMoney(line.amount, line.currency)}
+                              </td>
+                            </tr>
+                          ))
+                        ))}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </section>

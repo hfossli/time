@@ -408,3 +408,15 @@ test('reports: hours chart by week (light)', async ({ page }) => {
   await page.getByTestId('hours-chart').getByRole('button', { name: 'Weeks' }).click();
   await page.screenshot({ path: 'screenshots/reports-chart-light.png', animations: 'disabled' });
 });
+
+test('reports: a week of the breakdown expanded into its projects', async ({ page }) => {
+  await open(page, 'reports');
+  await page.getByRole('button', { name: 'Last month' }).click();
+  const breakdown = page.getByTestId('report-breakdown');
+  const row = breakdown.locator('.rv-period', { hasText: 'Week 47' });
+  await row.click();
+  await breakdown.locator('.rv-period', { hasText: 'Week 48' }).click();
+  await breakdown.scrollIntoViewIfNeeded();
+  await row.hover();
+  await page.screenshot({ path: 'screenshots/reports-breakdown-dark.png', animations: 'disabled' });
+});

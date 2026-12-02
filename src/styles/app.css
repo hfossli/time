@@ -2854,6 +2854,38 @@ body {
 .rv-period td:first-child .rv-name {
   font-weight: 500;
 }
+/* A breakdown row expands in place; "Open week/month" makes it the report period. */
+.rv-open {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
+  opacity: 0;
+  transition:
+    opacity 80ms,
+    background 80ms;
+}
+.rv-line:hover .rv-open,
+.rv-line.open .rv-open,
+.rv-open:focus-visible {
+  opacity: 1;
+}
+.rv-open:hover {
+  background: var(--bg-active);
+  color: var(--text);
+}
+.rv-sub-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 
 .rv-cards {
   display: grid;

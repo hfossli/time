@@ -43,6 +43,9 @@ under their months). Click one to pick it; Shift+click or drag to another for ev
 presets (This week, Last month, …). ‹ › and [ ] step by the period's own kind; a custom span steps by its
 length.
 
+**Breakdown** — The report's "By month" / "By week" table. A row expands in place into that period's
+projects; **Open week / Open month** on the row makes it the report period.
+
 **Private note** (sticky-note icon) — Text only for you; never copied, exported or shown as the description.
 A **day note** (`Note`) is attached to one or more calendar days and shows on those days in every
 calendar view. An **entry note** (`Entry.note`) is attached to a single entry (shown with a lock icon).

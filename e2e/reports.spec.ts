@@ -113,15 +113,27 @@ test('pick a week, a span of months by Shift+click or drag, presets and drill-do
   await expect(title).toContainText('1 Nov – 31 Dec 2026');
   await expect(amount).toHaveText(/NOK\s16,200/);
 
-  // …broken down by month or by week; a row opens that period.
+  // …broken down by month or by week. A row expands into its projects in place; "Open" makes it
+  // the report period.
   const breakdown = page.getByTestId('report-breakdown');
   await expect(breakdown.locator('.rv-period')).toHaveText([
     /November 2026.*4.*NOK\s4,800/,
     /December 2026.*10\.5.*NOK\s11,400/,
   ]);
+  const december = breakdown.locator('.rv-period', { hasText: 'December 2026' });
+  await december.click();
+  await expect(december).toHaveAttribute('aria-expanded', 'true');
+  await expect(breakdown.locator('[data-period-project]')).toHaveText([/Acme\s*10\.5\s*9\.5/]);
+  await expect(title).toContainText('1 Nov – 31 Dec 2026'); // the period stays
+  await december.click();
+  await expect(breakdown.locator('[data-period-project]')).toHaveCount(0);
+
   await breakdown.getByRole('button', { name: 'Weeks' }).click();
   await expect(breakdown.locator('.rv-period').first()).toContainText('Week 44');
-  await breakdown.locator('.rv-period', { hasText: 'Week 48' }).click();
+  await breakdown
+    .locator('.rv-period', { hasText: 'Week 48' })
+    .getByRole('button', { name: 'Open week' })
+    .click();
   await expect(title).toContainText('Week 48');
 
   // Drag across weeks.
