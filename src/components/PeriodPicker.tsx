@@ -1,5 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import type { Entry, Project } from '../../shared/types.ts';
+import { matchesFilter } from '../lib/filter.ts';
 import { formatHours, formatMoney, formatMoneyCompact } from '../lib/money.ts';
 import {
   currentPeriod,
@@ -11,12 +13,47 @@ import {
   shiftRange,
   spanRanges,
   type Week,
+  weeksOfYear,
   yearRange,
 } from '../lib/period.ts';
-import type { Report } from '../lib/report.ts';
+import { groupByDay, periodReports, type Report } from '../lib/report.ts';
 import { dayKey, daysBetween, fromDayKey } from '../lib/time.ts';
 
+import { useData } from '../store/data.ts';
+import { useUi } from '../store/ui.ts';
+
 const monthName = new Intl.DateTimeFormat(undefined, { month: 'short' });
+
+/** Entries grouped by day, honoring the sidebar project filter (what reports and the picker count). */
+export function useFilteredByDay(): Map<string, Entry[]> {
+  const entries = useData((s) => s.entries);
+  const filter = useUi((s) => s.projectFilter);
+  return useMemo(
+    () => groupByDay([...entries.values()].filter((e) => matchesFilter(e, filter))),
+    [entries, filter],
+  );
+}
+
+/** A year's month and week reports, for the picker's amounts, hours and tooltips. */
+export function usePickerTimeline(
+  byDay: Map<string, Entry[]>,
+  projects: Map<string, Project>,
+  year: number,
+  weekStartsOn: number,
+  now: number,
+): Pick<PeriodPickerProps, 'months' | 'weeks'> {
+  return useMemo(() => {
+    const months = periodReports(
+      byDay,
+      projects,
+      Array.from({ length: 12 }, (_, i) => monthRange(year, i)),
+      now,
+    );
+    const weekList = weeksOfYear(year, weekStartsOn);
+    const weekReports = periodReports(byDay, projects, weekList, now);
+    return { months, weeks: weekList.map((week, i) => ({ week, report: weekReports[i] })) };
+  }, [byDay, projects, year, weekStartsOn, now]);
+}
 
 export interface PeriodPickerProps {
   range: DayRange;

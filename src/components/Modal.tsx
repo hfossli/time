@@ -5,10 +5,12 @@ interface Props {
   onClose: () => void;
   children: ReactNode;
   narrow?: boolean;
+  /** Room for the period picker. */
+  wide?: boolean;
   label: string;
 }
 
-export function Modal({ onClose, children, narrow, label }: Props) {
+export function Modal({ onClose, children, narrow, wide, label }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !e.defaultPrevented) {
@@ -23,7 +25,7 @@ export function Modal({ onClose, children, narrow, label }: Props) {
   return createPortal(
     <div className="overlay" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
-        className={`dialog ${narrow ? 'narrow' : ''}`}
+        className={`dialog ${narrow ? 'narrow' : ''} ${wide ? 'wide' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={label}

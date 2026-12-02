@@ -420,3 +420,19 @@ test('reports: a week of the breakdown expanded into its projects', async ({ pag
   await row.hover();
   await page.screenshot({ path: 'screenshots/reports-breakdown-dark.png', animations: 'disabled' });
 });
+
+test('table: a custom period picked in the period picker', async ({ page }) => {
+  await open(page, 'table');
+  await page
+    .getByRole('group', { name: 'Table period' })
+    .getByRole('button', { name: 'Custom' })
+    .click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('.pp-cell[data-month="2026-10"]').click();
+  await dialog.locator('.pp-cell[data-week="48"]').click({ modifiers: ['Shift'] });
+  await dialog.locator('.pp-cell[data-week="48"]').hover();
+  await page.screenshot({
+    path: 'screenshots/table-custom-period-dark.png',
+    animations: 'disabled',
+  });
+});

@@ -9,6 +9,7 @@ import { ContextMenu } from './components/ContextMenu.tsx';
 import { FlyingCards } from './components/FlyingCards.tsx';
 import { Header } from './components/Header.tsx';
 import { ProjectDialog } from './components/ProjectDialog.tsx';
+import { RangeDialog } from './components/RangeDialog.tsx';
 import { ShortcutsDialog } from './components/ShortcutsDialog.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
 import { Toasts } from './components/Toasts.tsx';
@@ -122,6 +123,7 @@ export function App() {
       {dialog?.kind === 'track' && <TrackDialog key={dialogKey} init={dialog.init} />}
       {dialog?.kind === 'project' && <ProjectDialog projectId={dialog.projectId} />}
       {dialog?.kind === 'calendar' && <CalendarDialog calendarId={dialog.calendarId} />}
+      {dialog?.kind === 'table-range' && <RangeDialog />}
       {dialog?.kind === 'palette' && <CommandPalette />}
       {dialog?.kind === 'shortcuts' && <ShortcutsDialog />}
       <ContextMenu />

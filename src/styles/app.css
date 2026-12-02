@@ -3839,3 +3839,22 @@ body {
 .hc-table .num {
   white-space: nowrap;
 }
+
+/* ——— The table's custom period: the Reports period picker in a dialog —————————— */
+
+.dialog.wide {
+  width: min(1080px, calc(100vw - 32px));
+}
+.range-dialog {
+  padding-top: 4px;
+}
+.range-summary {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+.range-summary span {
+  color: var(--text-3);
+  font-size: 12px;
+}

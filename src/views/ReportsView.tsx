@@ -10,10 +10,9 @@ import {
 } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
 import { HoursChart } from '../components/HoursChart.tsx';
-import { PeriodPicker } from '../components/PeriodPicker.tsx';
+import { PeriodPicker, useFilteredByDay, usePickerTimeline } from '../components/PeriodPicker.tsx';
 import { copyGrid, downloadCsv } from '../exportGrid.ts';
 import { useNow } from '../hooks.ts';
-import { matchesFilter } from '../lib/filter.ts';
 import { formatHours, formatMoney } from '../lib/money.ts';
 import {
   monthRange,
@@ -22,11 +21,9 @@ import {
   periodsIn,
   periodTitle,
   weekRange,
-  weeksOfYear,
 } from '../lib/period.ts';
 import {
   entriesIn,
-  groupByDay,
   type Money,
   periodReports,
   rangeReport,
@@ -54,14 +51,10 @@ export function ReportsView() {
   const range = useUi((s) => s.reportRange);
   const weekStartsOn = useUi((s) => s.weekStartsOn);
   const filter = useUi((s) => s.projectFilter);
-  const entries = useData((s) => s.entries);
   const projects = useData((s) => s.projects);
   const now = useNow();
 
-  const byDay = useMemo(
-    () => groupByDay([...entries.values()].filter((e) => matchesFilter(e, filter))),
-    [entries, filter],
-  );
+  const byDay = useFilteredByDay();
   const report = useMemo(
     () => rangeReport(entriesIn(byDay, range), projects, range, now),
     [byDay, projects, range, now],
@@ -72,17 +65,7 @@ export function ReportsView() {
   const [shown, setShown] = useState({ year: rangeYear, for: range.from });
   if (shown.for !== range.from) setShown({ year: rangeYear, for: range.from });
   const year = shown.year;
-  const timeline = useMemo(() => {
-    const months = periodReports(
-      byDay,
-      projects,
-      Array.from({ length: 12 }, (_, i) => monthRange(year, i)),
-      now,
-    );
-    const weekList = weeksOfYear(year, weekStartsOn);
-    const weekReports = periodReports(byDay, projects, weekList, now);
-    return { months, weeks: weekList.map((week, i) => ({ week, report: weekReports[i] })) };
-  }, [byDay, projects, year, weekStartsOn, now]);
+  const timeline = usePickerTimeline(byDay, projects, year, weekStartsOn, now);
 
   // Breakdown by month or week, when the period has more than one.
   const kind = periodKind(range, weekStartsOn);

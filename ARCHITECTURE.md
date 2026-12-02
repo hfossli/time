@@ -164,7 +164,9 @@ sidebar.
   untimed entry to another day), pointer interactions: drag on empty space to create (across days too), drag a
   block to move, drag top/bottom edge to resize, 15-minute snapping. Day adds a summary side panel with
   notes.
-- **Table** (`src/views/TableView.tsx`): a spreadsheet. Virtualized rows, cell selection, in-place
+- **Table** (`src/views/TableView.tsx`): a spreadsheet of a week, month, year, everything, or a
+  **custom** period (`ui.tableRange`, picked in `RangeDialog` — the Reports period picker in a dialog;
+  `visibleRange`/`dayPeriod` in `src/store/ui.ts`). Virtualized rows, cell selection, in-place
   editing, typing over a selection fills every selected cell, ⌫ clears the selection, fill down, delete
   rows. Untimed rows have empty Start/End; a missing duration shows as _required_ and is counted in the
   footer. Rows are sorted by the column chosen with the headers' sort buttons (`compareRows`, remembered

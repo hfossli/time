@@ -66,10 +66,13 @@ midnight count toward each day by the part that falls inside it.
 
 ## Time and navigation
 
-**View** (`ViewKind`) — How entries are shown: _Month_, _Week_, _Day_ or _Table_.
+**View** (`ViewKind`) — How entries are shown: _Month_, _Week_, _Day_, _Table_ or _Reports_. Switched in
+the sidebar or with 1–5 (the top bar has no view buttons).
 
 **Period** — The span of time the current view shows, e.g. "week 49". The table's period can be a
-week, month, year or _All_. `[` / `]` step one period, `T` goes to today.
+week, month, year, _All_ or **Custom**: any period picked in the period picker (`RangeDialog`, kept in
+`ui.tableRange`; a whole week, month or year picked there becomes that unit). `[` / `]` step one
+period (a custom one by its own kind), `T` goes to today.
 
 **Page slide** — Changing month/week/day (scroll, `[` `]`, buttons, Today) slides the old page out
 and the new one in: vertically for months, sideways for weeks and days (`usePageTransition`).

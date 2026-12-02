@@ -89,11 +89,12 @@ export function TableView() {
   const ready = useQuery(snapshotQuery).isSuccess;
   const filter = useUi((s) => s.projectFilter);
   const tableUnit = useUi((s) => s.tableUnit);
+  const tableRange = useUi((s) => s.tableRange);
   const date = useUi((s) => s.date);
   const weekStartsOn = useUi((s) => s.weekStartsOn);
   const range = useMemo(
-    () => visibleRange({ view: 'table', tableUnit, date, weekStartsOn }),
-    [tableUnit, date, weekStartsOn],
+    () => visibleRange({ view: 'table', tableUnit, tableRange, date, weekStartsOn }),
+    [tableUnit, tableRange, date, weekStartsOn],
   );
   const now = useNow(15_000);
   const visible = useEntriesIn(range, now);

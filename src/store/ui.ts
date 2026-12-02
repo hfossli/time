@@ -19,7 +19,8 @@ import { createStore } from './createStore.ts';
 import { blockedByPast } from './past.ts';
 
 export type ViewKind = 'month' | 'week' | 'day' | 'table' | 'reports';
-export type TableUnit = CalendarUnit | 'all';
+/** What the table shows: a day/week/month/year around `date`, everything, or `tableRange`. */
+export type TableUnit = CalendarUnit | 'all' | 'custom';
 export type Theme = 'dark' | 'light';
 
 /** What the track dialog opens with: new time on some days, an existing entry, or an existing note. */
@@ -40,12 +41,15 @@ export type Dialog =
   | { kind: 'calendar'; calendarId: string | null }
   | { kind: 'palette' }
   | { kind: 'shortcuts' }
+  | { kind: 'table-range' }
   | null;
 
 export interface UiState {
   view: ViewKind;
   date: Date;
   tableUnit: TableUnit;
+  /** The days the table shows when `tableUnit` is `custom` (picked in the period picker). */
+  tableRange: DayRange;
   /** Which column the table is sorted by. */
   tableSort: SortState;
   /** The days the Reports view covers (a month by default). */
@@ -59,7 +63,10 @@ export interface UiState {
 }
 
 const PREFS_KEY = 'time.prefs.v1';
-type Prefs = Pick<UiState, 'view' | 'tableUnit' | 'tableSort' | 'theme' | 'projectFilter'> & {
+type Prefs = Pick<
+  UiState,
+  'view' | 'tableUnit' | 'tableRange' | 'tableSort' | 'theme' | 'projectFilter'
+> & {
   /** Explicit choice; otherwise the browser locale decides. */
   weekStartsOn?: number;
 };
@@ -73,13 +80,16 @@ function loadPrefs(): Partial<Prefs> {
 }
 
 const prefs = loadPrefs();
+const thisMonth = () => monthRange(new Date().getFullYear(), new Date().getMonth());
 
 export const ui = createStore<UiState>({
   view: prefs.view ?? 'week',
   date: startOfDay(new Date()),
-  tableUnit: prefs.tableUnit ?? 'month',
+  tableUnit:
+    prefs.tableUnit === 'custom' && !prefs.tableRange ? 'month' : (prefs.tableUnit ?? 'month'),
+  tableRange: prefs.tableRange ?? thisMonth(),
   tableSort: prefs.tableSort ?? DEFAULT_SORT,
-  reportRange: monthRange(new Date().getFullYear(), new Date().getMonth()),
+  reportRange: thisMonth(),
   theme: prefs.theme ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'),
   projectFilter: prefs.projectFilter ?? null,
   weekStartsOn: prefs.weekStartsOn ?? localeWeekStart(),
@@ -90,8 +100,8 @@ export const ui = createStore<UiState>({
 let weekStartChosen = prefs.weekStartsOn !== undefined;
 
 ui.subscribe(() => {
-  const { view, tableUnit, tableSort, theme, projectFilter, weekStartsOn } = ui.get();
-  const saved: Prefs = { view, tableUnit, tableSort, theme, projectFilter };
+  const { view, tableUnit, tableRange, tableSort, theme, projectFilter, weekStartsOn } = ui.get();
+  const saved: Prefs = { view, tableUnit, tableRange, tableSort, theme, projectFilter };
   if (weekStartChosen) saved.weekStartsOn = weekStartsOn;
   localStorage.setItem(PREFS_KEY, JSON.stringify(saved));
 });
@@ -103,23 +113,55 @@ export function setWeekStart(day: number): void {
 
 export const useUi = ui.use;
 
-/** Unit the date navigation steps by in the current view; `null` when showing everything. */
+/**
+ * Unit the date navigation steps by in the current view; `null` when showing everything, or a period
+ * of days (Reports, the table's custom range) that steps by its own kind (see `step`).
+ */
 export function navUnit(s: Pick<UiState, 'view' | 'tableUnit'>): CalendarUnit | null {
-  if (s.view === 'table') return s.tableUnit === 'all' ? null : s.tableUnit;
-  if (s.view === 'reports') return null; // reports step by their own period (see `step`)
+  if (s.view === 'table')
+    return s.tableUnit === 'all' || s.tableUnit === 'custom' ? null : s.tableUnit;
+  if (s.view === 'reports') return null;
   return s.view;
 }
 
+/** The period of days the view shows when it isn't a calendar unit: Reports, or a custom table range. */
+export function dayPeriod(
+  s: Pick<UiState, 'view' | 'tableUnit'> & { reportRange?: DayRange; tableRange?: DayRange },
+): DayRange | null {
+  if (s.view === 'reports') return s.reportRange ?? null;
+  if (s.view === 'table' && s.tableUnit === 'custom') return s.tableRange ?? null;
+  return null;
+}
+
 export function visibleRange(
-  s: Pick<UiState, 'view' | 'tableUnit' | 'date' | 'weekStartsOn'> & { reportRange?: DayRange },
+  s: Pick<UiState, 'view' | 'tableUnit' | 'date' | 'weekStartsOn'> & {
+    reportRange?: DayRange;
+    tableRange?: DayRange;
+  },
 ): Range | null {
-  if (s.view === 'reports' && s.reportRange)
-    return {
-      from: fromDayKey(s.reportRange.from),
-      to: addDays(fromDayKey(s.reportRange.to), 1),
-    };
+  const period = dayPeriod(s);
+  if (period) return { from: fromDayKey(period.from), to: addDays(fromDayKey(period.to), 1) };
   const unit = navUnit(s);
   return unit ? rangeOf(unit, s.date, s.weekStartsOn) : null;
+}
+
+/**
+ * Shows a period of days in the table. A whole week, month or year becomes that unit (so the
+ * Week/Month/Year buttons say what's shown); anything else is a custom range.
+ */
+export function setTableRange(range: DayRange): void {
+  const s = ui.get();
+  const date = fromDayKey(range.from);
+  const kind = periodKind(range, s.weekStartsOn);
+  if (kind === 'week' || kind === 'month' || kind === 'year') ui.set({ tableUnit: kind, date });
+  else ui.set({ tableUnit: 'custom', tableRange: range, date });
+}
+
+/** What the table shows right now as days (everything: this month), for the period picker. */
+export function tableDays(s: UiState): DayRange {
+  const range = visibleRange({ ...s, view: 'table' });
+  if (!range) return thisMonth();
+  return { from: dayKey(range.from), to: dayKey(addDays(range.to, -1)) };
 }
 
 /** Sets the report period; the calendar views follow to its first day. */
@@ -130,12 +172,18 @@ export function setReportRange(reportRange: DayRange): void {
 export function step(n: number): void {
   const s = ui.get();
   if (s.view === 'reports') return setReportRange(shiftRange(s.reportRange, n, s.weekStartsOn));
+  if (s.view === 'table' && s.tableUnit === 'custom')
+    return setTableRange(shiftRange(s.tableRange, n, s.weekStartsOn));
   const unit = navUnit(s);
   if (unit) ui.set({ date: shift(unit, s.date, n) });
 }
 
 export function goToday(): void {
   const s = ui.get();
+  if (s.view === 'table' && s.tableUnit === 'custom') {
+    const kind = periodKind(s.tableRange, s.weekStartsOn);
+    return setTableRange(currentPeriod(kind, new Date(), s.weekStartsOn));
+  }
   if (s.view !== 'reports') return ui.set({ date: startOfDay(new Date()) });
   const kind = periodKind(s.reportRange, s.weekStartsOn);
   setReportRange(currentPeriod(kind, new Date(), s.weekStartsOn));
