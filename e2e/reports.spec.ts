@@ -139,3 +139,55 @@ test('pick a week, a span of months by Shift+click or drag, presets and drill-do
   await picker.getByRole('button', { name: 'This week' }).click();
   await expect(title).toContainText('Week 49');
 });
+
+test('hours chart: by day, week or month; hover or arrow keys read a column; a click drills in', async ({
+  page,
+  request,
+}) => {
+  await seed(request, {
+    upsertEntries: [entry('e', '2026-12-02', 0.5, { projectId: null, billable: false })],
+  });
+  await open(page, 'reports');
+  const chart = page.getByTestId('hours-chart');
+  const heading = chart.getByRole('heading');
+  await expect(heading).toHaveText('Hours by day');
+  await expect(chart.locator('.hc-col')).toHaveCount(31);
+  await expect(chart.getByRole('list', { name: 'Projects' })).toHaveText(/Acme.*No project/);
+
+  // Hovering a day gives its total, the billable part and each project.
+  await chart.locator('.hc-col[data-from="2026-12-02"]').hover();
+  const tip = page.getByTestId('hours-tip');
+  await expect(tip).toContainText('Wed 2 Dec');
+  await expect(tip.locator('.hc-tip-total')).toHaveText(/3\.5 h\s*2 h billable/);
+  await expect(tip.locator('.hc-tip-row')).toHaveText([/3\s*Acme/, /0\.5\s*No project/]);
+
+  // …and so do the arrow keys.
+  await chart.locator('.hc-plot').focus();
+  await page.keyboard.press('Home');
+  await expect(tip).toContainText('Tue 1 Dec');
+  await expect(tip.locator('.hc-tip-total')).toContainText('7.5 h');
+
+  // The table view lists every day.
+  await chart.getByRole('button', { name: 'Table' }).click();
+  const rows = page.getByTestId('hours-table').locator('tbody tr');
+  await expect(rows).toHaveCount(31);
+  await expect(rows.nth(1)).toHaveText(/Wed 2 Dec\s*3\s*0\.5\s*2\s*3\.5/);
+  await chart.getByRole('button', { name: 'Chart' }).click();
+
+  // By week; clicking a week reports on it.
+  await chart.getByRole('button', { name: 'Weeks' }).click();
+  await expect(heading).toHaveText('Hours by week');
+  await expect(chart.locator('.hc-col')).toHaveCount(5);
+  await chart.locator('.hc-col').first().click();
+  await expect(page.getByTestId('range-title')).toContainText('Week 49');
+  await expect(heading).toHaveText('Hours by day'); // a new period starts from its own default
+  await expect(chart.locator('.hc-col')).toHaveCount(7);
+
+  // A year is shown by month; a day opens in the day view.
+  await page.getByRole('button', { name: 'This year' }).click();
+  await expect(heading).toHaveText('Hours by month');
+  await expect(chart.locator('.hc-col')).toHaveCount(12);
+  await page.getByRole('button', { name: 'This month' }).click();
+  await chart.locator('.hc-col[data-from="2026-12-01"]').click();
+  await expect(page.getByTestId('range-title')).toContainText('Tuesday 1 December');
+});

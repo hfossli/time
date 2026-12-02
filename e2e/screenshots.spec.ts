@@ -392,3 +392,19 @@ test('calendar: subscribe dialog', async ({ page }) => {
     animations: 'disabled',
   });
 });
+
+test('reports: hours chart by day, hovering a day', async ({ page }) => {
+  await open(page, 'reports');
+  await page.getByRole('button', { name: 'Last month' }).click();
+  const chart = page.getByTestId('hours-chart');
+  await chart.locator('.hc-col[data-from="2026-11-18"]').hover();
+  await expect(page.getByTestId('hours-tip')).toBeVisible();
+  await page.screenshot({ path: 'screenshots/reports-chart-dark.png', animations: 'disabled' });
+});
+
+test('reports: hours chart by week (light)', async ({ page }) => {
+  await open(page, 'reports', 'light');
+  await page.getByRole('button', { name: 'This year' }).click();
+  await page.getByTestId('hours-chart').getByRole('button', { name: 'Weeks' }).click();
+  await page.screenshot({ path: 'screenshots/reports-chart-light.png', animations: 'disabled' });
+});

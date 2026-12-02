@@ -8,6 +8,7 @@ import {
   Timer as TimerIcon,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { HoursChart } from '../components/HoursChart.tsx';
 import { PeriodPicker } from '../components/PeriodPicker.tsx';
 import { copyGrid, downloadCsv } from '../exportGrid.ts';
 import { useNow } from '../hooks.ts';
@@ -44,8 +45,9 @@ const lineKey = (l: ReportLine) => l.projectId ?? '';
 
 /**
  * Billing report for a period — a month by default, since clients are billed per calendar month, or
- * any week, quarter, year or span picked in the period picker. Totals, a breakdown by month or week,
- * and the time by project and task with billable amounts from the projects' hourly rates.
+ * any week, quarter, year or span picked in the period picker. Totals, a chart of the hours by day,
+ * week or month, a breakdown by month or week, and the time by project and task with billable
+ * amounts from the projects' hourly rates.
  */
 export function ReportsView() {
   const range = useUi((s) => s.reportRange);
@@ -145,6 +147,24 @@ export function ReportsView() {
         </section>
 
         <Notices report={report} filterName={filterName(filter, projects)} />
+
+        <HoursChart
+          byDay={byDay}
+          projects={projects}
+          range={range}
+          weekStartsOn={weekStartsOn}
+          now={now}
+          onPick={(r, chartUnit) => {
+            const from = fromDayKey(r.from);
+            if (chartUnit === 'day') ui.set({ view: 'day', date: from });
+            else
+              setReportRange(
+                chartUnit === 'month'
+                  ? monthRange(from.getFullYear(), from.getMonth())
+                  : weekRange(from, weekStartsOn),
+              );
+          }}
+        />
 
         {unit && (
           <section className="rv-section" data-testid="report-breakdown">

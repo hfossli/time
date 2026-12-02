@@ -32,6 +32,11 @@ currency), a breakdown by month or week when the period has several, and the tim
 **task** (entries grouped by description). Hours are **decimal hours** (7.5 = 7:30). Copy / CSV give a
 flat sheet, one row per month, project and task.
 
+**Hours chart** (`HoursChart`) — In Reports: columns of hours per day, week or month of the report
+period, stacked by project in the projects' colors (small projects folded into "other projects").
+Hover or arrow keys show a column's numbers; the table button lists them all; a click opens the day,
+or makes the week or month the report period.
+
 **Report period** (`DayRange`) — Whole days, both ends included: a week, month, quarter, year or any
 span. Picked in the **period picker**: the year as a timeline of quarters, months and weeks (weeks sit
 under their months). Click one to pick it; Shift+click or drag to another for everything in between;

@@ -205,8 +205,11 @@ Shared by all views:
   default). The period picker (`src/components/PeriodPicker.tsx`) lays the year out on one CSS grid with
   a column per day, so quarters, months and weeks line up and the selection band spans all rows; click,
   Shift+click and drag (pointer capture + `elementFromPoint`) pick a period or a span. Below: summary
-  cards, notices (billable time without a rate, missing durations, running timer, filter), a breakdown
-  by month or week (click a row to open that period) and the project table that expands into tasks.
+  cards, notices (billable time without a rate, missing durations, running timer, filter), the **hours
+  chart** (`src/components/HoursChart.tsx`, data from `hoursChart` in `src/lib/chart.ts`: columns per
+  day/week/month stacked by project in the projects' colors, plain HTML/CSS, tooltip on hover and arrow
+  keys, a table view; ADR 0014), a breakdown by month or week (click a row to open that period) and
+  the project table that expands into tasks.
   Entries are grouped by day once (`groupByDay`) so each month/week/period report only reads its own
   days. Copy / CSV export one row per month, project and task (`reportGrid`; ADR 0010).
 

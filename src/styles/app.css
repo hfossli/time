@@ -3600,3 +3600,210 @@ body {
 .mv-untracked:hover {
   background: color-mix(in srgb, var(--note-text) 22%, transparent);
 }
+
+/* ——— Reports: hours chart ————————————————————————————————————————————— */
+
+:root,
+[data-theme='dark'] {
+  --chart-none: #8a8f98; /* time without a project, as in the calendar */
+  --chart-other: #55555c; /* small projects folded together */
+}
+[data-theme='light'] {
+  --chart-other: #c4c4ca;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The tooltip may reach past the card's edge. */
+.rv-section.rv-chart {
+  overflow: visible;
+}
+.hc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0 0 0 14px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--text-2);
+  min-width: 0;
+}
+.hc-legend li,
+.hc-th {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.hc-legend i,
+.hc-th i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.hc {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  padding: 18px 18px 8px 6px;
+}
+.hc-y {
+  position: relative;
+}
+.hc-y span {
+  position: absolute;
+  right: 9px;
+  transform: translateY(50%);
+  font-size: 11px;
+  color: var(--text-4);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.hc-plot {
+  position: relative;
+  outline-offset: 4px;
+}
+.hc-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--grid-line);
+  pointer-events: none;
+}
+.hc-grid.base {
+  background: var(--border-strong);
+}
+.hc-cols {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+}
+.hc-col {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 4px 4px 0 0;
+}
+.hc-col.weekend {
+  background: color-mix(in srgb, var(--text) 2.5%, transparent);
+}
+.hc-col.active {
+  background: var(--bg-hover);
+}
+/* Columns: ≤ 24px, 4px rounded top, square on the baseline, 2px surface gaps between projects. */
+.hc-stack {
+  width: min(24px, 64%);
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  transition: filter 80ms;
+}
+.hc-seg {
+  flex-basis: 0;
+  min-height: 1px;
+}
+.hc-stack > .hc-seg:last-child {
+  border-radius: 4px 4px 0 0;
+}
+.hc-col.active .hc-stack {
+  filter: brightness(1.14) saturate(1.05);
+}
+.hc-x {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  height: 22px;
+  align-items: end;
+}
+.hc-x span {
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: visible;
+}
+.hc-x span.future {
+  color: var(--text-4);
+}
+.hc-x span.active {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.hc-tip {
+  position: absolute;
+  top: -6px;
+  margin-left: 18px;
+  min-width: 150px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-pop);
+  font-size: 12px;
+  pointer-events: none;
+  z-index: 5;
+  white-space: nowrap;
+}
+.hc-tip.flip {
+  transform: translateX(-100%);
+  margin-left: -18px;
+}
+.hc-tip-title {
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+.hc-tip-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 1px 0 6px;
+}
+.hc-tip-total strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+.hc-tip-total span {
+  color: var(--text-3);
+}
+.hc-tip-row {
+  display: grid;
+  grid-template-columns: 10px 38px 1fr;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.6;
+}
+.hc-tip-row i {
+  height: 2px;
+  border-radius: 1px;
+}
+.hc-tip-row strong {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.hc-tip-row span {
+  color: var(--text-3);
+}
+.hc-tip-hint {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  color: var(--text-4);
+  font-size: 11px;
+}
+.hc-table .num {
+  white-space: nowrap;
+}
