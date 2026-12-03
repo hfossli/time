@@ -315,30 +315,38 @@ test('month view selection is a rectangle: Mon–Tue over three weeks, no weeken
   ]);
 });
 
-test('with a project filter on, new time goes into that project — and hidden entries are explained', async ({
+test('projects are switched on and off in the sidebar; with only one on, new time goes there — and hidden entries are explained', async ({
   page,
 }) => {
   await open(page, 'week');
-  await page.locator('[data-project-row="acme"]').click();
-  await expect(page.locator('.filter-chip')).toContainText('Acme redesign');
+  // ⌥-click: only Acme.
+  await page.locator('[data-project-row="acme"]').click({ modifiers: ['Alt'] });
+  await expect(page.getByTestId('filter-chip')).toContainText('Only Acme redesign');
+  await expect(page.locator('[data-project-row="huma"]')).toHaveAttribute('aria-checked', 'false');
 
   await page.locator('.tg-dayhead[data-day="2026-12-03"]').click();
   await expect(dialog(page).getByTestId('pill-project')).toContainText('Acme redesign');
 
-  // Explicitly another project → the entry won't show under the filter.
+  // Explicitly another project → the entry won't show while that project is off.
   await page.keyboard.type('Huma 2 review');
   await page.keyboard.press('Enter');
   await expect(page.locator('.flying-card')).toHaveCount(1);
   await expect(page.locator('.flying-card')).toContainText('review');
   await expect(page.locator('[data-project-row="huma"]')).toHaveClass(/receive/);
-  const notice = page.getByTestId('toast').filter({ hasText: 'filter is on' });
-  await expect(notice).toContainText(
-    'Entry in Huma — hidden while the “Acme redesign” filter is on',
-  );
+  const notice = page.getByTestId('toast').filter({ hasText: 'switched off' });
+  await expect(notice).toContainText('Entry in Huma — hidden: Huma is switched off in the sidebar');
   await expect(page.locator('.lane-chip', { hasText: 'review' })).toHaveCount(0);
 
-  await notice.getByRole('button', { name: 'Clear filter' }).click();
-  await expect(page.locator('.filter-chip')).toHaveCount(0);
+  await notice.getByRole('button', { name: 'Show Huma' }).click();
+  await expect(page.locator('[data-project-row="huma"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('.lane-chip', { hasText: 'review' })).toHaveCount(1);
+  await expect(page.getByTestId('filter-chip')).toContainText('hidden'); // the others are still off
+
+  // A plain click switches one off; the chip's × shows them all again.
+  await page.locator('[data-project-row="huma"]').click();
+  await expect(page.locator('.lane-chip', { hasText: 'review' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show all projects' }).click();
+  await expect(page.getByTestId('filter-chip')).toHaveCount(0);
   await expect(page.locator('.lane-chip', { hasText: 'review' })).toHaveCount(1);
 });
 

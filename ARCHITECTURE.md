@@ -224,9 +224,9 @@ Shared by all views:
   undoable change. While it runs, `contextmenu` is suppressed (Ctrl-click is the secondary click on macOS).
 - The app shell has `user-select: none` (inputs excepted) so drag gestures never select text.
 - **Filter notice** (`src/filterNotice.ts`, `src/components/FlyingCards.tsx`): `onCommit` listeners see
-  every user change; when the project filter hides new or moved entries (`hiddenByFilter`), cards are
+  every user change; when new or moved entries land in a project switched off in the sidebar (`hiddenByFilter`), cards are
   animated (Web Animations API) from the dialog/pointer into the project's sidebar row
-  (`[data-project-row]`), which pulses, and a toast offers to clear the filter. Respects
+  (`[data-project-row]`), which pulses, and a toast offers to show it. Respects
   `prefers-reduced-motion`.
 - **Date picker** (`src/components/DatePicker.tsx`): month calendar in a `Popover`, used by table Date
   cells (double-click) and the track dialog's day chips.
@@ -235,7 +235,7 @@ Shared by all views:
   default). The period picker (`src/components/PeriodPicker.tsx`) lays the year out on one CSS grid with
   a column per day, so quarters, months and weeks line up and the selection band spans all rows; click,
   Shift+click and drag (pointer capture + `elementFromPoint`) pick a period or a span. Below: summary
-  cards, notices (billable time without a rate, missing durations, running timer, filter), the **hours
+  cards, notices (billable time without a rate, missing durations, running timer, hidden projects), the **hours
   chart** (`src/components/HoursChart.tsx`, data from `hoursChart` in `src/lib/chart.ts`: columns per
   day/week/month stacked by project in the projects' colors, plain HTML/CSS, tooltip on hover and arrow
   keys, a table view; ADR 0014), **accumulated hours** (`AccumulationChart`, `accumulation`: the running

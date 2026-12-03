@@ -17,6 +17,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import type { Entry, NoteTime } from '../../shared/types.ts';
 import { modKey, useNow, useProjectList } from '../hooks.ts';
 import { isRunning } from '../lib/entry.ts';
+import { soleProject } from '../lib/filter.ts';
 import { localeDateOrder } from '../lib/parse.ts';
 import { NOTE_PREFIX, parseQuick, stripTokens, type Token, tokensOnly } from '../lib/quick.ts';
 import {
@@ -128,18 +129,19 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
         fromMemory: false,
         fromFilter: false,
       };
-    // With a project filter on, new time goes into that project (so it stays in view).
-    const filter = ui.get().projectFilter;
+    // With every project but one switched off in the sidebar, new time goes into that one (so it
+    // stays in view).
+    const sole = soleProject(ui.get().hiddenProjects, [...getData().projects.keys(), '']);
     const remembered =
       memory.projectId && getData().projects.has(memory.projectId) ? memory.projectId : null;
-    const projectId = filter === null ? remembered : filter || null;
+    const projectId = sole === null ? remembered : sole || null;
     return {
       projectId,
       description: memory.description,
       billable: memory.billable,
       locked: false,
       fromMemory: true,
-      fromFilter: filter !== null,
+      fromFilter: sole !== null,
     };
   });
   const [mode, setMode] = useState<'entry' | 'note'>(

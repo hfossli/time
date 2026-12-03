@@ -20,6 +20,7 @@ import { entryMenu, setLocked } from '../actions.ts';
 import { DatePicker } from '../components/DatePicker.tsx';
 import { Popover } from '../components/Popover.tsx';
 import { modKey, useElementSize, useEntriesIn, useNow } from '../hooks.ts';
+import { soleProject } from '../lib/filter.ts';
 import { localeDateOrder } from '../lib/parse.ts';
 import { entryDuration, isMissingDuration, isRunning } from '../lib/entry.ts';
 import { overlaps } from '../lib/stats.ts';
@@ -100,7 +101,10 @@ const single = (p: Pos): Selection => ({ anchor: p, focus: p, header: false, row
 export function TableView() {
   const projects = useData((s) => s.projects);
   const ready = useQuery(snapshotQuery).isSuccess;
-  const filter = useUi((s) => s.projectFilter);
+  const hiddenProjects = useUi((s) => s.hiddenProjects);
+  const filter = hiddenProjects.join(',');
+  // With every project but one switched off, new rows go into that one (so they stay in view).
+  const sole = soleProject(hiddenProjects, [...projects.keys(), '']);
   const tableUnit = useUi((s) => s.tableUnit);
   const tableRange = useUi((s) => s.tableRange);
   const date = useUi((s) => s.date);
@@ -269,10 +273,10 @@ export function TableView() {
       dateOrder,
       now: Date.now(),
       defaultDay: inRange ? today : range!.from,
-      defaultProjectId: filter || null,
+      defaultProjectId: sole || null,
       newId,
     };
-  }, [projects, range, filter]);
+  }, [projects, range, sole]);
 
   const commitPlan = useCallback(
     (plan: Plan, label: string, quiet = false) => {

@@ -4348,3 +4348,17 @@ body {
   background: var(--accent-soft);
   color: var(--accent-text);
 }
+
+/* ——— Sidebar: projects switched on and off like calendars ——————————————————————— */
+
+.nav-total {
+  margin-left: auto;
+  margin-right: 4px;
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--text-4);
+}
+.project-row.off .meta {
+  color: var(--text-4);
+  opacity: 0.6;
+}

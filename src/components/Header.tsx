@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { dayKey, fromDayKey } from '../lib/time.ts';
 import { DatePicker } from './DatePicker.tsx';
 import { MonthPicker } from './MonthPicker.tsx';
+import { soleProject } from '../lib/filter.ts';
 import { periodTitle, weekNumber } from '../lib/period.ts';
 import { useData } from '../store/data.ts';
 import { toggleChanges, useTimeMachine } from '../store/timeMachine.ts';
@@ -11,6 +12,7 @@ import {
   goToday,
   navUnit,
   openDialog,
+  showAllProjects,
   step,
   type TableUnit,
   ui,
@@ -59,7 +61,10 @@ export function Header() {
   const s = useUi((st) => st);
   const projects = useData((st) => st.projects);
   const title = rangeTitle(s);
-  const filterProject = s.projectFilter ? projects.get(s.projectFilter) : null;
+  // Projects switched off in the sidebar (deleted ones aside), and the one left when it's just one.
+  const hiddenCount = s.hiddenProjects.filter((k) => k === '' || projects.has(k)).length;
+  const sole = soleProject(s.hiddenProjects, [...projects.keys(), '']);
+  const soleProjectInfo = sole ? projects.get(sole) : undefined;
   const canNavigate = dayPeriod(s) !== null || navUnit(s) !== null;
   const changesOpen = useTimeMachine((t) => t.open);
   const [picker, setPicker] = useState<HTMLElement | null>(null);
@@ -149,18 +154,25 @@ export function Header() {
           ))}
         </div>
       )}
-      {s.projectFilter !== null && (
-        <span className="filter-chip">
-          <span
-            className={`dot ${filterProject ? '' : 'none'}`}
-            style={{ '--c': filterProject?.color } as React.CSSProperties}
-          />
-          {filterProject?.name ?? 'No project'}
+      {hiddenCount > 0 && (
+        <span className="filter-chip" data-testid="filter-chip">
+          {sole !== null ? (
+            <>
+              <span
+                className={`dot ${soleProjectInfo ? '' : 'none'}`}
+                style={{ '--c': soleProjectInfo?.color } as React.CSSProperties}
+              />
+              Only {soleProjectInfo?.name ?? 'No project'}
+            </>
+          ) : (
+            `${hiddenCount} ${hiddenCount === 1 ? 'project' : 'projects'} hidden`
+          )}
           <button
             className="btn icon sm"
             style={{ width: 18, height: 18 }}
-            onClick={() => ui.set({ projectFilter: null })}
-            aria-label="Clear filter"
+            onClick={showAllProjects}
+            aria-label="Show all projects"
+            title="Show all projects"
           >
             <X size={12} />
           </button>

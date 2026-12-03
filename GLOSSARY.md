@@ -103,9 +103,12 @@ N (note) and C (track) act on it; elsewhere they use today / the visible period 
 
 **Week start** — First day of the week, taken from the browser locale (Monday in Norway).
 
-**Project filter** — Restricts all views to one project (or "No project"); set from the sidebar. While
-it's on, new time defaults to that project. Entries saved outside it are announced: cards glide into
-their project's sidebar row and a toast offers **Clear filter** (`src/filterNotice.ts`).
+**Shown / hidden projects** (`ui.hiddenProjects`) — Every project (and "No project") has a checkbox in
+the sidebar, like calendars: click to switch it off or on, drag over the others to do the same, ⌥-click
+to show only that one (again: all). Hidden projects are left out of every view and Reports; the header
+says "2 projects hidden" or "Only Acme", × shows all. With only one project on, new time defaults to it.
+Entries saved into a hidden project are announced: cards glide into its sidebar row and a toast offers
+**Show …** (`src/filterNotice.ts`).
 
 ## Tracking
 

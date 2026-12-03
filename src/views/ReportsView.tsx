@@ -35,7 +35,7 @@ import {
 import { fromDayKey } from '../lib/time.ts';
 import { useData } from '../store/data.ts';
 import { toast } from '../store/toasts.ts';
-import { openDialog, setReportRange, ui, useUi } from '../store/ui.ts';
+import { openDialog, setReportRange, showAllProjects, ui, useUi } from '../store/ui.ts';
 
 const money = (amounts: Money[]) =>
   amounts.length ? amounts.map((a) => formatMoney(a.amount, a.currency)).join(' + ') : '—';
@@ -51,7 +51,7 @@ const lineKey = (l: ReportLine) => l.projectId ?? '';
 export function ReportsView() {
   const range = useUi((s) => s.reportRange);
   const weekStartsOn = useUi((s) => s.weekStartsOn);
-  const filter = useUi((s) => s.projectFilter);
+  const hidden = useUi((s) => s.hiddenProjects);
   const projects = useData((s) => s.projects);
   const now = useNow();
 
@@ -148,7 +148,7 @@ export function ReportsView() {
           <Stat label="Not billable" value={hours(report.ms - report.billableMs)} sub=" " />
         </section>
 
-        <Notices report={report} filterName={filterName(filter, projects)} />
+        <Notices report={report} hiddenNames={hiddenNames(hidden, projects)} />
 
         <HoursChart
           byDay={byDay}
@@ -347,9 +347,11 @@ function entriesLabel(report: Report) {
   return n === 1 ? '1 entry' : `${n} entries`;
 }
 
-function filterName(filter: string | null, projects: Map<string, { name: string }>) {
-  if (filter === null) return null;
-  return filter === '' ? 'No project' : (projects.get(filter)?.name ?? null);
+/** Names of the projects switched off in the sidebar (left out of the report). */
+function hiddenNames(hidden: string[], projects: Map<string, { name: string }>): string[] {
+  return hidden
+    .map((key) => (key === '' ? 'No project' : projects.get(key)?.name))
+    .filter((name): name is string => name !== undefined);
 }
 
 function Stat({
@@ -376,7 +378,7 @@ function Stat({
   );
 }
 
-function Notices({ report, filterName: name }: { report: Report; filterName: string | null }) {
+function Notices({ report, hiddenNames: names }: { report: Report; hiddenNames: string[] }) {
   const items: React.ReactNode[] = [];
   for (const line of report.unrated)
     items.push(
@@ -413,11 +415,11 @@ function Notices({ report, filterName: name }: { report: Report; filterName: str
         <TimerIcon size={13} /> A timer is running — counted up to now.
       </span>,
     );
-  if (name !== null)
+  if (names.length > 0)
     items.push(
       <span key="filter">
-        Only <b>{name}</b> (sidebar filter).
-        <button className="link" onClick={() => ui.set({ projectFilter: null })}>
+        Leaving out <b>{names.join(', ')}</b> (switched off in the sidebar).
+        <button className="link" onClick={showAllProjects}>
           Show all projects
         </button>
       </span>,

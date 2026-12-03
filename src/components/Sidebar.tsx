@@ -25,9 +25,11 @@ import { setCalendarShown, toggleCalendar, useCalendars } from '../store/calenda
 import { useData } from '../store/data.ts';
 import {
   openDialog,
+  setProjectShown,
   setView,
+  showOnlyProject,
+  toggleProject,
   toggleTheme,
-  ui,
   useUi,
   type ViewKind,
   visibleRange,
@@ -44,7 +46,7 @@ const NAV: { kind: ViewKind; label: string; icon: typeof Clock; key: string }[] 
 export function Sidebar() {
   const view = useUi((s) => s.view);
   const theme = useUi((s) => s.theme);
-  const filter = useUi((s) => s.projectFilter);
+  const hidden = useUi((s) => s.hiddenProjects);
   const range = useUi((s) => visibleRange(s)?.from.getTime() ?? null);
   const rangeEnd = useUi((s) => visibleRange(s)?.to.getTime() ?? null);
   const entries = useData((s) => s.entries);
@@ -56,10 +58,16 @@ export function Sidebar() {
     () => totalsByProject(entries.values(), range ?? -Infinity, rangeEnd ?? Infinity, now),
     [entries, range, rangeEnd, now],
   );
-  const total = [...totals.values()].reduce((a, b) => a + b, 0);
   const unassigned = totals.get('') ?? 0;
-
-  const toggleFilter = (id: string) => ui.set({ projectFilter: filter === id ? null : id });
+  // Every project with a checkbox to show or hide it; "No project" when there's time without one.
+  const rows = [
+    ...projects.map((p) => ({ key: p.id, name: p.name, color: p.color })),
+    ...(unassigned > 0 || hidden.includes('')
+      ? [{ key: '', name: 'No project', color: '#8a8f98' }]
+      : []),
+  ];
+  const keys = [...projects.map((p) => p.id), ''];
+  const shownTotal = [...totals].reduce((sum, [k, ms]) => (hidden.includes(k) ? sum : sum + ms), 0);
 
   return (
     <nav className="sidebar" aria-label="Sidebar">
@@ -100,8 +108,11 @@ export function Sidebar() {
         </button>
       ))}
 
-      <div className="nav-title">
+      <div className="nav-title" data-project-row="all">
         <span>Projects</span>
+        <span className="nav-total num" title="Hours of the projects shown, in this period">
+          {formatDuration(shownTotal)}
+        </span>
         <button
           className="btn icon sm"
           title="New project"
@@ -111,55 +122,54 @@ export function Sidebar() {
           <Plus size={14} />
         </button>
       </div>
-      <button
-        className="nav-item"
-        data-project-row="all"
-        aria-current={filter === null}
-        onClick={() => ui.set({ projectFilter: null })}
-      >
-        <span className="dot" style={{ '--c': 'var(--text-3)' } as React.CSSProperties} />
-        <span className="grow">All projects</span>
-        <span className="meta num">{formatDuration(total)}</span>
-      </button>
-      {projects.map((p) => (
-        <div
-          key={p.id}
-          className="nav-item"
-          data-project-row={p.id}
-          role="button"
-          tabIndex={0}
-          aria-current={filter === p.id}
-          onClick={() => toggleFilter(p.id)}
-          onKeyDown={(e) => e.key === 'Enter' && toggleFilter(p.id)}
-        >
-          <span className="dot" style={{ '--c': p.color } as React.CSSProperties} />
-          <span className="grow">{p.name}</span>
-          <button
-            className="btn icon sm more"
-            style={{ width: 20, height: 20 }}
-            aria-label={`Edit ${p.name}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              openDialog({ kind: 'project', projectId: p.id });
+      {rows.map(({ key, name, color }) => {
+        const shown = !hidden.includes(key);
+        const paint = paintToggle('projects', shown, (on) => setProjectShown(key, on));
+        return (
+          <div
+            key={key}
+            className={`nav-item cal-row project-row ${shown ? '' : 'off'}`}
+            data-project-row={key}
+            role="checkbox"
+            aria-checked={shown}
+            aria-label={name}
+            tabIndex={0}
+            title={`${shown ? 'Hide' : 'Show'} ${name} — drag over the others to do the same · ⌥-click to show only ${name}`}
+            {...paint}
+            onPointerDown={(e) => {
+              if (e.altKey && e.button === 0) {
+                e.preventDefault();
+                showOnlyProject(key, keys);
+              } else paint.onPointerDown(e);
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' && e.key !== ' ') return;
+              e.preventDefault();
+              if (e.altKey) showOnlyProject(key, keys);
+              else toggleProject(key);
             }}
           >
-            <MoreHorizontal size={14} />
-          </button>
-          <span className="meta num">{formatDuration(totals.get(p.id) ?? 0)}</span>
-        </div>
-      ))}
-      {(unassigned > 0 || filter === '') && (
-        <button
-          className="nav-item"
-          data-project-row=""
-          aria-current={filter === ''}
-          onClick={() => toggleFilter('')}
-        >
-          <span className="dot none" />
-          <span className="grow">No project</span>
-          <span className="meta num">{formatDuration(unassigned)}</span>
-        </button>
-      )}
+            <span className="cal-check" style={{ '--c': color } as React.CSSProperties}>
+              {shown && <Check size={10} strokeWidth={3.5} />}
+            </span>
+            <span className="grow">{name}</span>
+            {key && (
+              <button
+                className="btn icon sm more"
+                style={{ width: 20, height: 20 }}
+                aria-label={`Edit ${name}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openDialog({ kind: 'project', projectId: key });
+                }}
+              >
+                <MoreHorizontal size={14} />
+              </button>
+            )}
+            <span className="meta num">{formatDuration(totals.get(key) ?? 0)}</span>
+          </div>
+        );
+      })}
 
       <div className="nav-title">
         <span>Calendars</span>

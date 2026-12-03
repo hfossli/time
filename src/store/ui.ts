@@ -65,7 +65,8 @@ export interface UiState {
   /** The days the Reports view covers (a month by default). */
   reportRange: DayRange;
   theme: Theme;
-  projectFilter: string | null;
+  /** Projects switched off in the sidebar (ids; `''` for time without a project). */
+  hiddenProjects: string[];
   weekStartsOn: number;
   dialog: Dialog;
   /** Increments whenever a dialog opens, so it starts fresh. */
@@ -75,7 +76,7 @@ export interface UiState {
 const PREFS_KEY = 'time.prefs.v1';
 type Prefs = Pick<
   UiState,
-  'view' | 'tableUnit' | 'tableRange' | 'tableSort' | 'tableHidden' | 'theme' | 'projectFilter'
+  'view' | 'tableUnit' | 'tableRange' | 'tableSort' | 'tableHidden' | 'theme' | 'hiddenProjects'
 > & {
   /** Explicit choice; otherwise the browser locale decides. */
   weekStartsOn?: number;
@@ -102,7 +103,7 @@ export const ui = createStore<UiState>({
   tableHidden: prefs.tableHidden ?? [],
   reportRange: thisMonth(),
   theme: prefs.theme ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'),
-  projectFilter: prefs.projectFilter ?? null,
+  hiddenProjects: prefs.hiddenProjects ?? [],
   weekStartsOn: prefs.weekStartsOn ?? localeWeekStart(),
   dialog: null,
   dialogKey: 0,
@@ -118,7 +119,7 @@ ui.subscribe(() => {
     tableSort,
     tableHidden,
     theme,
-    projectFilter,
+    hiddenProjects,
     weekStartsOn,
   } = ui.get();
   const saved: Prefs = {
@@ -128,7 +129,7 @@ ui.subscribe(() => {
     tableSort,
     tableHidden,
     theme,
-    projectFilter,
+    hiddenProjects,
   };
   if (weekStartChosen) saved.weekStartsOn = weekStartsOn;
   localStorage.setItem(PREFS_KEY, JSON.stringify(saved));
@@ -264,4 +265,23 @@ export function setTableColumn(key: ColumnKey, shown: boolean): void {
   if (shown) return ui.set({ tableHidden: hidden.filter((k) => k !== key) });
   if (hidden.includes(key) || hidden.length >= COLUMNS.length - 1) return; // keep one
   ui.set({ tableHidden: [...hidden, key] });
+}
+
+/** Switches a project on or off in the sidebar (`''` = time without a project). */
+export function setProjectShown(key: string, shown: boolean): void {
+  const hidden = ui.get().hiddenProjects;
+  if (shown) return ui.set({ hiddenProjects: hidden.filter((k) => k !== key) });
+  if (!hidden.includes(key)) ui.set({ hiddenProjects: [...hidden, key] });
+}
+
+export const toggleProject = (key: string) =>
+  setProjectShown(key, ui.get().hiddenProjects.includes(key));
+
+export const showAllProjects = () => ui.set({ hiddenProjects: [] });
+
+/** Shows only `key` of `keys` — or everything again when it already is the only one shown. */
+export function showOnlyProject(key: string, keys: readonly string[]): void {
+  const others = keys.filter((k) => k !== key);
+  const alone = others.every((k) => ui.get().hiddenProjects.includes(k));
+  ui.set({ hiddenProjects: alone && !ui.get().hiddenProjects.includes(key) ? [] : others });
 }

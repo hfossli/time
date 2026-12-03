@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Entry, Project } from '../shared/types.ts';
 import { byTime } from './lib/entry.ts';
+import { isShown } from './lib/filter.ts';
 import { overlaps } from './lib/stats.ts';
 import type { Range } from './lib/time.ts';
 import { useData } from './store/data.ts';
@@ -16,20 +17,20 @@ export function useNow(intervalMs = 30_000): number {
   return now;
 }
 
-/** Entries overlapping `range` (or all), honoring the sidebar project filter. Sorted by start. */
+/** Entries overlapping `range` (or all) of the projects switched on in the sidebar. Sorted by start. */
 export function useEntriesIn(range: Range | null, now: number): Entry[] {
   const entries = useData((s) => s.entries);
-  const filter = useUi((s) => s.projectFilter);
+  const hidden = useUi((s) => s.hiddenProjects);
   const from = range?.from.getTime() ?? -Infinity;
   const to = range?.to.getTime() ?? Infinity;
   return useMemo(() => {
     const list: Entry[] = [];
     for (const e of entries.values()) {
-      if (filter !== null && (e.projectId ?? '') !== filter) continue;
+      if (!isShown(e, hidden)) continue;
       if (overlaps(e, from, to, now)) list.push(e);
     }
     return list.sort(byTime);
-  }, [entries, filter, from, to, now]);
+  }, [entries, hidden, from, to, now]);
 }
 
 export function useProjectList(includeArchived = false): Project[] {

@@ -28,9 +28,10 @@ import {
   openDialog,
   setView,
   setWeekStart,
+  showAllProjects,
+  showOnlyProject,
   step,
   toggleTheme,
-  ui,
   useUi,
 } from '../store/ui.ts';
 import { Modal } from './Modal.tsx';
@@ -169,14 +170,14 @@ export function CommandPalette() {
         group: 'Filter',
         label: 'Show all projects',
         icon: CircleSlash,
-        run: () => ui.set({ projectFilter: null }),
+        run: showAllProjects,
       },
       ...projects.map((p) => ({
         id: `filter-${p.id}`,
         group: 'Filter',
-        label: `Filter by ${p.name}`,
+        label: `Show only ${p.name}`,
         color: p.color,
-        run: () => ui.set({ projectFilter: p.id }),
+        run: () => showOnlyProject(p.id, [...projects.map((q) => q.id), '']),
       })),
       {
         id: 'new-project',

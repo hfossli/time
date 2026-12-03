@@ -44,7 +44,7 @@
 | `src/views/marquee.tsx`                                 | Ctrl/⌘ + drag rectangle selection of entries                                                             |
 | `src/components/ContextMenu.tsx`, `src/store/menu.ts`   | The right-click quick menu (Delete)                                                                      |
 | `src/components/`                                       | Shell (sidebar, header), dialogs, command palette, popovers                                              |
-| `src/filterNotice.ts`, `src/components/FlyingCards.tsx` | Explains entries hidden by the project filter (cards → sidebar, toast)                                   |
+| `src/filterNotice.ts`, `src/components/FlyingCards.tsx` | Explains entries landing in a hidden project (cards → sidebar, toast)                                    |
 | `src/components/SlotGrid.tsx`                           | The track dialog's days as a mini spreadsheet                                                            |
 | `src/components/DatePicker.tsx`                         | Month calendar popover                                                                                   |
 | `src/actions.ts`                                        | User actions shared by views, shortcuts, palette and buttons (`track`, `editEntry`, `editNote`, …)       |

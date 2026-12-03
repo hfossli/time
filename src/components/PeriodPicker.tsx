@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import type { Entry, Project } from '../../shared/types.ts';
-import { matchesFilter } from '../lib/filter.ts';
+import { isShown } from '../lib/filter.ts';
 import { formatHours, formatMoney, formatMoneyCompact } from '../lib/money.ts';
 import {
   currentPeriod,
@@ -24,13 +24,13 @@ import { useUi } from '../store/ui.ts';
 
 const monthName = new Intl.DateTimeFormat(undefined, { month: 'short' });
 
-/** Entries grouped by day, honoring the sidebar project filter (what reports and the picker count). */
+/** Entries grouped by day, of the projects switched on in the sidebar (what reports and the picker count). */
 export function useFilteredByDay(): Map<string, Entry[]> {
   const entries = useData((s) => s.entries);
-  const filter = useUi((s) => s.projectFilter);
+  const hidden = useUi((s) => s.hiddenProjects);
   return useMemo(
-    () => groupByDay([...entries.values()].filter((e) => matchesFilter(e, filter))),
-    [entries, filter],
+    () => groupByDay([...entries.values()].filter((e) => isShown(e, hidden))),
+    [entries, hidden],
   );
 }
 

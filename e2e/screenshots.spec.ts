@@ -165,9 +165,9 @@ test('month rectangle selection', async ({ page }) => {
   await page.mouse.up();
 });
 
-test('cards glide into the sidebar when a filter hides new entries', async ({ page }) => {
+test('cards glide into the sidebar when new entries go into a hidden project', async ({ page }) => {
   await open(page, 'week');
-  await page.locator('[data-project-row="sample-project-1"]').click();
+  await page.locator('[data-project-row="sample-project-1"]').click({ modifiers: ['Alt'] });
   await page.locator('.tg-dayhead[data-day="2026-12-04"]').click();
   await page.keyboard.type('Northwind API 3 rate limits');
   await page.keyboard.press('Enter');
@@ -531,4 +531,16 @@ test('month picker (the month view title)', async ({ page }) => {
   await page.getByTestId('range-title').click();
   await page.locator('.month-picker [data-month="2026-09"]').hover();
   await page.screenshot({ path: 'screenshots/month-picker-dark.png', animations: 'disabled' });
+});
+
+test('sidebar: projects switched on and off', async ({ page }) => {
+  await open(page, 'week');
+  const rows = page.locator('[data-project-row]:not([data-project-row="all"])');
+  const a = (await rows.nth(2).boundingBox())!;
+  const b = (await rows.nth(3).boundingBox())!;
+  await page.mouse.move(a.x + 40, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + 40, b.y + b.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await page.screenshot({ path: 'screenshots/sidebar-projects-dark.png', animations: 'disabled' });
 });

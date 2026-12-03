@@ -1,19 +1,29 @@
 import type { Change, Entry } from '../../shared/types.ts';
 
-/** Does `e` show under the sidebar project filter? (`''` = "No project", null = no filter) */
-export const matchesFilter = (e: Entry, filter: string | null) =>
-  filter === null || (e.projectId ?? '') === filter;
+/** How the sidebar knows a project: its id, or `''` for time without a project. */
+export const projectKey = (e: { projectId: string | null }) => e.projectId ?? '';
 
-/** Entries a change puts out of sight: new ones outside the filter, or ones moved out of it. */
+/** Does `e` show — is its project switched on in the sidebar? */
+export const isShown = (e: Entry, hidden: readonly string[]) =>
+  hidden.length === 0 || !hidden.includes(projectKey(e));
+
+/** The one project still shown when every other is switched off (new time goes there), else null. */
+export function soleProject(hidden: readonly string[], keys: readonly string[]): string | null {
+  if (hidden.length === 0) return null;
+  const shown = keys.filter((k) => !hidden.includes(k));
+  return shown.length === 1 ? shown[0] : null;
+}
+
+/** Entries a change puts out of sight: new ones in hidden projects, or ones moved into one. */
 export function hiddenByFilter(
   change: Change,
   before: { entries: Map<string, Entry> },
-  filter: string | null,
+  hidden: readonly string[],
 ): Entry[] {
-  if (filter === null) return [];
+  if (hidden.length === 0) return [];
   return (change.upsertEntries ?? []).filter((e) => {
-    if (matchesFilter(e, filter)) return false;
+    if (isShown(e, hidden)) return false;
     const old = before.entries.get(e.id);
-    return !old || matchesFilter(old, filter);
+    return !old || isShown(old, hidden);
   });
 }

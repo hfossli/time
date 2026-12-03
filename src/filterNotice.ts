@@ -1,16 +1,15 @@
 /**
- * When the sidebar's project filter is on and new (or edited) entries end up in another project, they
- * vanish from view. Explain it: cards glide into the project's row in the sidebar, and a toast offers to
- * clear the filter.
+ * When new (or edited) entries end up in a project that's switched off in the sidebar, they vanish from
+ * view. Explain it: cards glide into the project's row in the sidebar, and a toast offers to show it.
  */
 
 import { entryDuration, isMissingDuration } from './lib/entry.ts';
-import { hiddenByFilter } from './lib/filter.ts';
+import { hiddenByFilter, projectKey } from './lib/filter.ts';
 import { formatDuration } from './lib/time.ts';
 import { onCommit } from './store/data.ts';
 import { launch } from './store/flights.ts';
 import { toast } from './store/toasts.ts';
-import { ui } from './store/ui.ts';
+import { setProjectShown, ui } from './store/ui.ts';
 
 let pointer: { x: number; y: number } | null = null;
 
@@ -29,9 +28,8 @@ export function watchFilter(): () => void {
   const onPointer = (e: PointerEvent) => (pointer = { x: e.clientX, y: e.clientY });
   window.addEventListener('pointerdown', onPointer, true);
   const stop = onCommit((change, before) => {
-    const filter = ui.get().projectFilter;
-    const hidden = hiddenByFilter(change, before, filter);
-    if (hidden.length === 0 || filter === null) return;
+    const hidden = hiddenByFilter(change, before, ui.get().hiddenProjects);
+    if (hidden.length === 0) return;
     const projects = before.projects;
     const nameOf = (id: string | null) =>
       id ? (projects.get(id)?.name ?? 'a new project') : 'No project';
@@ -47,12 +45,17 @@ export function watchFilter(): () => void {
       })),
     );
 
-    const targets = new Set(hidden.map((e) => e.projectId ?? ''));
+    const targets = [...new Set(hidden.map(projectKey))];
     const what = hidden.length === 1 ? 'Entry' : `${hidden.length} entries`;
-    const where = targets.size === 1 ? ` in ${nameOf(hidden[0].projectId)}` : '';
-    toast(`${what}${where} — hidden while the “${nameOf(filter || null)}” filter is on`, {
+    const names = targets.map((k) => nameOf(k || null));
+    const where = targets.length === 1 ? ` in ${names[0]}` : '';
+    const off = targets.length === 1 ? `${names[0]} is` : `${names.join(' and ')} are`;
+    toast(`${what}${where} — hidden: ${off} switched off in the sidebar`, {
       tone: 'notice',
-      action: { label: 'Clear filter', run: () => ui.set({ projectFilter: null }) },
+      action: {
+        label: targets.length === 1 ? `Show ${names[0]}` : 'Show them',
+        run: () => targets.forEach((k) => setProjectShown(k, true)),
+      },
     });
   });
   return () => {
