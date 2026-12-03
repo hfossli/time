@@ -110,4 +110,4 @@ Write unit tests and e2e tests. Take screenshots of new features and dump them t
 
 ## Glossary
 
-Keep GLOSSARY.md updated so we have a common shared ubqituous language.
+Keep GLOSSARY.md updated so we have a common shared ubiquitous language. We both use the ubiquitous language in Capital Casing so it is easy to identify when either of us uses ubiquitous language.
