@@ -227,15 +227,20 @@ the imported copy.
 **iCal address** (secret address) — The URL of a calendar's iCal feed, e.g. Google's "Secret address
 in iCal format". Works like a password: kept only on the server (the browser sees just the host).
 
-**Meeting** (`CalendarEvent`) — One occurrence of a calendar event in the views: dashed, behind the
-entries. **All-day** events go in the "no time" lane.
+**Meeting** (`CalendarEvent`) — One occurrence of a calendar event in the views. Untracked and upcoming
+meetings are dashed blocks beside the entries (title wrapping over the lines that fit); tracked and free
+ones are a thin **strip** at the day column's edge. **All-day** events go in the "no time" lane.
+
+**Meeting card** (`MeetingCard`) — A meeting in full (title, time, place, calendar, whether it's
+tracked), beside it: on hover, or kept open by a click, tap or Enter — strips too. Has **Track this
+meeting** when it isn't tracked.
 
 **Tracked / untracked meeting** — A past meeting is _tracked_ when timed entries cover at least 75% of
-it; otherwise it's _untracked_: it gets a **Track** button, and is counted in the day header and month
-cell. Upcoming, free (marked free in the calendar) and all-day events are never counted.
+it; otherwise it's _untracked_: it gets a **+** (track) button, and is counted in the day header and
+month cell. Upcoming, free (marked free in the calendar) and all-day events are never counted.
 
-**Track a meeting** (`trackEvent`) — Opens the track dialog with the meeting's time, title and the
-project named in its title.
+**Track a meeting** (`trackEvent`) — The meeting's **+**, or **Track this meeting** in its card: opens the
+track dialog with the meeting's time, title and the project named in its title.
 
 ## Data flow
 

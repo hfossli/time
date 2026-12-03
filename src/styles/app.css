@@ -3418,89 +3418,174 @@ body {
   color: var(--note-text);
 }
 
-/* Week / day view: meetings behind the entries — dashed, with a Track button while untracked. */
+/* Week / day view: meetings to act on are dashed blocks beside the entries — readable text on a plain
+   tint, wrapping over the lines that fit. Tracked (or free) ones are strips at the column's edge. */
 .tg-cal {
   position: absolute;
-  z-index: 0;
+  z-index: 1;
   border-radius: 5px;
-  padding: 3px 7px;
+  padding: 3px 6px 3px 7px;
   overflow: hidden;
   font-size: 11.5px;
-  line-height: 1.3;
-  cursor: pointer; /* side by side now: a click on it tracks it */
-  border: 1px dashed color-mix(in srgb, var(--c) 55%, transparent);
-  background: repeating-linear-gradient(
-    -45deg,
-    color-mix(in srgb, var(--c) 7%, transparent) 0 6px,
-    transparent 6px 12px
-  );
-  color: color-mix(in srgb, var(--c) 70%, var(--text));
+  line-height: 15px;
+  cursor: pointer;
+  color: var(--text);
+  background: color-mix(in srgb, var(--c) 14%, var(--bg-panel));
+  border: 1px dashed color-mix(in srgb, var(--c) 75%, transparent);
+  border-left: 3px solid color-mix(in srgb, var(--c) 75%, transparent);
+}
+.tg-cal:hover,
+.tg-cal:focus-visible {
+  background: color-mix(in srgb, var(--c) 22%, var(--bg-panel));
+}
+.tg-cal.upcoming {
+  border-style: dotted;
+  border-left-style: solid;
 }
 .tg-cal-title {
   font-weight: 600;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  padding-right: 52px;
+  overflow-wrap: anywhere;
+}
+.tg-cal.has-track .tg-cal-title {
+  padding-right: 18px; /* room for the + */
 }
 .tg-cal-time {
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .tg-cal.compact {
   padding-top: 0;
   padding-bottom: 0;
-  font-size: 10.5px;
-  line-height: 12px;
-}
-.tg-cal.untracked {
-  border: 1.5px dashed color-mix(in srgb, var(--c) 85%, transparent);
-  background: repeating-linear-gradient(
-    -45deg,
-    color-mix(in srgb, var(--c) 13%, transparent) 0 6px,
-    color-mix(in srgb, var(--c) 4%, transparent) 6px 12px
-  );
-}
-.tg-cal.tracked,
-.tg-cal.free {
-  opacity: 0.55;
-}
-.tg-cal.upcoming {
-  border-style: dotted;
+  font-size: 11px;
+  line-height: 13px;
+  display: flex;
+  align-items: center;
 }
 .tg-cal-track {
   position: absolute;
-  top: 3px;
-  right: 3px;
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 19px;
-  padding: 0 7px 0 5px;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
   border-radius: 5px;
-  font-size: 11px;
-  font-weight: 600;
   color: #fff;
   background: color-mix(in srgb, var(--c) 82%, #000);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
   transition: transform 80ms;
 }
 .tg-cal-track:hover {
-  transform: scale(1.06);
+  transform: scale(1.1);
   background: var(--c);
 }
 .tg-cal.compact .tg-cal-track {
   top: 50%;
   transform: translateY(-50%);
-  height: 16px;
+  width: 16px;
+  height: 14px;
 }
 .tg-cal.compact .tg-cal-track:hover {
-  transform: translateY(-50%) scale(1.06);
+  transform: translateY(-50%) scale(1.1);
+}
+/* Tracked or free: a thin strip at the right edge (the card has the details) */
+.tg-cal.strip {
+  left: auto;
+  width: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--c);
+  opacity: 0.75;
+  transition:
+    width 80ms,
+    opacity 80ms;
+}
+.tg-cal.strip:hover,
+.tg-cal.strip:focus-visible {
+  width: 7px;
+  opacity: 1;
+}
+
+/* A meeting in full: beside it, on hover or kept open by a click */
+.meeting-card {
+  position: fixed;
+  z-index: 60;
+  width: 280px;
+  padding: 10px 12px 12px;
+  border-radius: 10px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-pop);
+  font-size: 12.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  animation: fade-in 100ms ease-out;
+}
+.mc-head {
+  display: flex;
+  align-items: center;
+  min-height: 20px;
+}
+.mc-calendar {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+.mc-calendar i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--c);
+}
+.mc-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.mc-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: var(--text-2);
+  line-height: 1.4;
+}
+.mc-line svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-3);
+}
+.mc-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.mc-status.tracked {
+  color: var(--success);
+}
+.mc-status.untracked {
+  color: var(--note-text);
+  font-weight: 500;
+}
+.mc-track {
+  align-self: flex-start;
+  margin-top: 4px;
 }
 
 /* All-day events in the "no time" lane */
 .cal-chip {
+  cursor: pointer;
+  text-align: left;
   display: flex;
   align-items: center;
   gap: 5px;

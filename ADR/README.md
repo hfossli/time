@@ -21,3 +21,4 @@ Supersede rather than edit accepted decisions.
 - [0016 — Accumulated hours in Reports, against the period before](0016-accumulated-hours-in-reports.md)
 - [0017 — No timer: Time logs hours, it doesn't record them](0017-no-timer.md)
 - [0018 — Notes at a time of day; entries, notes and meetings side by side](0018-timed-notes-and-side-by-side.md)
+- [0019 — Readable meetings: strips for tracked ones, a card for every one](0019-readable-meetings.md)

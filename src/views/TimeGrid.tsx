@@ -1,5 +1,5 @@
 import { CalendarDays, Lock, Plus, StickyNote } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CalendarEvent, Entry, Note } from '../../shared/types.ts';
 import {
   editEntry,
@@ -14,7 +14,7 @@ import { useEntriesIn, useNow } from '../hooks.ts';
 import { calendarStatus, type CalendarStatus, eventsByDay } from '../lib/calendar.ts';
 import { isMissingDuration, isTimed } from '../lib/entry.ts';
 import { createSpan, snapMinutes } from '../lib/grid.ts';
-import { type Box, layoutGroups } from '../lib/layout.ts';
+import { type Box, layoutGroups, layoutIntervals } from '../lib/layout.ts';
 import { createWheelStepper } from '../lib/wheel.ts';
 import { entryEnd, totalsByDay } from '../lib/stats.ts';
 import {
@@ -30,6 +30,7 @@ import {
   minutesOfDay,
   startOfWeek,
 } from '../lib/time.ts';
+import { MeetingCard } from '../components/MeetingCard.tsx';
 import { useCalendarEvents, useCalendars } from '../store/calendars.ts';
 import { saveEntry, useData } from '../store/data.ts';
 import { type Draft, useDraft } from '../store/draft.ts';
@@ -99,6 +100,43 @@ export function TimeGrid({ days }: { days: Date[] }) {
   const pending = useDraft();
   const replaced = pending?.replaces ?? null;
   const drafts = useMemo(() => draftOnDays(pending, days, now), [pending, days, now]);
+  // ——— Meeting cards: hover to preview, click or tap to keep one open ———————————————
+  const [card, setCard] = useState<{
+    event: CalendarEvent;
+    anchor: HTMLElement;
+    pinned: boolean;
+  } | null>(null);
+  const cardTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const closeCard = useCallback(() => setCard(null), []);
+  const cards: CardControl = useMemo(() => {
+    const leave = () => {
+      clearTimeout(cardTimer.current);
+      cardTimer.current = setTimeout(() => setCard((c) => (c && !c.pinned ? null : c)), 120);
+    };
+    return {
+      open: (event, anchor) => {
+        clearTimeout(cardTimer.current);
+        setCard({ event, anchor, pinned: true });
+      },
+      hover: (event, anchor, buttons) => {
+        if (buttons) return; // dragging: not now
+        clearTimeout(cardTimer.current);
+        cardTimer.current = setTimeout(
+          () => setCard((c) => (c?.pinned ? c : { event, anchor, pinned: false })),
+          350,
+        );
+      },
+      leave,
+      stay: () => clearTimeout(cardTimer.current),
+    };
+  }, []);
+  // Another week or day: the meeting it was about is gone.
+  const [cardFor, setCardFor] = useState(days);
+  if (cardFor !== days) {
+    setCardFor(days);
+    setCard(null);
+  }
+
   const listed = useMemo(
     () => (replaced ? entries.filter((e) => e.id !== replaced) : entries),
     [entries, replaced],
@@ -197,17 +235,43 @@ export function TimeGrid({ days }: { days: Date[] }) {
           start,
           end: Math.max(end, start + 15 * MINUTE),
         });
+        // Meetings to act on are blocks beside the entries; tracked (or free) ones are thin strips at
+        // the column's edge, so the entries that cover them keep their width.
+        const asBlock = (m: (typeof meetings)[number]) => {
+          const st = calendar.status.get(m.event.id);
+          return st === 'untracked' || st === 'upcoming';
+        };
+        const strips = meetings.filter((m) => !asBlock(m));
+        const stripLanes = layoutIntervals(strips.map((m) => block(m.event.id, m.start, m.end)));
+        const stripCount = Math.max(0, ...[...stripLanes.values()].map((l) => l.lanes));
+        const reserve = stripCount ? 4 + stripCount * 7 : 0;
+        const blocks = meetings.filter(asBlock);
         const boxes = layoutGroups([
           segments.map((s) => block(`e:${s.entry.id}`, s.start, s.end)),
           [
             ...timedNotes.map((n) => block(`n:${n.note.id}`, n.start, n.end)),
             ...draftNotes.map((n, j) => block(`n:draft-${j}`, n.start, n.end)),
           ],
-          meetings.map((m) => block(`m:${m.event.id}`, m.start, m.end)),
+          blocks.map((m) => block(`m:${m.event.id}`, m.start, m.end)),
         ]);
-        return { day, segments, meetings, timedNotes, draftNotes, boxes };
+        // Blocks share the width left of the strips.
+        const place = (box: Box) => ({
+          left: `calc((100% - ${reserve}px) * ${box.left} + 2px)`,
+          width: `calc((100% - ${reserve}px) * ${box.width} - 4px)`,
+        });
+        return {
+          day,
+          segments,
+          meetings: blocks,
+          strips,
+          stripLanes,
+          timedNotes,
+          draftNotes,
+          boxes,
+          place,
+        };
       }),
-    [days, shown, now, calendar.byDay, notesByDay, replaced, drafts],
+    [days, shown, now, calendar.byDay, calendar.status, notesByDay, replaced, drafts],
   );
 
   const dayTotals = useMemo(() => totalsByDay(entries, now), [entries, now]);
@@ -365,14 +429,15 @@ export function TimeGrid({ days }: { days: Date[] }) {
     update(null);
     if (!d) return;
     if (d.kind === 'create') {
-      // A click (no drag) on a meeting that isn't tracked tracks that meeting.
+      // A click or tap (no drag) on a meeting shows it (its + button tracks it right away).
       if (!d.moved && d.meeting) {
         const meeting = (calendar.byDay.get(dayKey(days[d.day0])) ?? []).find(
           (m) => m.id === d.meeting,
         );
-        const status = meeting && calendar.status.get(meeting.id);
-        if (meeting && (status === 'untracked' || status === 'upcoming'))
-          return trackEvent(meeting);
+        const el = tgRef.current?.querySelector<HTMLElement>(
+          `.tg-days [data-cal-event="${CSS.escape(d.meeting)}"]`,
+        );
+        if (meeting && el) return cards.open(meeting, el);
       }
       const [lo, hi] = createSpan(d.point, d.current);
       const [first, last] = [Math.min(d.day0, d.day1), Math.max(d.day0, d.day1)];
@@ -465,16 +530,18 @@ export function TimeGrid({ days }: { days: Date[] }) {
                   }}
                 >
                   {(allDayByDay.get(key) ?? []).map((ev) => (
-                    <span
+                    <button
                       key={ev.id}
                       className="cal-chip"
                       data-cal-event={ev.id}
                       style={{ '--c': calendar.color(ev) } as React.CSSProperties}
-                      title={`${ev.title || 'Busy'} · ${calendar.name(ev)}`}
+                      onPointerEnter={(e) => cards.hover(ev, e.currentTarget, e.buttons)}
+                      onPointerLeave={cards.leave}
+                      onClick={(e) => cards.open(ev, e.currentTarget)}
                     >
                       <CalendarDays size={10} />
                       <span>{ev.title || 'Busy'}</span>
-                    </span>
+                    </button>
                   ))}
                   {drafts.get(key)?.note && (
                     <span className="note-chip draft" data-testid="draft-note">
@@ -564,166 +631,213 @@ export function TimeGrid({ days }: { days: Date[] }) {
               onPointerCancel={() => update(null)}
               data-testid="time-grid"
             >
-              {columns.map(({ day, segments, meetings, timedNotes, draftNotes, boxes }, i) => (
-                <div
-                  key={i}
-                  data-day={dayKey(day)}
-                  className={`tg-day ${i === todayIndex ? 'today' : ''} ${day.getDay() === 0 || day.getDay() === 6 ? 'weekend' : ''}`}
-                >
-                  {meetings.map(({ event, start, end }) => (
-                    <MeetingBlock
-                      key={event.id}
-                      event={event}
-                      top={(minutesOfDay(start) / 60) * HOUR_PX}
-                      height={Math.max(((end - start) / 3_600_000) * HOUR_PX - 1, 12)}
-                      box={boxes.get(`m:${event.id}`)!}
-                      status={calendar.status.get(event.id) ?? 'free'}
-                      color={calendar.color(event)}
-                      calendarName={calendar.name(event)}
-                    />
-                  ))}
-                  {segments.map(({ entry, start, end }) => {
-                    const box = boxes.get(`e:${entry.id}`)!;
-                    const top = (minutesOfDay(start) / 60) * HOUR_PX;
-                    const height = Math.max(((end - start) / 3_600_000) * HOUR_PX - 1, 13);
-                    const project = entry.projectId ? projects.get(entry.projectId) : undefined;
-                    const dragging =
-                      drag && drag.kind !== 'create' && drag.entry.id === entry.id && drag.moved;
-                    const compact = height < 40;
-                    const realEnd = entryEnd(entry, now);
-                    return (
-                      <div
-                        key={entry.id}
-                        data-entry-id={entry.id}
-                        className={`tg-event ${compact ? 'compact' : ''} ${dragging ? 'dragging' : ''} ${entry.end === null ? 'running' : ''} ${picked(entry.id) ? 'menu-target' : ''} ${entry.locked ? 'locked' : ''}`}
-                        onContextMenu={(e) => entryMenu(e, [entry])}
+              {columns.map(
+                (
+                  {
+                    day,
+                    segments,
+                    meetings,
+                    strips,
+                    stripLanes,
+                    timedNotes,
+                    draftNotes,
+                    boxes,
+                    place,
+                  },
+                  i,
+                ) => (
+                  <div
+                    key={i}
+                    data-day={dayKey(day)}
+                    className={`tg-day ${i === todayIndex ? 'today' : ''} ${day.getDay() === 0 || day.getDay() === 6 ? 'weekend' : ''}`}
+                  >
+                    {meetings.map(({ event, start, end }) => (
+                      <MeetingBlock
+                        key={event.id}
+                        event={event}
+                        top={(minutesOfDay(start) / 60) * HOUR_PX}
+                        height={Math.max(((end - start) / 3_600_000) * HOUR_PX - 1, 12)}
+                        place={place(boxes.get(`m:${event.id}`)!)}
+                        status={calendar.status.get(event.id) ?? 'free'}
+                        color={calendar.color(event)}
+                        cards={cards}
+                      />
+                    ))}
+                    {strips.map(({ event, start, end }) => (
+                      <button
+                        key={event.id}
+                        className={`tg-cal strip ${calendar.status.get(event.id) ?? 'free'}`}
+                        data-cal-event={event.id}
+                        data-status={calendar.status.get(event.id) ?? 'free'}
+                        aria-label={`${event.title || 'Busy'} (${calendar.name(event)})`}
                         style={
                           {
-                            '--c': project?.color ?? '#8a8f98',
-                            top,
-                            height,
-                            left: `calc(${box.left * 100}% + 2px)`,
-                            width: `calc(${box.width * 100}% - 4px)`,
+                            '--c': calendar.color(event),
+                            top: (minutesOfDay(start) / 60) * HOUR_PX,
+                            height: Math.max(((end - start) / 3_600_000) * HOUR_PX - 1, 10),
+                            right: 2 + (stripLanes.get(event.id)?.lane ?? 0) * 7,
+                          } as React.CSSProperties
+                        }
+                        onPointerEnter={(e) => cards.hover(event, e.currentTarget, e.buttons)}
+                        onPointerLeave={cards.leave}
+                        onKeyDown={(e) => openOnKey(e, () => cards.open(event, e.currentTarget))}
+                      >
+                        <span className="sr-only">{event.title || 'Busy'}</span>
+                      </button>
+                    ))}
+                    {segments.map(({ entry, start, end }) => {
+                      const box = boxes.get(`e:${entry.id}`)!;
+                      const top = (minutesOfDay(start) / 60) * HOUR_PX;
+                      const height = Math.max(((end - start) / 3_600_000) * HOUR_PX - 1, 13);
+                      const project = entry.projectId ? projects.get(entry.projectId) : undefined;
+                      const dragging =
+                        drag && drag.kind !== 'create' && drag.entry.id === entry.id && drag.moved;
+                      const compact = height < 40;
+                      const realEnd = entryEnd(entry, now);
+                      return (
+                        <div
+                          key={entry.id}
+                          data-entry-id={entry.id}
+                          className={`tg-event ${compact ? 'compact' : ''} ${dragging ? 'dragging' : ''} ${entry.end === null ? 'running' : ''} ${picked(entry.id) ? 'menu-target' : ''} ${entry.locked ? 'locked' : ''}`}
+                          onContextMenu={(e) => entryMenu(e, [entry])}
+                          style={
+                            {
+                              '--c': project?.color ?? '#8a8f98',
+                              top,
+                              height,
+                              ...place(box),
+                            } as React.CSSProperties
+                          }
+                        >
+                          <div className="handle top" />
+                          <div className={`title ${entry.description ? '' : 'empty'}`}>
+                            {entry.locked && <Lock size={10} className="lock-icon" />}
+                            {entry.note && <StickyNote size={10} className="note-icon" />}
+                            {entry.description || project?.name || 'No description'}
+                          </div>
+                          <div className="time">
+                            {formatTime(entry.start)} –{' '}
+                            {entry.end === null ? 'now' : formatTime(realEnd)}
+                            {!compact && ` · ${formatDuration(realEnd - entry.start)}`}
+                          </div>
+                          {!compact && height > 60 && project && entry.description && (
+                            <div className="project">{project.name}</div>
+                          )}
+                          {entry.end !== null && <div className="handle bottom" />}
+                        </div>
+                      );
+                    })}
+                    {zoomTrail?.days.includes(dayKey(day)) && (
+                      <div
+                        key={`trail-${zoomTrail.n}`}
+                        className="tg-trail"
+                        data-testid="zoom-trail"
+                        aria-hidden
+                        style={
+                          zoomTrail.hours
+                            ? {
+                                top: (zoomTrail.hours.from / 60) * HOUR_PX,
+                                height:
+                                  ((zoomTrail.hours.to - zoomTrail.hours.from) / 60) * HOUR_PX,
+                              }
+                            : { top: 0, bottom: 0 }
+                        }
+                      />
+                    )}
+                    {timedNotes.map(({ note, start, end }) => {
+                      const box = boxes.get(`n:${note.id}`)!;
+                      return (
+                        <button
+                          key={note.id}
+                          className={`tg-note ${picked(note.id) ? 'menu-target' : ''}`}
+                          data-note-id={note.id}
+                          title={note.text}
+                          style={{
+                            top: (minutesOfDay(start) / 60) * HOUR_PX,
+                            height: Math.max(((end - start) / 3_600_000) * HOUR_PX - 1, 13),
+                            ...place(box),
+                          }}
+                          onPointerDown={(e) => e.stopPropagation()} // not a drag to track time
+                          onClick={() => editNote(note)}
+                          onContextMenu={(e) => noteMenu(e, note)}
+                        >
+                          <span className="title">
+                            <StickyNote size={10} />
+                            {note.text}
+                          </span>
+                          <span className="time">
+                            {formatClock(note.time!.start)} – {formatClock(note.time!.end)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                    {draftNotes.map((n, j) => {
+                      const box = boxes.get(`n:draft-${j}`)!;
+                      return (
+                        <div
+                          key={`draft-note-${j}`}
+                          className="tg-note draft"
+                          data-testid="draft-note"
+                          style={{
+                            top: (minutesOfDay(n.start) / 60) * HOUR_PX,
+                            height: Math.max(((n.end - n.start) / 3_600_000) * HOUR_PX - 1, 13),
+                            ...place(box),
+                          }}
+                        >
+                          <span className="title">
+                            <StickyNote size={10} />
+                            {pending!.label}
+                          </span>
+                          <span className="time">
+                            {formatTime(n.start)} – {formatTime(n.end)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                    {drafts.get(dayKey(day))?.timed.map((seg, j) => (
+                      <div
+                        key={`draft-${j}`}
+                        className="tg-preview draft"
+                        data-testid="draft-block"
+                        style={
+                          {
+                            '--c': pending!.color ?? 'var(--accent)',
+                            top: (minutesOfDay(seg.start) / 60) * HOUR_PX,
+                            height: Math.max(((seg.end - seg.start) / 3_600_000) * HOUR_PX - 1, 13),
                           } as React.CSSProperties
                         }
                       >
-                        <div className="handle top" />
-                        <div className={`title ${entry.description ? '' : 'empty'}`}>
-                          {entry.locked && <Lock size={10} className="lock-icon" />}
-                          {entry.note && <StickyNote size={10} className="note-icon" />}
-                          {entry.description || project?.name || 'No description'}
-                        </div>
-                        <div className="time">
-                          {formatTime(entry.start)} –{' '}
-                          {entry.end === null ? 'now' : formatTime(realEnd)}
-                          {!compact && ` · ${formatDuration(realEnd - entry.start)}`}
-                        </div>
-                        {!compact && height > 60 && project && entry.description && (
-                          <div className="project">{project.name}</div>
-                        )}
-                        {entry.end !== null && <div className="handle bottom" />}
-                      </div>
-                    );
-                  })}
-                  {zoomTrail?.days.includes(dayKey(day)) && (
-                    <div
-                      key={`trail-${zoomTrail.n}`}
-                      className="tg-trail"
-                      data-testid="zoom-trail"
-                      aria-hidden
-                      style={
-                        zoomTrail.hours
-                          ? {
-                              top: (zoomTrail.hours.from / 60) * HOUR_PX,
-                              height: ((zoomTrail.hours.to - zoomTrail.hours.from) / 60) * HOUR_PX,
-                            }
-                          : { top: 0, bottom: 0 }
-                      }
-                    />
-                  )}
-                  {timedNotes.map(({ note, start, end }) => {
-                    const box = boxes.get(`n:${note.id}`)!;
-                    return (
-                      <button
-                        key={note.id}
-                        className={`tg-note ${picked(note.id) ? 'menu-target' : ''}`}
-                        data-note-id={note.id}
-                        title={note.text}
-                        style={{
-                          top: (minutesOfDay(start) / 60) * HOUR_PX,
-                          height: Math.max(((end - start) / 3_600_000) * HOUR_PX - 1, 13),
-                          left: `calc(${box.left * 100}% + 2px)`,
-                          width: `calc(${box.width * 100}% - 4px)`,
-                        }}
-                        onPointerDown={(e) => e.stopPropagation()} // not a drag to track time
-                        onClick={() => editNote(note)}
-                        onContextMenu={(e) => noteMenu(e, note)}
-                      >
-                        <span className="title">
-                          <StickyNote size={10} />
-                          {note.text}
-                        </span>
                         <span className="time">
-                          {formatClock(note.time!.start)} – {formatClock(note.time!.end)}
+                          {formatTime(seg.start)} – {formatTime(seg.end)}
                         </span>
-                      </button>
-                    );
-                  })}
-                  {draftNotes.map((n, j) => {
-                    const box = boxes.get(`n:draft-${j}`)!;
-                    return (
-                      <div
-                        key={`draft-note-${j}`}
-                        className="tg-note draft"
-                        data-testid="draft-note"
-                        style={{
-                          top: (minutesOfDay(n.start) / 60) * HOUR_PX,
-                          height: Math.max(((n.end - n.start) / 3_600_000) * HOUR_PX - 1, 13),
-                          left: `calc(${box.left * 100}% + 2px)`,
-                          width: `calc(${box.width * 100}% - 4px)`,
-                        }}
-                      >
-                        <span className="title">
-                          <StickyNote size={10} />
-                          {pending!.label}
-                        </span>
-                        <span className="time">
-                          {formatTime(n.start)} – {formatTime(n.end)}
-                        </span>
+                        <span className="label">{pending!.label}</span>
                       </div>
-                    );
-                  })}
-                  {drafts.get(dayKey(day))?.timed.map((seg, j) => (
-                    <div
-                      key={`draft-${j}`}
-                      className="tg-preview draft"
-                      data-testid="draft-block"
-                      style={
-                        {
-                          '--c': pending!.color ?? 'var(--accent)',
-                          top: (minutesOfDay(seg.start) / 60) * HOUR_PX,
-                          height: Math.max(((seg.end - seg.start) / 3_600_000) * HOUR_PX - 1, 13),
-                        } as React.CSSProperties
-                      }
-                    >
-                      <span className="time">
-                        {formatTime(seg.start)} – {formatTime(seg.end)}
-                      </span>
-                      <span className="label">{pending!.label}</span>
-                    </div>
-                  ))}
-                  {create && inCreate(i) && <CreatePreview drag={create} />}
-                  {i === todayIndex && (
-                    <div className="tg-now" style={{ top: (minutesOfDay(now) / 60) * HOUR_PX }} />
-                  )}
-                </div>
-              ))}
+                    ))}
+                    {create && inCreate(i) && <CreatePreview drag={create} />}
+                    {i === todayIndex && (
+                      <div className="tg-now" style={{ top: (minutesOfDay(now) / 60) * HOUR_PX }} />
+                    )}
+                  </div>
+                ),
+              )}
             </div>
           </div>
         </div>
         <Marquee box={marquee.box} />
       </div>
       <div className="page-ghost" ref={ghostLayer} />
+      {card && (
+        <MeetingCard
+          event={card.event}
+          status={calendar.status.get(card.event.id) ?? 'free'}
+          calendarName={calendar.name(card.event)}
+          color={calendar.color(card.event)}
+          anchor={card.anchor}
+          pinned={card.pinned}
+          onClose={closeCard}
+          onHover={(inside) => (inside ? cards.stay() : cards.leave())}
+        />
+      )}
     </div>
   );
 }
@@ -830,45 +944,74 @@ function UntrackedBadge({ count }: { count: number }) {
   );
 }
 
-/** A calendar event behind the entries: dashed, with a Track button while it isn't tracked. */
+/** Shows a meeting's card: on hover (a preview), or kept open by a click, tap or Enter. */
+interface CardControl {
+  open: (event: CalendarEvent, anchor: HTMLElement) => void;
+  /** Hovered (`buttons`: the pointer's pressed buttons — no preview while dragging). */
+  hover: (event: CalendarEvent, anchor: HTMLElement, buttons: number) => void;
+  leave: () => void;
+  /** The pointer is on the card itself: keep it. */
+  stay: () => void;
+}
+
+/** Enter or Space opens a meeting's card from the keyboard. */
+function openOnKey(e: React.KeyboardEvent, open: () => void) {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  e.stopPropagation();
+  open();
+}
+
+/**
+ * A meeting to act on (not tracked yet, or coming up), beside the entries: dashed, its title wrapping
+ * over as many lines as fit; + tracks it, a click shows it in full.
+ */
 function MeetingBlock(p: {
   event: CalendarEvent;
   top: number;
   height: number;
-  box: Box;
+  place: { left: string; width: string };
   status: CalendarStatus;
   color: string;
-  calendarName: string;
+  cards: CardControl;
 }) {
-  const { event, box, status } = p;
-  const compact = p.height < 34;
+  const { event, status } = p;
+  const title = event.title || 'Busy';
+  const compact = p.height < 30;
+  const lines = Math.max(1, Math.floor((p.height - 6 - (compact ? 0 : 14)) / 15));
   const time = `${formatTime(event.start!)} – ${formatTime(event.end!)}`;
   return (
     <div
-      className={`tg-cal ${status} ${compact ? 'compact' : ''}`}
+      className={`tg-cal ${status} ${compact ? 'compact' : ''} ${status === 'untracked' ? 'has-track' : ''}`}
       data-cal-event={event.id}
       data-status={status}
+      tabIndex={0}
+      aria-label={`${title}, ${time}`}
       style={
         {
           '--c': p.color,
           top: p.top,
           height: p.height,
-          left: `calc(${box.left * 100}% + 2px)`,
-          width: `calc(${box.width * 100}% - 4px)`,
+          ...p.place,
         } as React.CSSProperties
       }
+      onPointerEnter={(e) => p.cards.hover(event, e.currentTarget, e.buttons)}
+      onPointerLeave={p.cards.leave}
+      onKeyDown={(e) => openOnKey(e, () => p.cards.open(event, e.currentTarget))}
     >
-      <div className="tg-cal-title">{event.title || 'Busy'}</div>
+      <div className="tg-cal-title" style={{ WebkitLineClamp: lines }}>
+        {title}
+      </div>
       {!compact && <div className="tg-cal-time">{time}</div>}
       {status === 'untracked' && (
         <button
           className="tg-cal-track"
           data-cal-track
-          title={`Track “${event.title || 'Busy'}” ${time} (${p.calendarName})`}
+          aria-label={`Track ${title}`}
+          title={`Track “${title}” ${time}`}
           onClick={() => trackEvent(event)}
         >
-          <Plus size={11} strokeWidth={2.5} />
-          Track
+          <Plus size={12} strokeWidth={2.75} />
         </button>
       )}
     </div>

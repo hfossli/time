@@ -66,11 +66,12 @@ test('subscribe to a calendar and track the meetings that aren’t tracked', asy
   // Meetings show behind the entries: tracked, untracked, upcoming; declined ones not at all.
   await expect(meeting(page, 'Customer call')).toHaveAttribute('data-status', 'untracked');
   await expect(meeting(page, 'Design review')).toHaveAttribute('data-status', 'tracked');
-  // Side by side with the entry that tracks it, not hidden behind it.
+  // A tracked meeting is a thin strip beside the entry that tracks it: the entry keeps its width.
   const tracked = (await page.locator('.tg-event', { hasText: 'Design review' }).boundingBox())!;
   const review = (await meeting(page, 'Design review').boundingBox())!;
   expect(tracked.x + tracked.width).toBeLessThanOrEqual(review.x);
-  expect(review.width).toBeGreaterThan(30);
+  expect(review.width).toBeLessThan(10);
+  expect(tracked.width).toBeGreaterThan(120);
   await expect(meeting(page, 'Planning')).toHaveAttribute('data-status', 'upcoming');
   await expect(meeting(page, 'Standup')).toHaveCount(5); // a repeating event, Monday to Friday
   await expect(meeting(page, 'Declined meeting')).toHaveCount(0);
@@ -90,9 +91,12 @@ test('subscribe to a calendar and track the meetings that aren’t tracked', asy
   ]);
   await expect(meeting(page, 'Customer call')).toHaveAttribute('data-status', 'tracked');
 
-  // A click inside a meeting tracks it too — with the project its title names.
-  const acme = (await meeting(page, 'Acme sync').boundingBox())!;
-  await page.mouse.click(acme.x + 20, acme.y + acme.height - 4);
+  // A click on a meeting shows it; Track there opens the dialog — with the project its title names.
+  await meeting(page, 'Acme sync').click();
+  const card = page.getByTestId('meeting-card');
+  await expect(card).toContainText('Acme sync');
+  await expect(card).toContainText('Not tracked yet');
+  await card.getByRole('button', { name: 'Track this meeting' }).click();
   await expect(dialog(page).getByTestId('pill-description')).toContainText('Acme sync');
   await expect(dialog(page).getByTestId('pill-project')).toContainText('Acme');
   await page.keyboard.press('Escape');
@@ -242,4 +246,48 @@ test('drag over the calendars in the sidebar to hide them all in one stroke', as
   await rows.nth(1).focus();
   await page.keyboard.press('Space');
   await expect(rows.nth(1)).toHaveAttribute('aria-checked', 'true');
+});
+
+test('meetings show in full on hover or a click — tracked ones too, from their strip', async ({
+  page,
+}) => {
+  await open(page, 'week');
+  const res = await page.request.post('/api/calendars/import', {
+    data: {
+      ics: ics(OWNER, [
+        ...WEEK_MEETINGS,
+        {
+          uid: 'long',
+          title: 'Quarterly planning with the whole design and engineering team',
+          start: '20261130T110000',
+          end: '20261130T113000',
+        },
+      ]),
+      fileName: 'work.ics',
+    },
+  });
+  expect(res.ok()).toBe(true);
+  await page.reload();
+  const card = page.getByTestId('meeting-card');
+
+  // Hover: a preview of the whole title, gone when the pointer leaves.
+  await meeting(page, 'Quarterly planning').hover();
+  await expect(card).toContainText('Quarterly planning with the whole design and engineering team');
+  await expect(card).toContainText('11:00 – 11:30');
+  await page.mouse.move(5, 5);
+  await expect(card).toHaveCount(0);
+
+  // A click on a tracked meeting's strip keeps its card open; Escape closes it.
+  await meeting(page, 'Design review').click();
+  await expect(card).toContainText('Design review');
+  await expect(card).toContainText('Tracked');
+  await expect(card.getByRole('button', { name: 'Track this meeting' })).toHaveCount(0);
+  await page.mouse.move(5, 5);
+  await expect(card).toBeVisible(); // pinned
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+
+  // The + on a meeting still tracks it in one go.
+  await meeting(page, 'Customer call').getByRole('button', { name: 'Track Customer call' }).click();
+  await expect(dialog(page).getByTestId('pill-description')).toContainText('Customer call');
 });

@@ -105,8 +105,10 @@ ADR 0013.
   log.
 - **Display.** `useCalendarLayer` (TimeGrid) gives each event a status: tracked (≥ 75% covered by
   timed entries of any project), untracked, upcoming or free (`src/lib/calendar.ts`).
-  - Week/day: dashed blocks behind entries, a Track button and a click-inside both open the track
-    dialog prefilled (`trackEvent`), and a count in each day header.
+  - Week/day: untracked and upcoming meetings are dashed blocks beside the entries (`layoutGroups`);
+    tracked and free ones are thin strips at the column's edge, so their entries keep the width
+    (ADR 0019). A meeting's **+** opens the track dialog prefilled (`trackEvent`); hovering shows its
+    `MeetingCard`, a click or tap keeps it open (with Track). A count of untracked ones per day header.
   - All-day events go in the "no time" lane.
   - Month: a count per day that opens the day.
 

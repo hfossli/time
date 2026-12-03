@@ -361,12 +361,8 @@ test('calendar: meetings next to tracked time (week)', async ({ page, request })
   await withCalendar(request, async () => {
     await open(page, 'week');
     await expect(page.locator('.tg-cal').first()).toBeVisible();
-    await page
-      .locator('.tg-cal.untracked')
-      .filter({ hasText: 'Customer call' })
-      .getByRole('button')
-      .hover();
-    await page.waitForTimeout(150);
+    await page.locator('.tg-cal.untracked').filter({ hasText: 'Northwind sync' }).click();
+    await expect(page.getByTestId('meeting-card')).toBeVisible();
     await page.screenshot({ path: 'screenshots/calendar-week-dark.png', animations: 'disabled' });
   });
 });

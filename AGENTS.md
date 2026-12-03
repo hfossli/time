@@ -29,6 +29,7 @@
 | `server/calendars.ts`, `server/ical.ts`                 | Subscribed calendars: fetching iCal feeds (secret addresses stay server-side), events via ical.js        |
 | `src/lib/calendar.ts`, `src/store/calendars.ts`         | Is a meeting tracked, events by day, project from title; calendar queries (`CalendarDialog`, sidebar)    |
 | `src/components/CalendarDrop.tsx`                       | Drop an .ics file anywhere to import a calendar (a newer export updates it)                              |
+| `src/components/MeetingCard.tsx`                        | A calendar meeting in full, on hover or click (TimeGrid's strips, blocks and all-day chips)              |
 | `src/lib/time.ts`, `parse.ts`, `stats.ts`, `layout.ts`  | Calendar math, forgiving input parsing, totals, overlapping blocks                                       |
 | `src/lib/grid.ts`                                       | The hour grid's 15-minute snapping and what a click or drag tracks                                       |
 | `src/store/data.ts`                                     | TanStack Query client + snapshot query, `commit` (optimistic, ordered, undoable changes), domain actions |
