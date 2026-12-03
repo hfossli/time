@@ -38,3 +38,33 @@ test('the week and day titles open a week picker and a day picker', async ({ pag
   await picker.locator('[data-day="2026-12-24"]').click();
   await expect(title).toContainText('Thursday 24 December');
 });
+
+test('the month title opens a month picker; every title lines up with the buttons beside it', async ({
+  page,
+}) => {
+  await open(page, 'month');
+  const title = page.getByTestId('range-title');
+  const today = page.getByRole('button', { name: 'Today' });
+  for (const key of ['1', '2', '3']) {
+    await page.keyboard.press(key);
+    const a = (await title.locator('.title-text').boundingBox())!;
+    const b = (await today.boundingBox())!;
+    expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2))).toBeLessThanOrEqual(1.5);
+  }
+
+  await page.keyboard.press('1');
+  await title.click();
+  const picker = page.locator('.month-picker');
+  await expect(picker.locator('.mp-month.selected')).toHaveText('Dec');
+  await picker.getByRole('button', { name: 'Next year' }).click();
+  await expect(page.getByTestId('month-picker-year')).toHaveText('2027');
+  await picker.locator('[data-month="2027-02"]').click();
+  await expect(title).toContainText('February');
+  await expect(title).toContainText('2027');
+
+  // Keyboard: arrows move, Enter picks.
+  await title.click();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await expect(title).toContainText('January');
+});

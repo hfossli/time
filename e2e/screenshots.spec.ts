@@ -526,6 +526,13 @@ test('week picker (the week view title)', async ({ page }) => {
 test('zooming out from a week to its month leaves a trail', async ({ page }) => {
   await open(page, 'week', 'light');
   await page.keyboard.press('1');
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(100);
   await page.screenshot({ path: 'screenshots/zoom-trail-light.png' });
+});
+
+test('month picker (the month view title)', async ({ page }) => {
+  await open(page, 'month');
+  await page.getByTestId('range-title').click();
+  await page.locator('.month-picker [data-month="2026-09"]').hover();
+  await page.screenshot({ path: 'screenshots/month-picker-dark.png', animations: 'disabled' });
 });

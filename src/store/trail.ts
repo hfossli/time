@@ -18,7 +18,7 @@ export interface Trail {
 export const trail = createStore<{ current: Trail | null }>({ current: null });
 export const useTrail = () => trail.use((s) => s.current);
 
-export const TRAIL_MS = 1800;
+export const TRAIL_MS = 1200;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 export function leaveTrail(days: string[], hours: Trail['hours']): void {

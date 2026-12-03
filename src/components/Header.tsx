@@ -2,6 +2,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, History, X } from 'lucide-react
 import { useState } from 'react';
 import { dayKey, fromDayKey } from '../lib/time.ts';
 import { DatePicker } from './DatePicker.tsx';
+import { MonthPicker } from './MonthPicker.tsx';
 import { periodTitle, weekNumber } from '../lib/period.ts';
 import { useData } from '../store/data.ts';
 import { toggleChanges, useTimeMachine } from '../store/timeMachine.ts';
@@ -88,21 +89,31 @@ export function Header() {
           </button>
         </>
       )}
-      {s.view === 'week' || s.view === 'day' ? (
+      {s.view === 'month' || s.view === 'week' || s.view === 'day' ? (
         <>
           <button
             className="header-title pick"
             data-testid="range-title"
             aria-haspopup="dialog"
             aria-expanded={picker !== null}
-            title={s.view === 'week' ? 'Pick a week' : 'Pick a day'}
+            title={`Pick a ${s.view}`}
             onClick={(e) => setPicker(picker ? null : e.currentTarget)}
           >
-            {title.main}
-            {title.sub && <span className="sub">{title.sub}</span>}
+            <span className="title-text">
+              {title.main}
+              {title.sub && <span className="sub">{title.sub}</span>}
+            </span>
             <ChevronDown size={14} className="chev" />
           </button>
-          {picker && (
+          {picker && s.view === 'month' && (
+            <MonthPicker
+              anchor={picker}
+              value={s.date}
+              onSelect={(month) => ui.set({ date: month })}
+              onClose={() => setPicker(null)}
+            />
+          )}
+          {picker && s.view !== 'month' && (
             <DatePicker
               anchor={picker}
               value={dayKey(s.date)}

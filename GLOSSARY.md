@@ -81,11 +81,12 @@ week, month, year, _All_ or **Custom**: any period picked in the period picker (
 period (a custom one by its own kind), `T` goes to today.
 
 **Zoom-out trail** (`src/store/trail.ts`) — Going from the day view to the week or month view, or from
-the week to the month, the days (and the day view's hours) you were looking at light up briefly in the
-wider view and fade.
+the week to the month, the days (and the day view's hours) you were looking at are tinted in the wider
+view, fading out at once.
 
-**Week picker / day picker** — The title in the week and day views opens a calendar: in the week view
-it picks whole weeks (week numbers shown, the week lights up), in the day view a day.
+**Month / week / day picker** — The title in the month, week and day views opens a picker: the months
+of a year (‹ › change year) in the month view, a calendar picking whole weeks (week numbers shown, the
+week lights up) in the week view, and a day in the day view.
 
 **Page slide** — Changing month/week/day (scroll, `[` `]`, buttons, Today) slides the old page out
 and the new one in: vertically for months, sideways for weeks and days (`usePageTransition`).
