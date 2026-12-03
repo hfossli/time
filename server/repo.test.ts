@@ -185,6 +185,24 @@ describe('notes', () => {
     expect(listNotes(db)).toEqual([]);
   });
 
+  it('can have a time of day on its days — or the whole day', () => {
+    apply({ upsertNotes: [{ id: 'n1', text: 'Dentist', days: ['2026-12-01', '2026-12-03'] }] });
+    expect(listNotes(db)[0].time).toBeNull();
+    apply({
+      upsertNotes: [
+        { id: 'n1', text: 'Dentist', days: ['2026-12-01'], time: { start: 900, end: 960 } },
+      ],
+    });
+    expect(listNotes(db)).toMatchObject([{ days: ['2026-12-01'], time: { start: 900, end: 960 } }]);
+    apply({ upsertNotes: [{ id: 'n1', text: 'Dentist', days: ['2026-12-01'], time: null }] });
+    expect(listNotes(db)[0].time).toBeNull();
+    expect(() =>
+      parseChange({
+        upsertNotes: [{ id: 'n', text: 'x', days: ['2026-12-01'], time: { start: 600, end: 540 } }],
+      }),
+    ).toThrow(/end after it starts/);
+  });
+
   it('requires text and at least one valid day', () => {
     expect(() =>
       parseChange({ upsertNotes: [{ id: 'n', text: ' ', days: ['2026-12-01'] }] }),

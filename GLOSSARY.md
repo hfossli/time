@@ -53,7 +53,8 @@ projects; **Open week / Open month** on the row makes it the report period.
 
 **Private note** (sticky-note icon) — Text only for you; never copied, exported or shown as the description.
 A **day note** (`Note`) is attached to one or more calendar days and shows on those days in every
-calendar view. An **entry note** (`Entry.note`) is attached to a single entry (shown with a lock icon).
+calendar view — for the whole day (in the lane), or at a **time of day** (`Note.time`, the same on each
+of its days) as a block in the hour grid. Drag a time range and switch to Private note to make one. An **entry note** (`Entry.note`) is attached to a single entry (shown with a lock icon).
 
 **Duration** — How long an entry is; required for every entry. For a timed entry it is `end − start`
 (`now − start` while running). Shown as `h:mm`, e.g. `1:30`. An untimed entry without one shows as

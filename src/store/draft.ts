@@ -3,6 +3,7 @@
  * selection doesn't vanish when the dialog opens, and editing the days grid moves the preview along).
  */
 
+import type { NoteTime } from '../../shared/types.ts';
 import { createStore } from './createStore.ts';
 
 export interface DraftEntry {
@@ -20,6 +21,8 @@ export interface Draft {
   entries: DraftEntry[];
   /** Days a private note would go on (note mode). */
   noteDays: string[];
+  /** The note's time of day on those days; null for the whole day. */
+  noteTime: NoteTime | null;
   /** What to call it in the preview: the description, the project or "New entry". */
   label: string;
   /** The project's color, if one is picked. */

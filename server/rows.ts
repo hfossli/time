@@ -31,6 +31,8 @@ export interface ProjectRow {
 export interface NoteRow {
   id: string;
   text: string;
+  start_min: number | null;
+  end_min: number | null;
   created_at: number;
   updated_at: number;
   days: string;
@@ -65,6 +67,13 @@ export const toNote = (r: NoteRow): Note => ({
   id: r.id,
   text: r.text,
   days: r.days ? r.days.split(',').sort() : [],
+  time:
+    r.start_min !== null &&
+    r.start_min !== undefined &&
+    r.end_min !== null &&
+    r.end_min !== undefined
+      ? { start: r.start_min, end: r.end_min }
+      : null,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });

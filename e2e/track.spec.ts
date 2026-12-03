@@ -569,3 +569,55 @@ test('editing an entry’s time moves it in the background before saving', async
   await page.keyboard.press('Escape');
   await expect(entry).toBeVisible();
 });
+
+test('a private note at a time of day: drag a range, make it a note, it stays at that time', async ({
+  page,
+  request,
+}) => {
+  await open(page, 'week');
+  await page.locator('.tg-scroll').evaluate((el) => (el.scrollTop = 7 * 56));
+  const grid = (await page.getByTestId('time-grid').boundingBox())!;
+  const tuesday = grid.x + (grid.width / 7) * 1.5;
+  await page.mouse.move(tuesday, grid.y + 10 * 56);
+  await page.mouse.down();
+  await page.mouse.move(tuesday, grid.y + 11.5 * 56, { steps: 6 });
+  await page.mouse.up();
+
+  await dialog(page).getByRole('button', { name: 'Private note' }).click();
+  await expect(dialog(page).getByTestId('note-time')).toHaveValue('10:00–11:30');
+  await page.keyboard.type('Dentist');
+  // Drawn at its time behind the dialog while you write it…
+  await expect(
+    page.locator('.tg-day[data-day="2026-12-01"] [data-testid="draft-note"]'),
+  ).toContainText('10:00 – 11:30');
+  await page.keyboard.press('Enter');
+  await expect(dialog(page)).toHaveCount(0);
+
+  // …and saved there: in the hour grid, not the day's lane.
+  const note = page.locator('.tg-day[data-day="2026-12-01"] .tg-note');
+  await expect(note).toContainText('Dentist');
+  await expect(note).toContainText('10:00 – 11:30');
+  await expect(page.getByTestId('day-lane').locator('.note-chip')).toHaveCount(0);
+  await settled(page);
+  expect((await snapshot(request)).notes).toMatchObject([
+    { text: 'Dentist', days: ['2026-12-01'], time: { start: 600, end: 690 } },
+  ]);
+
+  // The month view shows its time.
+  await page.keyboard.press('1');
+  await expect(page.locator('.mv-cell[data-day="2026-12-01"] .note-chip')).toHaveText(
+    /10:00\s*Dentist/,
+  );
+
+  // Open it, make it a note for the whole day: it moves to the lane.
+  await page.keyboard.press('2');
+  await note.click();
+  await expect(dialog(page).getByTestId('note-time')).toHaveValue('10:00–11:30');
+  await dialog(page).getByRole('button', { name: 'All day' }).click();
+  await expect(dialog(page).getByTestId('note-time')).toHaveValue('');
+  await dialog(page).getByRole('button', { name: 'Save note' }).click();
+  await expect(page.getByTestId('day-lane').locator('.note-chip')).toContainText('Dentist');
+  await expect(page.locator('.tg-note')).toHaveCount(0);
+  await settled(page);
+  expect((await snapshot(request)).notes[0].time).toBeNull();
+});

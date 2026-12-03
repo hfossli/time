@@ -38,6 +38,7 @@ const note = (id: string, days: string[]): Note => ({
   id,
   text: id,
   days,
+  time: null,
   createdAt: 0,
   updatedAt: 0,
 });

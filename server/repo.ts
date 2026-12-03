@@ -85,8 +85,10 @@ export function applyChange(db: Db, change: ChangeInput, now = Date.now()): Snap
   const deleteProject = db.prepare('DELETE FROM projects WHERE id = ?');
   const deleteNote = db.prepare('DELETE FROM notes WHERE id = ?');
   const upsertNote = db.prepare(`
-    INSERT INTO notes (id, text, created_at, updated_at) VALUES (:id, :text, :createdAt, :updatedAt)
-    ON CONFLICT(id) DO UPDATE SET text = excluded.text, updated_at = excluded.updated_at`);
+    INSERT INTO notes (id, text, start_min, end_min, created_at, updated_at)
+    VALUES (:id, :text, :startMin, :endMin, :createdAt, :updatedAt)
+    ON CONFLICT(id) DO UPDATE SET text = excluded.text, start_min = excluded.start_min,
+      end_min = excluded.end_min, updated_at = excluded.updated_at`);
   const clearNoteDays = db.prepare('DELETE FROM note_days WHERE note_id = ?');
   const addNoteDay = db.prepare('INSERT INTO note_days (note_id, day) VALUES (?, ?)');
 
@@ -138,7 +140,14 @@ export function applyChange(db: Db, change: ChangeInput, now = Date.now()): Snap
       for (const id of change.deleteProjects) deleteProject.run(id);
       for (const id of change.deleteNotes) deleteNote.run(id);
       for (const n of change.upsertNotes) {
-        upsertNote.run({ id: n.id, text: n.text, createdAt: n.createdAt ?? now, updatedAt: now });
+        upsertNote.run({
+          id: n.id,
+          text: n.text,
+          startMin: n.time?.start ?? null,
+          endMin: n.time?.end ?? null,
+          createdAt: n.createdAt ?? now,
+          updatedAt: now,
+        });
         clearNoteDays.run(n.id);
         for (const day of n.days) addNoteDay.run(n.id, day);
       }

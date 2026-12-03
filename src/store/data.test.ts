@@ -83,6 +83,7 @@ describe('undo', () => {
       id,
       text,
       days: ['2026-12-01'],
+      time: null,
       createdAt: 0,
       updatedAt: 0,
     });

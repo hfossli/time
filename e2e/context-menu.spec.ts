@@ -25,7 +25,9 @@ test.beforeEach(async ({ request }) => {
       entry('b', 'Review', '2026-12-01T10:00:00Z', '2026-12-01T11:00:00Z'),
       entry('c', 'Support', '2026-12-02T09:00:00Z', '2026-12-02T10:00:00Z'),
     ],
-    upsertNotes: [{ id: 'n', text: 'Offsite', days: ['2026-12-01'], createdAt: 0, updatedAt: 0 }],
+    upsertNotes: [
+      { id: 'n', text: 'Offsite', days: ['2026-12-01'], time: null, createdAt: 0, updatedAt: 0 },
+    ],
   });
 });
 

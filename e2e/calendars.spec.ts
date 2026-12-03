@@ -66,6 +66,11 @@ test('subscribe to a calendar and track the meetings that aren’t tracked', asy
   // Meetings show behind the entries: tracked, untracked, upcoming; declined ones not at all.
   await expect(meeting(page, 'Customer call')).toHaveAttribute('data-status', 'untracked');
   await expect(meeting(page, 'Design review')).toHaveAttribute('data-status', 'tracked');
+  // Side by side with the entry that tracks it, not hidden behind it.
+  const tracked = (await page.locator('.tg-event', { hasText: 'Design review' }).boundingBox())!;
+  const review = (await meeting(page, 'Design review').boundingBox())!;
+  expect(tracked.x + tracked.width).toBeLessThanOrEqual(review.x);
+  expect(review.width).toBeGreaterThan(30);
   await expect(meeting(page, 'Planning')).toHaveAttribute('data-status', 'upcoming');
   await expect(meeting(page, 'Standup')).toHaveCount(5); // a repeating event, Monday to Friday
   await expect(meeting(page, 'Declined meeting')).toHaveCount(0);

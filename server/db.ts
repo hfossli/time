@@ -118,6 +118,11 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   ALTER TABLE calendars ADD COLUMN file_name TEXT; -- imported: the file's name
   ALTER TABLE calendars ADD COLUMN feed_name TEXT; -- imported: X-WR-CALNAME, to recognize a newer export
   `,
+  // 9: a note can have a time of day on its days (minutes after midnight); null = the whole day.
+  `
+  ALTER TABLE notes ADD COLUMN start_min INTEGER CHECK (start_min BETWEEN 0 AND 1439);
+  ALTER TABLE notes ADD COLUMN end_min INTEGER CHECK (end_min BETWEEN 1 AND 1440);
+  `,
 ];
 
 export type Db = DatabaseSync;

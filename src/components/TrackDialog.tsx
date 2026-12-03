@@ -14,12 +14,20 @@ import {
   X,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Entry } from '../../shared/types.ts';
+import type { Entry, NoteTime } from '../../shared/types.ts';
 import { modKey, useNow, useProjectList } from '../hooks.ts';
 import { isRunning } from '../lib/entry.ts';
 import { localeDateOrder } from '../lib/parse.ts';
 import { NOTE_PREFIX, parseQuick, stripTokens, type Token, tokensOnly } from '../lib/quick.ts';
-import { addDays, dayKey, formatDuration, fromDayKey, MINUTE, minutesOfDay } from '../lib/time.ts';
+import {
+  addDays,
+  dayKey,
+  formatClock,
+  formatDuration,
+  fromDayKey,
+  MINUTE,
+  minutesOfDay,
+} from '../lib/time.ts';
 import { adoptResolved, applySlotCell, resolveSlots } from '../lib/track.ts';
 import {
   deleteEntries,
@@ -66,7 +74,10 @@ function initialSlots(init: TrackInit): SlotRow[] {
   });
   if (init.kind === 'new')
     return init.slots.map((s) => row(s.day, s.start, s.end, s.duration ?? null));
-  if (init.kind === 'note') return init.note.days.map((d) => row(d));
+  if (init.kind === 'note') {
+    const { time } = init.note;
+    return init.note.days.map((d) => row(d, time?.start ?? null, time?.end ?? null));
+  }
   const e = init.entry;
   if (e.start === null) return [row(e.day, null, null, e.duration)];
   const start = minutesOfDay(e.start);
@@ -186,16 +197,40 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
   );
   const sameDuration = durations.every((d) => d !== null && d === durations[0]);
 
+  /**
+   * A note's time of day: the days' time range (a range dragged in the week view carries over), cut
+   * at midnight; null for the whole day.
+   */
+  const noteTime = useMemo((): NoteTime | null => {
+    const first = slots[0];
+    if (!first || first.start === null || first.end === null) return null;
+    const end = first.end > first.start ? Math.min(first.end, 1440) : 1440;
+    return end > first.start ? { start: first.start, end } : null;
+  }, [slots]);
+  const setNoteTime = (time: NoteTime | null) =>
+    setSlots(
+      slots.map((s) => ({
+        ...s,
+        start: time?.start ?? null,
+        end: time?.end ?? null,
+        duration: null,
+      })),
+    );
+
   // ——— A preview of what would be saved, drawn behind the dialog (src/store/draft.ts) ——————
 
   const preview = useMemo((): Draft | null => {
     if (mode === 'note') {
       if (editing && noteTarget === 'entry') return null; // an entry's own note: nothing moves
       const days = [...new Set(editing ? [editing.day] : slots.map((s) => s.day))].sort();
-      if (editingNote && days.join() === editingNote.days.join()) return null;
+      const sameTime =
+        (noteTime?.start ?? null) === (editingNote?.time?.start ?? null) &&
+        (noteTime?.end ?? null) === (editingNote?.time?.end ?? null);
+      if (editingNote && days.join() === editingNote.days.join() && sameTime) return null;
       return {
         entries: [],
         noteDays: days,
+        noteTime: editing ? null : noteTime,
         label: noteText.trim().split('\n')[0] || 'New note',
         color: null,
         replaces: editingNote?.id ?? null,
@@ -220,6 +255,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
     return {
       entries,
       noteDays: [],
+      noteTime: null,
       label: description.trim() || project?.name || 'New entry',
       color: project?.color ?? null,
       replaces: editing?.id ?? null,
@@ -231,6 +267,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
     slots,
     editingNote,
     noteText,
+    noteTime,
     readOnly,
     resolved,
     description,
@@ -388,6 +425,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
       id: editingNote?.id ?? newId(),
       text: value,
       days,
+      time: editing ? null : noteTime,
       createdAt: editingNote?.createdAt ?? Date.now(),
       updatedAt: Date.now(),
     });
@@ -702,6 +740,12 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
               </div>
             ) : (
               <div className="track-slots">
+                <NoteTimeField
+                  key={noteTime ? `${noteTime.start}-${noteTime.end}` : 'all-day'}
+                  time={noteTime}
+                  each={slots.length > 1}
+                  onChange={setNoteTime}
+                />
                 {slots.map((slot) => (
                   <div className="slot-row" key={slot.key} data-testid="note-day">
                     <DayField day={slot.day} onChange={(d) => setSlotDay(slot, d)} />
@@ -980,5 +1024,59 @@ function IconButton({
     >
       {children}
     </button>
+  );
+}
+
+/** A note's time of day: "9-11", "09:30–10:15"; empty (or All day) for the whole day. */
+function NoteTimeField({
+  time,
+  each,
+  onChange,
+}: {
+  time: NoteTime | null;
+  each: boolean;
+  onChange: (time: NoteTime | null) => void;
+}) {
+  const [text, setText] = useState(
+    time ? `${formatClock(time.start)}–${formatClock(time.end)}` : '',
+  );
+  const [bad, setBad] = useState(false);
+  const commit = () => {
+    const typed = text.trim();
+    if (!typed) return onChange(null);
+    const range = parseQuick(typed, []).range;
+    if (!range) return setBad(true);
+    const end = range.end > range.start ? Math.min(range.end, 1440) : 1440;
+    onChange({ start: range.start, end });
+  };
+  return (
+    <div className={`note-time ${bad ? 'bad' : ''}`}>
+      <Clock size={13} />
+      <input
+        className="input"
+        aria-label="Time of day"
+        data-testid="note-time"
+        placeholder="All day — or a time, like 9-11"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          setBad(false);
+        }}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            e.stopPropagation();
+            commit();
+          }
+        }}
+      />
+      <span className="note-time-hint">{time ? (each ? 'on each day' : '') : 'the whole day'}</span>
+      {time && (
+        <button className="btn sm" onClick={() => onChange(null)}>
+          All day
+        </button>
+      )}
+    </div>
   );
 }

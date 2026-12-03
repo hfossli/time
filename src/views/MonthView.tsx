@@ -10,6 +10,7 @@ import {
   addDays,
   atMinutes,
   dayKey,
+  formatClock,
   formatDuration,
   formatTime,
   isSameDay,
@@ -236,7 +237,10 @@ export function MonthView() {
                 {week.map((d, j) => {
                   const index = w * 7 + j;
                   const key = dayKey(d);
-                  const notes = (notesByDay.get(key) ?? []).filter((n) => n.id !== replaced);
+                  // Whole-day notes first, then notes at a time of day, by time.
+                  const notes = (notesByDay.get(key) ?? [])
+                    .filter((n) => n.id !== replaced)
+                    .sort((a, b) => (a.time?.start ?? -1) - (b.time?.start ?? -1));
                   const list = (byDay.get(key) ?? []).filter((e) => e.id !== replaced);
                   const draft = drafts.get(key);
                   const drafted = (draft?.entries.length ?? 0) + (draft?.note ? 1 : 0);
@@ -293,7 +297,12 @@ export function MonthView() {
                       {draft?.note && (
                         <span className="note-chip draft" data-testid="draft-note">
                           <StickyNote size={10} />
-                          <span>{pending!.label}</span>
+                          <span>
+                            {pending!.noteTime && (
+                              <b className="t">{formatClock(pending!.noteTime.start)}</b>
+                            )}
+                            {pending!.label}
+                          </span>
                         </span>
                       )}
                       {draft?.entries.map((e, k) => (
@@ -318,7 +327,10 @@ export function MonthView() {
                           title={n.text}
                         >
                           <StickyNote size={10} />
-                          <span>{n.text}</span>
+                          <span>
+                            {n.time && <b className="t">{formatClock(n.time.start)}</b>}
+                            {n.text}
+                          </span>
                         </button>
                       ))}
                       {visible.map((e) => {

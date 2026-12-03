@@ -14,7 +14,7 @@ import { useEntriesIn, useNow } from '../hooks.ts';
 import { calendarStatus, type CalendarStatus, eventsByDay } from '../lib/calendar.ts';
 import { isMissingDuration, isTimed } from '../lib/entry.ts';
 import { createSpan, snapMinutes } from '../lib/grid.ts';
-import { layoutIntervals } from '../lib/layout.ts';
+import { type Box, layoutGroups } from '../lib/layout.ts';
 import { createWheelStepper } from '../lib/wheel.ts';
 import { entryEnd, totalsByDay } from '../lib/stats.ts';
 import {
@@ -24,6 +24,7 @@ import {
   formatClock,
   formatDuration,
   formatTime,
+  fromDayKey,
   isSameDay,
   MINUTE,
   minutesOfDay,
@@ -52,6 +53,8 @@ type Drag =
       point: number;
       current: number;
       moved: boolean;
+      /** The calendar meeting it was pressed on, if any (a click on it tracks the meeting). */
+      meeting: string | null;
     }
   | {
       kind: 'move' | 'resize-start' | 'resize-end';
@@ -174,26 +177,36 @@ export function TimeGrid({ days }: { days: Date[] }) {
             start: Math.max(e.start, from),
             end: Math.min(entryEnd(e, now), to),
           }));
-        const layout = layoutIntervals(
-          segments.map((s) => ({
-            id: s.entry.id,
-            start: s.start,
-            end: Math.max(s.end, s.start + MINUTE),
-          })),
-        );
         const meetings = (calendar.byDay.get(dayKey(day)) ?? [])
           .filter((e) => !e.allDay)
           .map((e) => ({ event: e, start: Math.max(e.start!, from), end: Math.min(e.end!, to) }));
-        const meetingLayout = layoutIntervals(
-          meetings.map((m) => ({
-            id: m.event.id,
-            start: m.start,
-            end: Math.max(m.end, m.start + 15 * MINUTE),
-          })),
-        );
-        return { day, segments, layout, meetings, meetingLayout };
+        // Notes at a time of day go in the grid (whole-day notes in the lane).
+        const timedNotes = (notesByDay.get(dayKey(day)) ?? [])
+          .filter((n) => n.time && n.id !== replaced)
+          .map((n) => ({
+            note: n,
+            start: atMinutes(day, n.time!.start),
+            end: atMinutes(day, n.time!.end),
+          }));
+        const draftNotes = drafts.get(dayKey(day))?.noteTimed ?? [];
+        // Entries, timed notes and calendar meetings side by side where they overlap (never covering
+        // each other); blocks are at least 15 minutes tall, so they lay out that way too.
+        const block = (id: string, start: number, end: number) => ({
+          id,
+          start,
+          end: Math.max(end, start + 15 * MINUTE),
+        });
+        const boxes = layoutGroups([
+          segments.map((s) => block(`e:${s.entry.id}`, s.start, s.end)),
+          [
+            ...timedNotes.map((n) => block(`n:${n.note.id}`, n.start, n.end)),
+            ...draftNotes.map((n, j) => block(`n:draft-${j}`, n.start, n.end)),
+          ],
+          meetings.map((m) => block(`m:${m.event.id}`, m.start, m.end)),
+        ]);
+        return { day, segments, meetings, timedNotes, draftNotes, boxes };
       }),
-    [days, shown, now, calendar.byDay],
+    [days, shown, now, calendar.byDay, notesByDay, replaced, drafts],
   );
 
   const dayTotals = useMemo(() => totalsByDay(entries, now), [entries, now]);
@@ -207,7 +220,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
     return map;
   }, [calendar.byDay]);
   const hasLane =
-    notesByDay.size > 0 ||
+    [...notesByDay.values()].some((list) => list.some((n) => !n.time)) ||
     untimedByDay.size > 0 ||
     allDayByDay.size > 0 ||
     [...drafts.values()].some((d) => d.untimed.length > 0 || d.note);
@@ -299,6 +312,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
         point: minutes,
         current: minutes,
         moved: false,
+        meeting: target.closest<HTMLElement>('[data-cal-event]')?.dataset.calEvent ?? null,
       });
     }
   };
@@ -344,17 +358,14 @@ export function TimeGrid({ days }: { days: Date[] }) {
     update(null);
     if (!d) return;
     if (d.kind === 'create') {
-      // A click (no drag) inside a meeting that isn't tracked tracks that meeting.
-      if (!d.moved) {
-        const at = atMinutes(days[d.day0], d.point);
+      // A click (no drag) on a meeting that isn't tracked tracks that meeting.
+      if (!d.moved && d.meeting) {
         const meeting = (calendar.byDay.get(dayKey(days[d.day0])) ?? []).find(
-          (m) =>
-            !m.allDay &&
-            m.start! <= at &&
-            at < m.end! &&
-            (calendar.status.get(m.id) === 'untracked' || calendar.status.get(m.id) === 'upcoming'),
+          (m) => m.id === d.meeting,
         );
-        if (meeting) return trackEvent(meeting);
+        const status = meeting && calendar.status.get(meeting.id);
+        if (meeting && (status === 'untracked' || status === 'upcoming'))
+          return trackEvent(meeting);
       }
       const [lo, hi] = createSpan(d.point, d.current);
       const [first, last] = [Math.min(d.day0, d.day1), Math.max(d.day0, d.day1)];
@@ -476,7 +487,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
                     </span>
                   ))}
                   {(notesByDay.get(key) ?? [])
-                    .filter((n) => n.id !== replaced)
+                    .filter((n) => n.id !== replaced && !n.time)
                     .map((n) => (
                       <button
                         key={n.id}
@@ -546,7 +557,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
               onPointerCancel={() => update(null)}
               data-testid="time-grid"
             >
-              {columns.map(({ day, segments, layout, meetings, meetingLayout }, i) => (
+              {columns.map(({ day, segments, meetings, timedNotes, draftNotes, boxes }, i) => (
                 <div
                   key={i}
                   data-day={dayKey(day)}
@@ -558,14 +569,14 @@ export function TimeGrid({ days }: { days: Date[] }) {
                       event={event}
                       top={(minutesOfDay(start) / 60) * HOUR_PX}
                       height={Math.max(((end - start) / 3_600_000) * HOUR_PX - 1, 12)}
-                      place={meetingLayout.get(event.id)!}
+                      box={boxes.get(`m:${event.id}`)!}
                       status={calendar.status.get(event.id) ?? 'free'}
                       color={calendar.color(event)}
                       calendarName={calendar.name(event)}
                     />
                   ))}
                   {segments.map(({ entry, start, end }) => {
-                    const place = layout.get(entry.id)!;
+                    const box = boxes.get(`e:${entry.id}`)!;
                     const top = (minutesOfDay(start) / 60) * HOUR_PX;
                     const height = Math.max(((end - start) / 3_600_000) * HOUR_PX - 1, 13);
                     const project = entry.projectId ? projects.get(entry.projectId) : undefined;
@@ -584,8 +595,8 @@ export function TimeGrid({ days }: { days: Date[] }) {
                             '--c': project?.color ?? '#8a8f98',
                             top,
                             height,
-                            left: `calc(${(place.lane / place.lanes) * 100}% + 2px)`,
-                            width: `calc(${(place.span / place.lanes) * 100}% - 4px)`,
+                            left: `calc(${box.left * 100}% + 2px)`,
+                            width: `calc(${box.width * 100}% - 4px)`,
                           } as React.CSSProperties
                         }
                       >
@@ -604,6 +615,58 @@ export function TimeGrid({ days }: { days: Date[] }) {
                           <div className="project">{project.name}</div>
                         )}
                         {entry.end !== null && <div className="handle bottom" />}
+                      </div>
+                    );
+                  })}
+                  {timedNotes.map(({ note, start, end }) => {
+                    const box = boxes.get(`n:${note.id}`)!;
+                    return (
+                      <button
+                        key={note.id}
+                        className={`tg-note ${picked(note.id) ? 'menu-target' : ''}`}
+                        data-note-id={note.id}
+                        title={note.text}
+                        style={{
+                          top: (minutesOfDay(start) / 60) * HOUR_PX,
+                          height: Math.max(((end - start) / 3_600_000) * HOUR_PX - 1, 13),
+                          left: `calc(${box.left * 100}% + 2px)`,
+                          width: `calc(${box.width * 100}% - 4px)`,
+                        }}
+                        onPointerDown={(e) => e.stopPropagation()} // not a drag to track time
+                        onClick={() => editNote(note)}
+                        onContextMenu={(e) => noteMenu(e, note)}
+                      >
+                        <span className="title">
+                          <StickyNote size={10} />
+                          {note.text}
+                        </span>
+                        <span className="time">
+                          {formatClock(note.time!.start)} – {formatClock(note.time!.end)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {draftNotes.map((n, j) => {
+                    const box = boxes.get(`n:draft-${j}`)!;
+                    return (
+                      <div
+                        key={`draft-note-${j}`}
+                        className="tg-note draft"
+                        data-testid="draft-note"
+                        style={{
+                          top: (minutesOfDay(n.start) / 60) * HOUR_PX,
+                          height: Math.max(((n.end - n.start) / 3_600_000) * HOUR_PX - 1, 13),
+                          left: `calc(${box.left * 100}% + 2px)`,
+                          width: `calc(${box.width * 100}% - 4px)`,
+                        }}
+                      >
+                        <span className="title">
+                          <StickyNote size={10} />
+                          {pending!.label}
+                        </span>
+                        <span className="time">
+                          {formatTime(n.start)} – {formatTime(n.end)}
+                        </span>
                       </div>
                     );
                   })}
@@ -646,13 +709,20 @@ export function TimeGrid({ days }: { days: Date[] }) {
 function draftOnDays(preview: Draft | null, days: Date[], now: number) {
   const byDay = new Map<
     string,
-    { timed: { start: number; end: number }[]; untimed: number[]; note: boolean }
+    {
+      timed: { start: number; end: number }[];
+      untimed: number[];
+      /** A note for the whole day (lane) … */
+      note: boolean;
+      /** … or at a time of day (hour grid). */
+      noteTimed: { start: number; end: number }[];
+    }
   >();
   if (!preview) return byDay;
   const visible = new Set(days.map(dayKey));
   const on = (day: string) => {
     let d = byDay.get(day);
-    if (!d) byDay.set(day, (d = { timed: [], untimed: [], note: false }));
+    if (!d) byDay.set(day, (d = { timed: [], untimed: [], note: false, noteTimed: [] }));
     return d;
   };
   for (const e of preview.entries) {
@@ -668,7 +738,16 @@ function draftOnDays(preview: Draft | null, days: Date[], now: number) {
         on(dayKey(d)).timed.push({ start: Math.max(e.start, from), end: Math.min(end, to) });
     }
   }
-  for (const day of preview.noteDays) if (visible.has(day)) on(day).note = true;
+  for (const day of preview.noteDays) {
+    if (!visible.has(day)) continue;
+    const time = preview.noteTime;
+    if (!time) on(day).note = true;
+    else
+      on(day).noteTimed.push({
+        start: atMinutes(fromDayKey(day), time.start),
+        end: atMinutes(fromDayKey(day), time.end),
+      });
+  }
   return byDay;
 }
 
@@ -733,12 +812,12 @@ function MeetingBlock(p: {
   event: CalendarEvent;
   top: number;
   height: number;
-  place: { lane: number; lanes: number; span: number };
+  box: Box;
   status: CalendarStatus;
   color: string;
   calendarName: string;
 }) {
-  const { event, place, status } = p;
+  const { event, box, status } = p;
   const compact = p.height < 34;
   const time = `${formatTime(event.start!)} – ${formatTime(event.end!)}`;
   return (
@@ -751,8 +830,8 @@ function MeetingBlock(p: {
           '--c': p.color,
           top: p.top,
           height: p.height,
-          left: `calc(${(place.lane / place.lanes) * 100}% + 1px)`,
-          width: `calc(${(place.span / place.lanes) * 100}% - 2px)`,
+          left: `calc(${box.left * 100}% + 2px)`,
+          width: `calc(${box.width * 100}% - 4px)`,
         } as React.CSSProperties
       }
     >

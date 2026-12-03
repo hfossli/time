@@ -44,12 +44,20 @@ export interface Entry {
   updatedAt: number;
 }
 
-/** A private note attached to one or more calendar days. */
+/** A time of day, in minutes after midnight: `{ start: 540, end: 660 }` is 09:00–11:00. */
+export interface NoteTime {
+  start: number;
+  end: number;
+}
+
+/** A private note attached to one or more calendar days — the whole day, or a time on each of them. */
 export interface Note {
   id: string;
   text: string;
   /** Sorted, unique `YYYY-MM-DD` days. At least one. */
   days: string[];
+  /** A time of day on each of its days; null for the whole day. */
+  time: NoteTime | null;
   createdAt: number;
   updatedAt: number;
 }

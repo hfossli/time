@@ -496,3 +496,22 @@ test('table: hiding columns', async ({ page }) => {
   await menu.getByLabel('End').uncheck();
   await page.screenshot({ path: 'screenshots/table-columns-dark.png', animations: 'disabled' });
 });
+
+test('week: a private note at a time of day, beside the entries', async ({ page, request }) => {
+  const res = await request.post('/api/change', {
+    data: {
+      label: 'Add note',
+      upsertNotes: [
+        {
+          id: 'timed-note',
+          text: 'Call the bank about the invoice',
+          days: ['2026-12-01'],
+          time: { start: 13 * 60, end: 14 * 60 + 30 },
+        },
+      ],
+    },
+  });
+  expect(res.ok()).toBe(true);
+  await open(page, 'week');
+  await page.screenshot({ path: 'screenshots/week-timed-note-dark.png', animations: 'disabled' });
+});

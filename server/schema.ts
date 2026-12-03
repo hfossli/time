@@ -58,6 +58,15 @@ export const noteInput = z.object({
     .min(1, 'a note needs at least one day')
     .max(366)
     .transform((days) => [...new Set(days)].sort()),
+  /** A time of day on each of its days (minutes after midnight); null for the whole day. */
+  time: z
+    .object({
+      start: z.number().int().min(0).max(1439),
+      end: z.number().int().min(1).max(1440),
+    })
+    .refine((t) => t.end > t.start, { message: 'a note’s time must end after it starts' })
+    .nullable()
+    .default(null),
   createdAt: timestamp.optional(),
 });
 
