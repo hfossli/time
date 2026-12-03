@@ -76,8 +76,11 @@ export async function unsubscribeCalendar(id: string): Promise<void> {
 }
 
 /** Shows or hides a calendar's events (at once; saved in the background). */
-export function toggleCalendar(calendar: Calendar): void {
-  const hidden = !calendar.hidden;
+export const toggleCalendar = (calendar: Calendar) => setCalendarShown(calendar, calendar.hidden);
+
+export function setCalendarShown(calendar: Calendar, shown: boolean): void {
+  const hidden = !shown;
+  if (calendar.hidden === hidden) return;
   queryClient.setQueryData(calendarsQuery.queryKey, (list) =>
     list?.map((c) => (c.id === calendar.id ? { ...c, hidden } : c)),
   );

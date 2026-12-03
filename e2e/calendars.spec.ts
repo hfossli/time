@@ -215,3 +215,31 @@ test('import an .ics file from the add-calendar dialog', async ({ page }) => {
   await expect(page.locator('[data-calendar-row]')).toHaveText(['Jobb']);
   await expect(meeting(page, 'Planning')).toHaveAttribute('data-status', 'upcoming');
 });
+
+test('drag over the calendars in the sidebar to hide them all in one stroke', async ({
+  page,
+  request,
+}) => {
+  for (const name of ['Work', 'Family', 'Gym']) {
+    const res = await request.post('/api/calendars/import', {
+      data: { ics: ics(name, WEEK_MEETINGS), fileName: `${name}.ics` },
+    });
+    expect(res.ok(), await res.text()).toBe(true);
+  }
+  await open(page, 'week');
+  const rows = page.locator('[data-calendar-row]');
+  await expect(rows).toHaveCount(3);
+  await expect(page.locator('.tg-cal').first()).toBeVisible();
+  const first = (await rows.nth(0).boundingBox())!;
+  const last = (await rows.nth(2).boundingBox())!;
+  await page.mouse.move(first.x + 40, first.y + first.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(last.x + 40, last.y + last.height / 2, { steps: 6 });
+  await page.mouse.up();
+  for (let i = 0; i < 3; i++) await expect(rows.nth(i)).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('.tg-cal')).toHaveCount(0);
+  // And back on with the keyboard, one at a time.
+  await rows.nth(1).focus();
+  await page.keyboard.press('Space');
+  await expect(rows.nth(1)).toHaveAttribute('aria-checked', 'true');
+});

@@ -80,6 +80,13 @@ week, month, year, _All_ or **Custom**: any period picked in the period picker (
 `ui.tableRange`; a whole week, month or year picked there becomes that unit). `[` / `]` step one
 period (a custom one by its own kind), `T` goes to today.
 
+**Zoom-out trail** (`src/store/trail.ts`) — Going from the day view to the week or month view, or from
+the week to the month, the days (and the day view's hours) you were looking at light up briefly in the
+wider view and fade.
+
+**Week picker / day picker** — The title in the week and day views opens a calendar: in the week view
+it picks whole weeks (week numbers shown, the week lights up), in the day view a day.
+
 **Page slide** — Changing month/week/day (scroll, `[` `]`, buttons, Today) slides the old page out
 and the new one in: vertically for months, sideways for weeks and days (`usePageTransition`).
 
@@ -164,6 +171,13 @@ _row selection_ (Delete removes the entries).
 **Empty rows** — The table's rows below the data, numbered like a spreadsheet and extended as you
 scroll. Typing or pasting into any of them adds entries right after the last one (entries have no gaps).
 The first one shows "New entry…"; the table opens scrolled to it, and ⌘↓ jumps there.
+
+**Drag toggles** ("painting", `src/paintToggle.ts`) — Press a toggle to flip it and drag over its
+neighbors to set them the same: the sidebar's calendars, the table's Columns menu, and the table's
+Billable / Locked checkboxes (dragging up or down the rows; one undoable change, applied on release).
+
+**Auto-scroll** — Selecting cells (or dragging Billable / Locked) past the top or bottom of the table
+scrolls it, faster the further out the pointer is, and keeps extending to the row at the edge.
 
 **Hidden columns** — Table columns taken out of view (the toolbar's **Columns** menu, or right-click a
 header → Hide). Hidden columns are left out of the grid: selection, copy, Copy all, CSV and positional

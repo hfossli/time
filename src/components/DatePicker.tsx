@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { weekNumber } from '../lib/period.ts';
 import {
   addDays,
   addMonths,
@@ -7,6 +8,7 @@ import {
   fromDayKey,
   monthGridDays,
   startOfMonth,
+  startOfWeek,
 } from '../lib/time.ts';
 import { useNow } from '../hooks.ts';
 import { useUi } from '../store/ui.ts';
@@ -18,11 +20,19 @@ interface Props {
   value: string;
   onSelect: (day: string) => void;
   onClose: () => void;
+  /** `week`: picks whole weeks (week numbers shown, the week lights up); `day` (default): one day. */
+  mode?: 'day' | 'week';
 }
 
-/** A small month calendar in a popover. Arrows move, PageUp/PageDown change month, Enter picks. */
-export function DatePicker({ anchor, value, onSelect, onClose }: Props) {
+/**
+ * A small month calendar in a popover. Arrows move, PageUp/PageDown change month, Enter picks. In week
+ * mode a click picks the week it's in.
+ */
+export function DatePicker({ anchor, value, onSelect, onClose, mode = 'day' }: Props) {
   const weekStartsOn = useUi((s) => s.weekStartsOn);
+  const weekOf = (day: string) => dayKey(startOfWeek(fromDayKey(day), weekStartsOn));
+  const [hoverWeek, setHoverWeek] = useState<string | null>(null);
+  const weeks = mode === 'week';
   const [focus, setFocus] = useState(value);
   const [month, setMonth] = useState(() => startOfMonth(fromDayKey(value)));
   const gridRef = useRef<HTMLDivElement>(null);
@@ -67,15 +77,17 @@ export function DatePicker({ anchor, value, onSelect, onClose }: Props) {
           <ChevronRight size={15} />
         </button>
       </div>
-      <div className="dp-weekdays">
+      <div className={`dp-weekdays ${weeks ? 'weeks' : ''}`}>
+        {weeks && <span className="dp-wk">Wk</span>}
         {days.slice(0, 7).map((d) => (
           <span key={d.getDay()}>{d.toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
         ))}
       </div>
       <div
-        className="dp-grid"
+        className={`dp-grid ${weeks ? 'weeks' : ''}`}
         ref={gridRef}
         role="grid"
+        onMouseLeave={() => setHoverWeek(null)}
         onKeyDown={(e) => {
           const steps: Record<string, number> = {
             ArrowLeft: -1,
@@ -93,21 +105,29 @@ export function DatePicker({ anchor, value, onSelect, onClose }: Props) {
           e.stopPropagation();
         }}
       >
-        {days.map((d) => {
+        {days.map((d, i) => {
           const key = dayKey(d);
-          return (
+          const week = weekOf(key);
+          const selected = weeks ? week === weekOf(value) : key === value;
+          return [
+            weeks && i % 7 === 0 && (
+              <span key={`wk-${key}`} className="dp-wk" aria-hidden>
+                {weekNumber(startOfWeek(d, weekStartsOn))}
+              </span>
+            ),
             <button
               key={key}
               data-day={key}
               role="gridcell"
-              aria-selected={key === value}
+              aria-selected={selected}
               tabIndex={key === focus ? 0 : -1}
-              className={`dp-day ${d.getMonth() !== month.getMonth() ? 'outside' : ''} ${key === today ? 'today' : ''} ${key === value ? 'selected' : ''}`}
+              className={`dp-day ${d.getMonth() !== month.getMonth() ? 'outside' : ''} ${key === today ? 'today' : ''} ${selected ? 'selected' : ''} ${weeks && week === hoverWeek ? 'in-week' : ''} ${weeks ? 'week-day' : ''}`}
+              onMouseEnter={() => weeks && setHoverWeek(week)}
               onClick={() => pick(key)}
             >
               {d.getDate()}
-            </button>
-          );
+            </button>,
+          ];
         })}
       </div>
       <div className="dp-foot">

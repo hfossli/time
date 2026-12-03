@@ -456,8 +456,17 @@ test('columns can be hidden; copy and paste use the columns that are shown', asy
   // From the toolbar…
   await page.getByRole('button', { name: 'Columns' }).click();
   const menu = page.getByRole('group', { name: 'Columns' });
-  await menu.getByLabel('Start').uncheck();
-  await menu.getByLabel('End').uncheck();
+  // Press on Start and drag down over End: both hidden in one stroke.
+  const start = (await menu.getByRole('checkbox', { name: 'Start' }).boundingBox())!;
+  const end = (await menu.getByRole('checkbox', { name: 'End' }).boundingBox())!;
+  await page.mouse.move(start.x + 10, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + 10, end.y + end.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(menu.getByRole('checkbox', { name: 'End' })).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
   await page.keyboard.press('Escape');
   // …or the header's right-click menu.
   await page.locator('.tv-head [data-col="locked"]').click({ button: 'right' });
@@ -489,4 +498,64 @@ test('columns can be hidden; copy and paste use the columns that are shown', asy
   await page.locator('.tv-head [data-col="date"]').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Show all columns' }).click();
   await expect(headers).toHaveCount(8);
+});
+
+test('drag over the Billable checkboxes to set them all; one undo', async ({ page, request }) => {
+  const day = (d: number) => `2026-12-0${d}`;
+  await seed(request, {
+    upsertEntries: [1, 2, 3, 4, 5].map((d) => ({
+      id: `e${d}`,
+      description: `Work ${d}`,
+      note: '',
+      projectId: null,
+      day: day(d),
+      start: null,
+      end: null,
+      duration: 3_600_000,
+      billable: d === 3,
+      locked: false,
+      createdAt: 0,
+      updatedAt: 0,
+    })),
+  });
+  await open(page, 'table');
+  const check = (row: number) => cell(page, row, 'billable').getByRole('checkbox');
+  const from = (await check(0).boundingBox())!;
+  const to = (await check(3).boundingBox())!;
+  await page.mouse.move(from.x + 5, from.y + 5);
+  await page.mouse.down();
+  await expect(check(0)).toHaveAttribute('aria-checked', 'true'); // flipped at once
+  await page.mouse.move(to.x + 5, to.y + 5, { steps: 8 });
+  await expect(check(3)).toHaveAttribute('aria-checked', 'true'); // shown while dragging
+  await page.mouse.up();
+  await settled(page);
+  const billable = async () =>
+    (await snapshot(request)).entries
+      .sort((a, b) => a.day.localeCompare(b.day))
+      .map((e) => e.billable);
+  expect(await billable()).toEqual([true, true, true, true, false]);
+
+  await page.keyboard.press('ControlOrMeta+Z');
+  await settled(page);
+  expect(await billable()).toEqual([false, false, true, false, false]);
+});
+
+test('selecting past the top or bottom of the table scrolls it', async ({ page, request }) => {
+  await seed(request);
+  await open(page, 'table');
+  await page.keyboard.press('['); // November: more rows than fit
+  const scroller = page.getByTestId('table');
+  await expect(page.locator('.tv-footer')).toContainText(/1\d\d entries/);
+  const before = await scroller.evaluate((el) => el.scrollTop);
+  expect(before).toBeGreaterThan(0); // opens at the end of the data
+  const box = (await scroller.boundingBox())!;
+  const lastVisible = page.locator('.tv-row[data-row] [data-col="description"]').nth(15);
+  await lastVisible.hover();
+  await page.mouse.down();
+  await page.mouse.move(box.x + 300, box.y - 60, { steps: 4 }); // above the table
+  await expect
+    .poll(() => scroller.evaluate((el) => el.scrollTop), { timeout: 4000 })
+    .toBeLessThan(before - 300);
+  await page.mouse.up();
+  await expect(page.getByTestId('selection-stats')).toContainText(/\d{2,} rows selected/);
 });

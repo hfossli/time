@@ -46,7 +46,8 @@ import { commit, deleteEntries, newId, snapshotQuery, useData } from '../store/d
 import { toast } from '../store/toasts.ts';
 import { copyGrid, downloadCsv as saveCsv } from '../exportGrid.ts';
 import { openMenu } from '../store/menu.ts';
-import { toggleTableColumn, ui, useUi, visibleRange } from '../store/ui.ts';
+import { paintToggle } from '../paintToggle.ts';
+import { setTableColumn, toggleTableColumn, ui, useUi, visibleRange } from '../store/ui.ts';
 
 const ROW_H = 32;
 /** Empty rows always shown below the data; more appear as you scroll (like a spreadsheet). */
@@ -58,6 +59,13 @@ const dateOrder = localeDateOrder();
 interface Pos {
   r: number;
   c: number;
+}
+/** A Billable / Locked value being dragged over rows `from`…`to`. */
+interface Paint {
+  col: 'billable' | 'locked';
+  value: boolean;
+  from: number;
+  to: number;
 }
 interface Selection {
   anchor: Pos;
@@ -178,6 +186,57 @@ export function TableView() {
     window.addEventListener('mouseup', up);
     return () => window.removeEventListener('mouseup', up);
   }, []);
+
+  /**
+   * Billable / Locked "painted" by dragging: pressed on one row's checkbox, every row from there to the
+   * row under the pointer gets that row's new value — applied as one change on release.
+   */
+  const [paint, setPaintState] = useState<Paint | null>(null);
+  const paintRef = useRef<Paint | null>(null); // the stroke as of now, for the release handler
+  const setPaint = (next: Paint | null) => {
+    paintRef.current = next;
+    setPaintState(next);
+  };
+  const painted = (r: number, col: ColumnKey) =>
+    paint &&
+    paint.col === col &&
+    r >= Math.min(paint.from, paint.to) &&
+    r <= Math.max(paint.from, paint.to)
+      ? paint.value
+      : null;
+
+  /**
+   * While selecting or painting with the button down, a pointer above or below the table scrolls it
+   * (faster the further out) and keeps extending to the row at the edge.
+   */
+  const autoScroll = (onRow: (r: number) => void) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    let y: number | null = null;
+    let frame = 0;
+    const onMove = (e: MouseEvent) => {
+      y = e.clientY;
+    };
+    const tick = () => {
+      const rect = el.getBoundingClientRect();
+      const top = rect.top + ROW_H; // below the sticky header row
+      if (y !== null && (y < top || y > rect.bottom)) {
+        const out = y < top ? y - top : y - rect.bottom;
+        el.scrollTop += Math.sign(out) * Math.min(48, 4 + Math.abs(out) / 2);
+        const inside = Math.max(top, Math.min(rect.bottom - 1, y));
+        onRow(Math.max(0, Math.floor((inside - top + el.scrollTop) / ROW_H)));
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', stop);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', stop);
+  };
 
   // On load, and when the period or filter changes: show the end of the data and the empty rows
   // below it, where new entries go.
@@ -589,7 +648,55 @@ export function TableView() {
     if (e.button === 2 && selRange && p.r >= selRange.r0 && p.r <= selRange.r1) return;
     selecting.current = e.button === 0;
     setSel(e.shiftKey && sel ? { ...sel, focus: p } : single(p));
+    if (e.button === 0)
+      autoScroll((r) =>
+        setSel((s) => (s ? { ...s, focus: { r: Math.min(r, maxRow), c: s.focus.c } } : s)),
+      );
   };
+
+  /** Pressed on a Billable / Locked checkbox: paint that row's new value over the rows dragged across. */
+  const onPaintDown = (e: React.MouseEvent, p: Pos, col: 'billable' | 'locked') => {
+    if (e.button !== 0 || e.shiftKey || e.metaKey || e.ctrlKey) return; // the cell handles those
+    const entry = rows[p.r];
+    if (!entry || (editingRef.current && !commitEdit())) return;
+    e.preventDefault();
+    e.stopPropagation();
+    scrollRef.current?.focus({ preventScroll: true });
+    setSel(single(p));
+    setPaint({ col, value: !entry[col], from: p.r, to: p.r });
+    autoScroll((r) => {
+      const d = paintRef.current;
+      if (d) setPaint({ ...d, to: Math.min(r, rows.length - 1) });
+    });
+    const release = () => {
+      window.removeEventListener('mouseup', release);
+      const d = paintRef.current;
+      setPaint(null);
+      if (d) applyPaintRef.current(d);
+    };
+    window.addEventListener('mouseup', release);
+  };
+
+  const applyPaint = (d: Paint) => {
+    const [r0, r1] = [Math.min(d.from, d.to), Math.min(Math.max(d.from, d.to), rows.length - 1)];
+    const targets = rows.slice(r0, r1 + 1).filter((e) => e[d.col] !== d.value);
+    if (targets.length === 0) return;
+    if (d.col === 'locked') {
+      void setLocked(
+        targets.map((e) => e.id),
+        d.value,
+      );
+      return;
+    }
+    write(
+      targets.map((e) => ({ row: rows.indexOf(e), cells: { billable: d.value ? 'yes' : 'no' } })),
+      targets.length === 1 ? 'Billable' : `Billable on ${targets.length} rows`,
+    );
+  };
+  const applyPaintRef = useRef(applyPaint);
+  useEffect(() => {
+    applyPaintRef.current = applyPaint;
+  });
 
   /** Right-click a row: delete it — or every selected row when it's part of the selection. */
   const onRowMenu = (e: React.MouseEvent, r: number) => {
@@ -601,7 +708,8 @@ export function TableView() {
     entryMenu(e, targets);
   };
   const onCellEnter = (p: Pos) => {
-    if (selecting.current && sel) setSel({ ...sel, focus: p });
+    if (paint) setPaint({ ...paint, to: Math.min(p.r, rows.length - 1) });
+    else if (selecting.current && sel) setSel({ ...sel, focus: p });
   };
   const onRowNumDown = (e: React.MouseEvent, r: number) => {
     if (editingRef.current && !commitEdit()) return;
@@ -714,15 +822,25 @@ export function TableView() {
               {COLUMN_LIST.map((col) => {
                 const shown = !hidden.includes(col.key);
                 return (
-                  <label key={col.key} className="tv-column-toggle">
-                    <input
-                      type="checkbox"
-                      checked={shown}
-                      disabled={shown && cols.length === 1}
-                      onChange={() => toggleTableColumn(col.key)}
-                    />
+                  <div
+                    key={col.key}
+                    className="tv-column-toggle"
+                    role="checkbox"
+                    aria-checked={shown}
+                    aria-label={col.title}
+                    tabIndex={0}
+                    {...paintToggle('columns', shown, (on) => setTableColumn(col.key, on))}
+                    onKeyDown={(e) => {
+                      if (e.key !== ' ' && e.key !== 'Enter') return;
+                      e.preventDefault();
+                      toggleTableColumn(col.key);
+                    }}
+                  >
+                    <span className={`tv-check ${shown ? 'on' : ''}`} aria-hidden>
+                      {shown && <Check size={11} strokeWidth={3} />}
+                    </span>
                     {col.title}
-                  </label>
+                  </div>
                 );
               })}
               {hidden.length > 0 && (
@@ -861,7 +979,8 @@ export function TableView() {
                       onMouseEnter={() => onCellEnter({ r, c })}
                       onDoubleClick={(e) => {
                         if (col.key === 'date') setDatePicker({ r, anchor: e.currentTarget });
-                        else if (col.key !== 'billable') startEdit({ r, c });
+                        else if (col.key !== 'billable' && col.key !== 'locked')
+                          startEdit({ r, c });
                       }}
                     >
                       {isEditing ? (
@@ -884,7 +1003,11 @@ export function TableView() {
                           col={col.key}
                           projects={projects}
                           now={now}
-                          onToggle={() => startEdit({ r, c })}
+                          painted={painted(r, col.key)}
+                          onPaintDown={(e) =>
+                            (col.key === 'billable' || col.key === 'locked') &&
+                            onPaintDown(e, { r, c }, col.key)
+                          }
                         />
                       ) : (
                         c === 0 && r === rows.length && <span className="text">New entry…</span>
@@ -972,13 +1095,17 @@ function CellContent({
   col,
   projects,
   now,
-  onToggle,
+  painted,
+  onPaintDown,
 }: {
   entry: Entry;
   col: ColumnKey;
   projects: Map<string, Project>;
+  /** Billable / Locked while being painted by a drag (null: as stored). */
+  painted: boolean | null;
+  /** Pressed on the checkbox: start painting (see `onPaintDown`). */
+  onPaintDown: (e: React.MouseEvent) => void;
   now: number;
-  onToggle: () => void;
 }) {
   switch (col) {
     case 'date':
@@ -1019,29 +1146,36 @@ function CellContent({
         </>
       );
     }
-    case 'locked':
+    case 'locked': {
+      const on = painted ?? entry.locked;
       return (
         <span
-          className={`tv-check lock ${entry.locked ? 'on' : ''}`}
+          className={`tv-check lock ${on ? 'on' : ''} ${painted !== null ? 'painting' : ''}`}
           role="checkbox"
-          aria-checked={entry.locked}
+          aria-checked={on}
           aria-label="Locked"
-          onClick={(e) => !e.shiftKey && onToggle()}
+          title="Click to lock — drag up or down to do the same to other rows"
+          onMouseDown={onPaintDown}
         >
-          {entry.locked && <Lock size={10} strokeWidth={2.75} />}
+          {on && <Lock size={10} strokeWidth={2.75} />}
         </span>
       );
-    case 'billable':
+    }
+    case 'billable': {
+      const on = painted ?? entry.billable;
       return (
         <span
-          className={`tv-check ${entry.billable ? 'on' : ''}`}
+          className={`tv-check ${on ? 'on' : ''} ${painted !== null ? 'painting' : ''}`}
           role="checkbox"
-          aria-checked={entry.billable}
-          onClick={(e) => !e.shiftKey && onToggle()}
+          aria-checked={on}
+          aria-label="Billable"
+          title="Click to toggle — drag up or down to do the same to other rows"
+          onMouseDown={onPaintDown}
         >
-          {entry.billable && <Check size={11} strokeWidth={3} />}
+          {on && <Check size={11} strokeWidth={3} />}
         </span>
       );
+    }
     case 'description':
       return (
         <>

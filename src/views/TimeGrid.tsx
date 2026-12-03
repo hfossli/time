@@ -33,6 +33,7 @@ import {
 import { useCalendarEvents, useCalendars } from '../store/calendars.ts';
 import { saveEntry, useData } from '../store/data.ts';
 import { type Draft, useDraft } from '../store/draft.ts';
+import { useTrail } from '../store/trail.ts';
 import { step } from '../store/ui.ts';
 import { useMenuTargets } from '../store/menu.ts';
 import { Marquee, useMarquee } from './marquee.tsx';
@@ -228,17 +229,23 @@ export function TimeGrid({ days }: { days: Date[] }) {
   // Scroll to the start of the working day (earliest entry, 08:00 or now) — once per visible range.
   const rangeKey = `${dayKey(days[0])}+${days.length}`;
   const scrolledFor = useRef('');
+  const zoomTrail = useTrail();
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el || scrolledFor.current === rangeKey) return;
     scrolledFor.current = rangeKey;
+    // Zoomed out from the day view: keep the hours you were looking at in view.
+    if (zoomTrail?.hours) {
+      el.scrollTop = (zoomTrail.hours.from / 60) * HOUR_PX;
+      return;
+    }
     const earliest = Math.min(
       8 * 60,
       ...timed.filter((e) => e.start >= range.from.getTime()).map((e) => minutesOfDay(e.start)),
       todayIndex >= 0 ? minutesOfDay(now) : Infinity,
     );
     el.scrollTop = Math.max(0, ((earliest - 30) / 60) * HOUR_PX);
-  }, [rangeKey, timed, range, todayIndex, now]);
+  }, [rangeKey, timed, range, todayIndex, now, zoomTrail]);
 
   const dayAt = (el: HTMLElement, clientX: number) => {
     const rect = el.getBoundingClientRect();
@@ -618,6 +625,22 @@ export function TimeGrid({ days }: { days: Date[] }) {
                       </div>
                     );
                   })}
+                  {zoomTrail?.days.includes(dayKey(day)) && (
+                    <div
+                      key={`trail-${zoomTrail.n}`}
+                      className="tg-trail"
+                      data-testid="zoom-trail"
+                      aria-hidden
+                      style={
+                        zoomTrail.hours
+                          ? {
+                              top: (zoomTrail.hours.from / 60) * HOUR_PX,
+                              height: ((zoomTrail.hours.to - zoomTrail.hours.from) / 60) * HOUR_PX,
+                            }
+                          : { top: 0, bottom: 0 }
+                      }
+                    />
+                  )}
                   {timedNotes.map(({ note, start, end }) => {
                     const box = boxes.get(`n:${note.id}`)!;
                     return (

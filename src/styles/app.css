@@ -4138,3 +4138,96 @@ body {
   font-size: 12px;
   color: var(--text-4);
 }
+
+/* ——— Zooming out: where you were, lit up and fading ————————————————————————————— */
+
+.mv-cell {
+  position: relative;
+}
+.tg-trail,
+.mv-trail {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent);
+  animation: trail-fade 1.7s ease-out forwards;
+}
+.tg-trail {
+  left: 1px;
+  right: 1px;
+}
+.mv-trail {
+  inset: 2px;
+}
+@keyframes trail-fade {
+  0%,
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tg-trail,
+  .mv-trail {
+    animation-duration: 0.01s;
+  }
+}
+
+/* ——— Click-and-drag toggles —————————————————————————————————————————————— */
+
+[data-paint] {
+  user-select: none;
+  touch-action: none;
+}
+.tv-check.painting {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.tv-column-toggle .tv-check {
+  flex: none;
+}
+
+/* ——— Week and day pickers (the header title) ——————————————————————————————————— */
+
+.header-title.pick {
+  display: inline-flex;
+  align-items: baseline;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  margin-left: -4px;
+  color: var(--text);
+}
+.header-title.pick:hover,
+.header-title.pick[aria-expanded='true'] {
+  background: var(--bg-hover);
+}
+.header-title.pick .chev {
+  align-self: center;
+  margin-left: 6px;
+  color: var(--text-3);
+}
+.dp-weekdays.weeks,
+.dp-grid.weeks {
+  grid-template-columns: 26px repeat(7, 1fr);
+}
+.dp-wk {
+  display: grid;
+  place-items: center;
+  font-size: 10.5px;
+  color: var(--text-4);
+  font-variant-numeric: tabular-nums;
+}
+.dp-day.week-day {
+  border-radius: 0;
+}
+.dp-day.in-week {
+  background: var(--bg-hover);
+}
+.dp-day.week-day.selected {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}

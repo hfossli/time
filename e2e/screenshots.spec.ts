@@ -515,3 +515,17 @@ test('week: a private note at a time of day, beside the entries', async ({ page,
   await open(page, 'week');
   await page.screenshot({ path: 'screenshots/week-timed-note-dark.png', animations: 'disabled' });
 });
+
+test('week picker (the week view title)', async ({ page }) => {
+  await open(page, 'week');
+  await page.getByTestId('range-title').click();
+  await page.locator('.date-picker [data-day="2026-12-09"]').hover();
+  await page.screenshot({ path: 'screenshots/week-picker-dark.png', animations: 'disabled' });
+});
+
+test('zooming out from a week to its month leaves a trail', async ({ page }) => {
+  await open(page, 'week', 'light');
+  await page.keyboard.press('1');
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: 'screenshots/zoom-trail-light.png' });
+});

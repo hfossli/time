@@ -36,6 +36,7 @@
 | `src/store/ui.ts`                                       | View, date, dialogs, preferences (localStorage)                                                          |
 | `src/store/memory.ts`                                   | What the track dialog remembers (last project, description, billable)                                    |
 | `src/store/draft.ts`                                    | The track dialog's draft (what saving would do), drawn behind it in the month/week/day views             |
+| `src/store/trail.ts`, `src/paintToggle.ts`              | The fading trail a zoom out leaves; click-and-drag toggles (calendars, columns)                          |
 | `src/components/TrackDialog.tsx`                        | The track dialog: quick entry, pills, days/time ranges, private-note mode                                |
 | `src/views/`                                            | `MonthView`, `TimeGrid` (+ `CalendarViews` for week/day), `TableView`, `ReportsView`                     |
 | `src/views/pageTransition.ts`, `src/lib/wheel.ts`       | Page slides between periods; one-step-per-gesture wheel navigation                                       |

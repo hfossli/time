@@ -194,7 +194,9 @@ stays in view and moves as the quick input or the days grid change.
   footer. Rows are sorted by the column chosen with the headers' sort buttons (`compareRows`, remembered
   in prefs) and then keep their position while you edit. Like a spreadsheet, empty rows continue below
   the data (more appear as you scroll); writes into them are packed right after the last entry
-  (`compactNewRows`, inside `planWrites`). The table opens scrolled to the end of the data. **Hidden
+  (`compactNewRows`, inside `planWrites`). The table opens scrolled to the end of the data. Selecting or
+  painting Billable / Locked past the edge auto-scrolls (`autoScroll`: a rAF loop while the button is
+  down). Billable / Locked are painted by dragging (one `write` / `setLocked` on release). **Hidden
   columns** (`ui.tableHidden`, `visibleColumns`) are left out of the grid: selection indexes, copy and
   positional paste run over the visible columns (`rangeToGrid` / `pasteToWrites` take them).
 

@@ -1,4 +1,7 @@
-import { ChevronLeft, ChevronRight, History, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, History, X } from 'lucide-react';
+import { useState } from 'react';
+import { dayKey, fromDayKey } from '../lib/time.ts';
+import { DatePicker } from './DatePicker.tsx';
 import { periodTitle, weekNumber } from '../lib/period.ts';
 import { useData } from '../store/data.ts';
 import { toggleChanges, useTimeMachine } from '../store/timeMachine.ts';
@@ -58,6 +61,7 @@ export function Header() {
   const filterProject = s.projectFilter ? projects.get(s.projectFilter) : null;
   const canNavigate = dayPeriod(s) !== null || navUnit(s) !== null;
   const changesOpen = useTimeMachine((t) => t.open);
+  const [picker, setPicker] = useState<HTMLElement | null>(null);
 
   return (
     <header className="header">
@@ -84,10 +88,36 @@ export function Header() {
           </button>
         </>
       )}
-      <h1 className="header-title" data-testid="range-title">
-        {title.main}
-        {title.sub && <span className="sub">{title.sub}</span>}
-      </h1>
+      {s.view === 'week' || s.view === 'day' ? (
+        <>
+          <button
+            className="header-title pick"
+            data-testid="range-title"
+            aria-haspopup="dialog"
+            aria-expanded={picker !== null}
+            title={s.view === 'week' ? 'Pick a week' : 'Pick a day'}
+            onClick={(e) => setPicker(picker ? null : e.currentTarget)}
+          >
+            {title.main}
+            {title.sub && <span className="sub">{title.sub}</span>}
+            <ChevronDown size={14} className="chev" />
+          </button>
+          {picker && (
+            <DatePicker
+              anchor={picker}
+              value={dayKey(s.date)}
+              mode={s.view === 'week' ? 'week' : 'day'}
+              onSelect={(day) => ui.set({ date: fromDayKey(day) })}
+              onClose={() => setPicker(null)}
+            />
+          )}
+        </>
+      ) : (
+        <h1 className="header-title" data-testid="range-title">
+          {title.main}
+          {title.sub && <span className="sub">{title.sub}</span>}
+        </h1>
+      )}
       {s.view === 'table' && (
         <div className="seg" role="group" aria-label="Table period">
           {TABLE_UNITS.map((t) => (

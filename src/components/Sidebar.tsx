@@ -20,7 +20,8 @@ import { openNewEntry } from '../actions.ts';
 import { modKey, useNow, useProjectList } from '../hooks.ts';
 import { totalsByProject } from '../lib/stats.ts';
 import { formatDuration } from '../lib/time.ts';
-import { toggleCalendar, useCalendars } from '../store/calendars.ts';
+import { paintToggle } from '../paintToggle.ts';
+import { setCalendarShown, toggleCalendar, useCalendars } from '../store/calendars.ts';
 import { useData } from '../store/data.ts';
 import {
   openDialog,
@@ -188,9 +189,14 @@ export function Sidebar() {
           role="checkbox"
           aria-checked={!c.hidden}
           tabIndex={0}
-          title={c.hidden ? `Show ${c.name}` : `Hide ${c.name}`}
-          onClick={() => toggleCalendar(c)}
-          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleCalendar(c)}
+          aria-label={c.name}
+          title={`${c.hidden ? 'Show' : 'Hide'} ${c.name} — drag over the others to do the same to them`}
+          {...paintToggle('calendars', !c.hidden, (shown) => setCalendarShown(c, shown))}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            toggleCalendar(c);
+          }}
         >
           <span className="cal-check" style={{ '--c': c.color } as React.CSSProperties}>
             {!c.hidden && <Check size={10} strokeWidth={3.5} />}

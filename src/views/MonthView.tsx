@@ -20,6 +20,7 @@ import {
 } from '../lib/time.ts';
 import { saveEntry, useData } from '../store/data.ts';
 import { type DraftEntry, useDraft } from '../store/draft.ts';
+import { useTrail } from '../store/trail.ts';
 import { useMenuTargets } from '../store/menu.ts';
 import { Marquee, useMarquee } from './marquee.tsx';
 import { usePageTransition } from './pageTransition.ts';
@@ -83,6 +84,7 @@ export function MonthView() {
   }, [entries]);
   const totals = useMemo(() => totalsByDay(entries, now), [entries, now]);
 
+  const zoomTrail = useTrail();
   // What the open track dialog would save, in its days (an edited entry or note moves along).
   const pending = useDraft();
   const replaced = pending?.replaces ?? null;
@@ -267,6 +269,14 @@ export function MonthView() {
                         moveToDay(e.dataTransfer.getData(DRAG_TYPE), d);
                       }}
                     >
+                      {zoomTrail?.days.includes(key) && (
+                        <div
+                          key={`trail-${zoomTrail.n}`}
+                          className="mv-trail"
+                          data-testid="zoom-trail"
+                          aria-hidden
+                        />
+                      )}
                       <div className="mv-cell-head">
                         <button
                           className="mv-daynum"

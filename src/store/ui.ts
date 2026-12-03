@@ -13,10 +13,11 @@ import {
   shift,
   startOfDay,
 } from '../lib/time.ts';
-import { type ColumnKey, DEFAULT_SORT, type SortState } from '../lib/table.ts';
+import { type ColumnKey, COLUMNS, DEFAULT_SORT, type SortState } from '../lib/table.ts';
 import type { Slot } from '../lib/track.ts';
 import { createStore } from './createStore.ts';
 import { blockedByPast } from './past.ts';
+import { leaveTrail } from './trail.ts';
 
 export type ViewKind = 'month' | 'week' | 'day' | 'table' | 'reports';
 /** What the table shows: a day/week/month/year around `date`, everything, or `tableRange`. */
@@ -216,9 +217,31 @@ export function goToday(): void {
   setReportRange(currentPeriod(kind, new Date(), s.weekStartsOn));
 }
 
+/** Wider views a calendar view zooms out to. */
+const WIDER: Partial<Record<ViewKind, ViewKind[]>> = { day: ['week', 'month'], week: ['month'] };
+/** Pixels per hour in the hour grid (TimeGrid), to tell which hours the day view shows. */
+const HOUR_PX = 56;
+
+/** The days (and hours, from the day view) in view, for the trail a zoom out leaves. */
+function zoomOutTrail(s: UiState): void {
+  const range = visibleRange(s);
+  if (!range) return;
+  const days: string[] = [];
+  for (let d = range.from; d < range.to; d = addDays(d, 1)) days.push(dayKey(d));
+  const scroll = s.view === 'day' ? document.querySelector('.view .tg-scroll') : null;
+  const hours = scroll
+    ? {
+        from: (scroll.scrollTop / HOUR_PX) * 60,
+        to: ((scroll.scrollTop + scroll.clientHeight) / HOUR_PX) * 60,
+      }
+    : null;
+  leaveTrail(days, hours);
+}
+
 /** Switching to Reports from a calendar date outside the report period shows that date's month. */
 export function setView(view: ViewKind): void {
   const s = ui.get();
+  if (WIDER[s.view]?.includes(view)) zoomOutTrail(s);
   const day = dayKey(s.date);
   if (view === 'reports' && (day < s.reportRange.from || day > s.reportRange.to))
     return ui.set({ view, reportRange: monthRange(s.date.getFullYear(), s.date.getMonth()) });
@@ -233,8 +256,12 @@ export const closeDialog = () => ui.set({ dialog: null });
 export const toggleTheme = () => ui.set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' }));
 
 /** Hides or shows a table column (at least one stays visible). */
-export function toggleTableColumn(key: ColumnKey): void {
+export const toggleTableColumn = (key: ColumnKey) =>
+  setTableColumn(key, ui.get().tableHidden.includes(key));
+
+export function setTableColumn(key: ColumnKey, shown: boolean): void {
   const hidden = ui.get().tableHidden;
-  if (hidden.includes(key)) return ui.set({ tableHidden: hidden.filter((k) => k !== key) });
+  if (shown) return ui.set({ tableHidden: hidden.filter((k) => k !== key) });
+  if (hidden.includes(key) || hidden.length >= COLUMNS.length - 1) return; // keep one
   ui.set({ tableHidden: [...hidden, key] });
 }
