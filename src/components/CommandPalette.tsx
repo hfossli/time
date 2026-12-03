@@ -14,16 +14,13 @@ import {
   StickyNote,
   type LucideIcon,
   Moon,
-  Play,
   Plus,
-  Square,
   ReceiptText,
   Table2,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { doRedo, doUndo, openNewEntry, openNewNote } from '../actions.ts';
-import { modKey, useProjectList, useRunning } from '../hooks.ts';
-import { startTimer, stopTimer } from '../store/data.ts';
+import { modKey, useProjectList } from '../hooks.ts';
 import { toggleChanges } from '../store/timeMachine.ts';
 import {
   closeDialog,
@@ -50,7 +47,6 @@ interface Command {
 
 export function CommandPalette() {
   const projects = useProjectList();
-  const running = useRunning();
   const weekStartsOn = useUi((s) => s.weekStartsOn);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -73,23 +69,6 @@ export function CommandPalette() {
         keys: ['N'],
         run: () => openNewNote(),
       },
-      running
-        ? {
-            id: 'stop',
-            group: 'Entries',
-            label: 'Stop timer',
-            icon: Square,
-            keys: ['S'],
-            run: stopTimer,
-          }
-        : {
-            id: 'start',
-            group: 'Entries',
-            label: 'Start timer',
-            icon: Play,
-            keys: ['S'],
-            run: () => startTimer(),
-          },
       {
         id: 'undo',
         group: 'Entries',
@@ -230,7 +209,7 @@ export function CommandPalette() {
       },
     ];
     return list;
-  }, [projects, running, weekStartsOn]);
+  }, [projects, weekStartsOn]);
 
   const filtered = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);

@@ -225,7 +225,7 @@ export interface CellRange {
 
 /**
  * Cells of `rows` inside `range` (inclusive) as copied to a spreadsheet, optionally preceded by the column
- * titles.
+ * titles. Column numbers count `columns` (the visible ones, when some are hidden).
  */
 export function rangeToGrid(
   rows: Entry[],
@@ -233,8 +233,9 @@ export function rangeToGrid(
   projects: Map<string, Project>,
   now: number,
   withHeader = false,
+  columns: Column[] = COLUMNS,
 ): Grid {
-  const cols = COLUMNS.slice(range.c0, range.c1 + 1);
+  const cols = columns.slice(range.c0, range.c1 + 1);
   const grid: Grid = withHeader ? [cols.map((c) => c.title)] : [];
   for (let r = range.r0; r <= range.r1 && r < rows.length; r++)
     grid.push(cols.map((c) => formatCell(rows[r], c.key, projects, now, 'sheet')));
@@ -536,16 +537,21 @@ export interface PasteTarget {
 /**
  * Turns a pasted grid into row writes.
  *  - A recognised header row maps columns by name (any order, unknown columns ignored).
- *  - Otherwise columns map by position, starting at the target column.
+ *  - Otherwise columns map by position over `columns` (the visible ones), starting at the target column.
  *  - A single value pasted over a larger selection fills every selected cell.
  *  - Rows past the end of the table become new entries.
  */
-export function pasteToWrites(input: Grid, target: PasteTarget, rowsLength: number): RowWrite[] {
+export function pasteToWrites(
+  input: Grid,
+  target: PasteTarget,
+  rowsLength: number,
+  columns: Column[] = COLUMNS,
+): RowWrite[] {
   const grid = normalizeGrid(input);
   if (grid.length === 0) return [];
   const header = detectHeader(grid[0], grid.length);
   const data = header ? grid.slice(1) : grid;
-  const keys = header ?? grid[0].map((_, j) => COLUMNS[target.col + j]?.key ?? null);
+  const keys = header ?? grid[0].map((_, j) => columns[target.col + j]?.key ?? null);
 
   if (
     !header &&
@@ -554,7 +560,7 @@ export function pasteToWrites(input: Grid, target: PasteTarget, rowsLength: numb
     target.rowCount * target.colCount > 1
   ) {
     const value = grid[0][0];
-    const fillKeys = COLUMNS.slice(target.col, target.col + target.colCount).map((c) => c.key);
+    const fillKeys = columns.slice(target.col, target.col + target.colCount).map((c) => c.key);
     const lastRow = Math.min(target.row + target.rowCount, rowsLength);
     const writes: RowWrite[] = [];
     for (let r = target.row; r < lastRow; r++)
@@ -618,4 +624,10 @@ export function compareRows(
         : (x as number) - (y as number);
     return order * sign || byTime(a, b);
   };
+}
+
+/** The columns shown when `hidden` are hidden; never none (the first stays). */
+export function visibleColumns(hidden: readonly ColumnKey[]): Column[] {
+  const shown = COLUMNS.filter((c) => !hidden.includes(c.key));
+  return shown.length ? shown : COLUMNS.slice(0, 1);
 }

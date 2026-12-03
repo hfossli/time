@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { doRedo, doUndo, openNewEntry, openNewNote, toggleTimer } from './actions.ts';
+import { doRedo, doUndo, openNewEntry, openNewNote } from './actions.ts';
 import { CalendarDialog } from './components/CalendarDialog.tsx';
 import { CalendarDrop } from './components/CalendarDrop.tsx';
 import { ChangesPanel } from './components/ChangesPanel.tsx';
@@ -87,7 +87,6 @@ export function App() {
       else if (key === ']' || (key === 'arrowright' && ui.get().view !== 'table')) step(1);
       else if (key === 'c') openNewEntry(dayUnderPointer());
       else if (key === 'n') openNewNote(dayUnderPointer());
-      else if (key === 's') toggleTimer();
       else if (key === 'h') toggleChanges();
       else if (e.key === '?') openDialog({ kind: 'shortcuts' });
       else return;

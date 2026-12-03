@@ -7,22 +7,11 @@ import { dayKey, minutesOfDay, startOfDay } from './lib/time.ts';
 import type { Slot } from './lib/track.ts';
 import { isRunning } from './lib/entry.ts';
 import { confirmAction } from './store/confirm.ts';
-import {
-  commit,
-  deleteItems,
-  describeItems,
-  getData,
-  redo,
-  runningEntry,
-  stopTimer,
-  undo,
-} from './store/data.ts';
+import { commit, deleteItems, describeItems, getData, redo, undo } from './store/data.ts';
 import { type MenuItem, openMenu } from './store/menu.ts';
 import type { Picked } from './views/marquee.tsx';
 import { toast } from './store/toasts.ts';
 import { type DialogPlace, openDialog, ui, visibleRange } from './store/ui.ts';
-
-export const TIMER_INPUT_ID = 'timer-input';
 
 /** Today if it's in the visible period, otherwise the first day of the period. */
 export function defaultDay(): Date {
@@ -113,11 +102,6 @@ export const editNote = (note: Note) =>
     init: { kind: 'note', note },
     place: placeAwayFrom({ noteId: note.id }),
   });
-
-export function toggleTimer(): void {
-  if (runningEntry()) stopTimer();
-  else document.getElementById(TIMER_INPUT_ID)?.focus();
-}
 
 export function doUndo(): void {
   const label = undo();

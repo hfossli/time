@@ -13,7 +13,6 @@ import {
   useUi,
   visibleRange,
 } from '../store/ui.ts';
-import { Timer } from './Timer.tsx';
 
 export function rangeTitle(s: ReturnType<typeof ui.get>): { main: string; sub?: string } {
   const period = dayPeriod(s);
@@ -128,16 +127,14 @@ export function Header() {
       )}
       <div className="spacer" />
       <button
-        className="btn secondary sm changes-btn"
+        className="btn secondary sm icon changes-btn"
         aria-pressed={changesOpen}
         onClick={toggleChanges}
         title="Changes: scrub back through everything you’ve done (H)"
         aria-label="Changes"
       >
-        <History size={14} />
-        <span className="label">Changes</span>
+        <History size={15} />
       </button>
-      <Timer />
     </header>
   );
 }

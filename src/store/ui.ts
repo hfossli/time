@@ -13,7 +13,7 @@ import {
   shift,
   startOfDay,
 } from '../lib/time.ts';
-import { DEFAULT_SORT, type SortState } from '../lib/table.ts';
+import { type ColumnKey, DEFAULT_SORT, type SortState } from '../lib/table.ts';
 import type { Slot } from '../lib/track.ts';
 import { createStore } from './createStore.ts';
 import { blockedByPast } from './past.ts';
@@ -59,6 +59,8 @@ export interface UiState {
   tableRange: DayRange;
   /** Which column the table is sorted by. */
   tableSort: SortState;
+  /** Table columns hidden from view (and from copy / CSV). */
+  tableHidden: ColumnKey[];
   /** The days the Reports view covers (a month by default). */
   reportRange: DayRange;
   theme: Theme;
@@ -72,7 +74,7 @@ export interface UiState {
 const PREFS_KEY = 'time.prefs.v1';
 type Prefs = Pick<
   UiState,
-  'view' | 'tableUnit' | 'tableRange' | 'tableSort' | 'theme' | 'projectFilter'
+  'view' | 'tableUnit' | 'tableRange' | 'tableSort' | 'tableHidden' | 'theme' | 'projectFilter'
 > & {
   /** Explicit choice; otherwise the browser locale decides. */
   weekStartsOn?: number;
@@ -96,6 +98,7 @@ export const ui = createStore<UiState>({
     prefs.tableUnit === 'custom' && !prefs.tableRange ? 'month' : (prefs.tableUnit ?? 'month'),
   tableRange: prefs.tableRange ?? thisMonth(),
   tableSort: prefs.tableSort ?? DEFAULT_SORT,
+  tableHidden: prefs.tableHidden ?? [],
   reportRange: thisMonth(),
   theme: prefs.theme ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'),
   projectFilter: prefs.projectFilter ?? null,
@@ -107,8 +110,25 @@ export const ui = createStore<UiState>({
 let weekStartChosen = prefs.weekStartsOn !== undefined;
 
 ui.subscribe(() => {
-  const { view, tableUnit, tableRange, tableSort, theme, projectFilter, weekStartsOn } = ui.get();
-  const saved: Prefs = { view, tableUnit, tableRange, tableSort, theme, projectFilter };
+  const {
+    view,
+    tableUnit,
+    tableRange,
+    tableSort,
+    tableHidden,
+    theme,
+    projectFilter,
+    weekStartsOn,
+  } = ui.get();
+  const saved: Prefs = {
+    view,
+    tableUnit,
+    tableRange,
+    tableSort,
+    tableHidden,
+    theme,
+    projectFilter,
+  };
   if (weekStartChosen) saved.weekStartsOn = weekStartsOn;
   localStorage.setItem(PREFS_KEY, JSON.stringify(saved));
 });
@@ -211,3 +231,10 @@ export function openDialog(dialog: Dialog): void {
 }
 export const closeDialog = () => ui.set({ dialog: null });
 export const toggleTheme = () => ui.set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' }));
+
+/** Hides or shows a table column (at least one stays visible). */
+export function toggleTableColumn(key: ColumnKey): void {
+  const hidden = ui.get().tableHidden;
+  if (hidden.includes(key)) return ui.set({ tableHidden: hidden.filter((k) => k !== key) });
+  ui.set({ tableHidden: [...hidden, key] });
+}

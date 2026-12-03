@@ -326,15 +326,6 @@ export function deleteEntries(ids: string[]): void {
   deleteItems(ids);
 }
 
-export function startTimer(fields: { description?: string; projectId?: string | null } = {}): void {
-  saveEntry(draftEntry({ start: Date.now(), end: null, ...fields }), 'Start timer');
-}
-
-export function stopTimer(): void {
-  const running = runningEntry();
-  if (running) updateEntry(running.id, { end: Math.max(Date.now(), running.start) }, 'Stop timer');
-}
-
 export function createProject(
   name: string,
   fields: Partial<Pick<Project, 'color' | 'rate' | 'currency'>> = {},

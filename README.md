@@ -18,8 +18,8 @@ Want something to look at first? `pnpm seed` fills an empty database with a few 
 
 ## What it does
 
-- **Month, week, day and table views.** Drag in the calendar, type "Acme 6.5 design review", run a
-  timer, or paste a whole week straight from Excel or Google Sheets.
+- **Month, week, day and table views.** Drag in the calendar, type "Acme 6.5 design review", or paste
+  a whole week straight from Excel or Google Sheets. (Time logs hours; it doesn't run a stopwatch.)
 - **Reports** per calendar month (or any period) with hourly rates, billable amounts, a chart of the
   hours, and copy / CSV for invoicing.
 - **Changes:** scrub back through every edit in any view, and restore an earlier version.

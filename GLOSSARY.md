@@ -7,8 +7,9 @@ Shared vocabulary for code, UI and conversations. Code names in `backticks`.
 **Entry** (`Entry`) — One block of tracked time: start, end, description, optional project, billable flag.
 Called a "time entry" in the UI.
 
-**Running entry / timer** — An entry whose `end` is `null`. Its duration grows until it is stopped.
-At most one entry can run. _Starting_ a timer stops the running one; _stopping_ sets `end` to now.
+**Running entry** — An entry whose `end` is `null`; its duration counts up to now. Time no longer starts
+timers (ADR 0017: recording time belongs in another app), but a running entry from before is still
+shown and can be given an end in the track dialog. At most one entry can run.
 
 **Project** (`Project`) — A named, colored bucket for entries (a client, product or area). Names are
 unique ignoring case. Deleting a project keeps its entries but clears their project.
@@ -162,6 +163,10 @@ _row selection_ (Delete removes the entries).
 **Empty rows** — The table's rows below the data, numbered like a spreadsheet and extended as you
 scroll. Typing or pasting into any of them adds entries right after the last one (entries have no gaps).
 The first one shows "New entry…"; the table opens scrolled to it, and ⌘↓ jumps there.
+
+**Hidden columns** — Table columns taken out of view (the toolbar's **Columns** menu, or right-click a
+header → Hide). Hidden columns are left out of the grid: selection, copy, Copy all, CSV and positional
+paste use the columns shown; a pasted header row still maps by name to any column. Remembered.
 
 **Sort** — Each table column header has a small sort button (shown on hover, and always on the sorted
 column with its direction). Click to sort ascending, again to reverse. Empty values sort last; ties stay

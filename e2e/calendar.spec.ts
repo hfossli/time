@@ -151,24 +151,28 @@ test('keyboard navigation between views and periods', async ({ page }) => {
   expect(NOW.getDate()).toBe(2);
 });
 
-test('timer starts, shows elapsed time and stops into an entry', async ({ page, request }) => {
-  await open(page, 'day');
-  await page.keyboard.press('s');
-  await page.keyboard.type('Investigating bug');
-  await page.keyboard.press('Enter');
-  const timer = page.getByTestId('timer');
-  await expect(timer.locator('.pulse')).toBeVisible();
-  await expect(page.locator('.tg-event.running')).toContainText('Investigating bug');
-  await settled(page);
-  expect((await snapshot(request)).entries[0]).toMatchObject({
-    description: 'Investigating bug',
-    end: null,
-  });
+test('the top bar: no timer, an icon for Changes, every control the same height', async ({
+  page,
+  request,
+}) => {
+  await open(page, 'table');
+  await expect(page.getByPlaceholder('What are you working on?')).toHaveCount(0);
+  const changes = page.locator('header').getByRole('button', { name: 'Changes' });
+  await expect(changes).toHaveText('');
+  const heights = await page
+    .locator('header')
+    .evaluate((header) =>
+      [...header.querySelectorAll<HTMLElement>(':scope > button, :scope > .seg')].map((el) =>
+        Math.round(el.getBoundingClientRect().height),
+      ),
+    );
+  expect(heights.length).toBeGreaterThanOrEqual(5); // Today, ‹, ›, the table's periods, Changes
+  expect(new Set(heights)).toEqual(new Set([28]));
 
-  await timer.getByRole('button', { name: 'Stop timer' }).click();
-  await expect(timer.locator('.pulse')).toHaveCount(0);
+  // S used to start a timer; recording time belongs in another app.
+  await page.keyboard.press('s');
   await settled(page);
-  expect((await snapshot(request)).entries[0].end).not.toBeNull();
+  expect((await snapshot(request)).entries).toEqual([]);
 });
 
 test('week start can be changed from the command menu and is remembered', async ({ page }) => {

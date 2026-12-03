@@ -487,3 +487,12 @@ test('track dialog beside the preview of what it would save (week)', async ({ pa
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'screenshots/track-draft-week-dark.png', animations: 'disabled' });
 });
+
+test('table: hiding columns', async ({ page }) => {
+  await open(page, 'table');
+  await page.getByRole('button', { name: 'Columns' }).click();
+  const menu = page.getByRole('group', { name: 'Columns' });
+  await menu.getByLabel('Start').uncheck();
+  await menu.getByLabel('End').uncheck();
+  await page.screenshot({ path: 'screenshots/table-columns-dark.png', animations: 'disabled' });
+});

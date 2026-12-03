@@ -9,6 +9,7 @@ import {
   pasteToWrites,
   planWrites,
   rangeToGrid,
+  visibleColumns,
   type TableContext,
 } from './table.ts';
 import { parseDuration } from './parse.ts';
@@ -528,5 +529,50 @@ describe('compactNewRows', () => {
     expect(plan.created).toBe(3);
     expect(plan.errors).toEqual([]);
     expect(plan.entries.map((e) => e.day)).toEqual(['2026-12-07', '2026-12-08', '2026-12-09']);
+  });
+});
+
+describe('hidden columns', () => {
+  const rows = [timed('a', '2026-12-01', '09:00', '10:30', { description: 'One' })];
+  const shown = visibleColumns(['start', 'end', 'locked']);
+
+  it('lists what’s left, in order — never nothing', () => {
+    expect(shown.map((c) => c.key)).toEqual([
+      'date',
+      'duration',
+      'project',
+      'description',
+      'billable',
+    ]);
+    expect(visibleColumns(COLUMNS.map((c) => c.key)).map((c) => c.key)).toEqual(['date']);
+  });
+
+  it('copies only the visible columns', () => {
+    const range = { r0: 0, r1: 0, c0: 0, c1: shown.length - 1 };
+    expect(rangeToGrid(rows, range, projectsById, 0, true, shown)).toEqual([
+      ['Date', 'Duration', 'Project', 'Description', 'Billable'],
+      ['2026-12-01', '1.5', '', 'One', 'No'],
+    ]);
+  });
+
+  it('pastes by position into the visible columns; by name into any', () => {
+    const target = { row: 0, col: 0, rowCount: 1, colCount: 1 };
+    expect(pasteToWrites([['2026-12-02', '2', 'Acme', 'Review']], target, 1, shown)).toEqual([
+      {
+        row: 0,
+        cells: { date: '2026-12-02', duration: '2', project: 'Acme', description: 'Review' },
+      },
+    ]);
+    expect(
+      pasteToWrites(
+        [
+          ['Date', 'Start'],
+          ['2026-12-02', '09:00'],
+        ],
+        target,
+        1,
+        shown,
+      )[0].cells,
+    ).toEqual({ date: '2026-12-02', start: '09:00' });
   });
 });

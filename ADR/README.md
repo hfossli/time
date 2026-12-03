@@ -19,3 +19,4 @@ Supersede rather than edit accepted decisions.
 - [0014 — An hours chart in Reports, in the projects' own colors](0014-hours-chart-in-reports.md)
 - [0015 — Importing calendars from .ics files](0015-importing-ics-files.md)
 - [0016 — Accumulated hours in Reports, against the period before](0016-accumulated-hours-in-reports.md)
+- [0017 — No timer: Time logs hours, it doesn't record them](0017-no-timer.md)

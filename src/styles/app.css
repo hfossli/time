@@ -439,74 +439,6 @@ button {
   position: relative;
 }
 
-/* ——— Timer ——————————————————————————————————————————————————————— */
-
-.timer {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 32px;
-  padding: 0 2px 0 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-input);
-  width: min(400px, 32vw);
-  /* Gives way first when the header is crowded (the table view's period buttons). */
-  min-width: 200px;
-}
-.timer:focus-within {
-  border-color: var(--accent);
-}
-.timer input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  height: 100%;
-}
-.timer input::placeholder {
-  color: var(--text-4);
-}
-.timer .elapsed {
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-  color: var(--text);
-  padding: 0 6px;
-}
-.timer-btn {
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  display: grid;
-  place-items: center;
-  background: var(--accent);
-  color: #fff;
-  flex: none;
-}
-.timer-btn:hover {
-  background: var(--accent-hover);
-}
-.timer-btn.stop {
-  background: var(--danger);
-}
-.timer.running {
-  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
-}
-.pulse {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--danger);
-  flex: none;
-  animation: pulse 1.6s ease-in-out infinite;
-}
-@keyframes pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
-
 /* ——— Popover / menu ———————————————————————————————————————————————— */
 
 .popover {
@@ -3099,20 +3031,6 @@ body {
 
 /* ——— Changes (time machine) —————————————————————————————————————————— */
 
-.header {
-  container-type: inline-size;
-}
-@container (max-width: 1080px) {
-  .changes-btn {
-    width: 24px;
-    padding: 0;
-    justify-content: center;
-  }
-  .changes-btn .label {
-    display: none;
-  }
-}
-
 .changes-btn[aria-pressed='true'] {
   background: var(--accent-soft);
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
@@ -4100,4 +4018,47 @@ body {
   .note-chip.draft {
     animation: none;
   }
+}
+
+/* ——— Table: showing and hiding columns ——————————————————————————————————— */
+
+.tv-columns {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+}
+.tv-column-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.tv-column-toggle:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.tv-column-toggle input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+.tv-columns .btn {
+  margin-top: 4px;
+  justify-content: center;
+}
+
+/* ——— Top bar: every control the same height ——————————————————————————————— */
+
+.header .btn.sm {
+  height: 28px;
+}
+.header .btn.sm.icon {
+  width: 28px;
+}
+.header .seg button {
+  height: 22px;
 }

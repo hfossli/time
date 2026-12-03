@@ -353,7 +353,7 @@ test('editing an entry without a time keeps it untimed — or gives it times fro
 
   await page.locator('.lane-chip', { hasText: 'planning' }).click();
   await expect(dialog(page).locator('.crumb')).toHaveText('Time entry'); // not a running timer
-  await expect(dialog(page).getByRole('button', { name: /Continue/ })).toBeVisible();
+  await expect(dialog(page).getByRole('button', { name: /Continue/ })).toHaveCount(0); // no timers
   await expect(dialog(page).getByTestId('pill-duration')).toContainText('3h');
   await dialog(page).locator('[data-testid="slot"] [data-col="start"]').dblclick();
   await page.keyboard.type('13');

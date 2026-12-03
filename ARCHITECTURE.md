@@ -27,7 +27,8 @@ owns one SQLite file. No accounts, no auth. The server binds to `127.0.0.1` by d
   - untimed ("8h on Tuesday"): `start = end = null`; `duration = 0` means not filled in yet (shown as
     _required_ in the table),
   - timed: `start`/`end` set and `duration = end − start`,
-  - running timer: `start` set, `end = null` (a partial unique index allows only one).
+  - running: `start` set, `end = null` (a partial unique index allows only one). Time no longer
+    starts timers (ADR 0017); running entries from before still show and can be ended.
     `normalizeEntry` (`src/lib/entry.ts`) derives `day` and `duration` from the times on every save; the
     server recomputes the duration of timed entries too. `note` is a private note on the entry.
     `locked` entries can't be changed or deleted until unlocked (ADR 0009; enforced in UI, store and
@@ -189,7 +190,9 @@ stays in view and moves as the quick input or the days grid change.
   footer. Rows are sorted by the column chosen with the headers' sort buttons (`compareRows`, remembered
   in prefs) and then keep their position while you edit. Like a spreadsheet, empty rows continue below
   the data (more appear as you scroll); writes into them are packed right after the last entry
-  (`compactNewRows`, inside `planWrites`). The table opens scrolled to the end of the data.
+  (`compactNewRows`, inside `planWrites`). The table opens scrolled to the end of the data. **Hidden
+  columns** (`ui.tableHidden`, `visibleColumns`) are left out of the grid: selection indexes, copy and
+  positional paste run over the visible columns (`rangeToGrid` / `pasteToWrites` take them).
 
 Shared by all views:
 

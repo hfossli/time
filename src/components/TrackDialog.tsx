@@ -7,7 +7,6 @@ import {
   History,
   Lock,
   LockOpen,
-  Play,
   Plus,
   StickyNote,
   Text,
@@ -31,7 +30,6 @@ import {
   saveEntries,
   saveEntry,
   saveNote,
-  startTimer,
   updateEntry,
   useData,
 } from '../store/data.ts';
@@ -473,17 +471,6 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
               >
                 <Copy size={14} />
               </IconButton>
-              {!running && (
-                <IconButton
-                  label="Continue (start a timer like this)"
-                  onClick={() => {
-                    startTimer({ description: editing.description, projectId: editing.projectId });
-                    closeDialog();
-                  }}
-                >
-                  <Play size={14} />
-                </IconButton>
-              )}
             </>
           )}
           {deletable && (

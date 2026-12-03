@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Entry, Project } from '../shared/types.ts';
-import { byTime, isRunning, type RunningEntry } from './lib/entry.ts';
+import { byTime } from './lib/entry.ts';
 import { overlaps } from './lib/stats.ts';
 import type { Range } from './lib/time.ts';
 import { useData } from './store/data.ts';
@@ -14,14 +14,6 @@ export function useNow(intervalMs = 30_000): number {
     return () => clearInterval(id);
   }, [intervalMs]);
   return now;
-}
-
-export function useRunning(): RunningEntry | null {
-  const entries = useData((s) => s.entries);
-  return useMemo(() => {
-    for (const e of entries.values()) if (isRunning(e)) return e;
-    return null;
-  }, [entries]);
 }
 
 /** Entries overlapping `range` (or all), honoring the sidebar project filter. Sorted by start. */

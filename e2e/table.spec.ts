@@ -439,3 +439,54 @@ test('Custom shows any period in the table, picked in the period picker', async 
   await page.reload();
   await expect(title).toHaveText(/1 Oct – 30 Nov 2026/);
 });
+
+test('columns can be hidden; copy and paste use the columns that are shown', async ({
+  page,
+  request,
+}) => {
+  await open(page, 'table');
+  const table = page.getByTestId('table');
+  const headers = page.locator('.tv-head [role="columnheader"]');
+  await expect(headers).toHaveText(
+    ['Date', 'Start', 'End', 'Duration', 'Project', 'Description', 'Billable', 'Locked'].map(
+      (t) => new RegExp(`^${t}`),
+    ),
+  );
+
+  // From the toolbar…
+  await page.getByRole('button', { name: 'Columns' }).click();
+  const menu = page.getByRole('group', { name: 'Columns' });
+  await menu.getByLabel('Start').uncheck();
+  await menu.getByLabel('End').uncheck();
+  await page.keyboard.press('Escape');
+  // …or the header's right-click menu.
+  await page.locator('.tv-head [data-col="locked"]').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Hide Locked' }).click();
+  await expect(headers).toHaveCount(5);
+  await expect(page.getByRole('button', { name: /Columns · 3 hidden/ })).toBeVisible();
+
+  // Pasting four columns fills the four shown columns from the active cell.
+  await table.focus();
+  await page.keyboard.press('ControlOrMeta+ArrowDown'); // the new-entry row
+  await pasteText(page, '2026-12-01\t2\tAcme\tReview');
+  await settled(page);
+  expect((await snapshot(request)).entries).toMatchObject([
+    { day: '2026-12-01', duration: 2 * 3_600_000, description: 'Review', start: null },
+  ]);
+
+  // Copy gives what's shown.
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('ControlOrMeta+C');
+  expect(await readClipboard(page)).toBe(
+    ['Date\tDuration\tProject\tDescription\tBillable', '2026-12-01\t2\tAcme\tReview\tNo'].join(
+      '\n',
+    ),
+  );
+
+  // Remembered, and easy to undo.
+  await page.reload();
+  await expect(headers).toHaveCount(5);
+  await page.locator('.tv-head [data-col="date"]').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Show all columns' }).click();
+  await expect(headers).toHaveCount(8);
+});

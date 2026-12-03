@@ -4,6 +4,9 @@ import {
   ArrowUp,
   ArrowUpDown,
   Check,
+  Columns3,
+  Eye,
+  EyeOff,
   ClipboardPaste,
   Copy,
   Download,
@@ -15,14 +18,16 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { Entry, Project } from '../../shared/types.ts';
 import { entryMenu, setLocked } from '../actions.ts';
 import { DatePicker } from '../components/DatePicker.tsx';
+import { Popover } from '../components/Popover.tsx';
 import { modKey, useElementSize, useEntriesIn, useNow } from '../hooks.ts';
 import { localeDateOrder } from '../lib/parse.ts';
 import { entryDuration, isMissingDuration, isRunning } from '../lib/entry.ts';
 import { overlaps } from '../lib/stats.ts';
 import {
   type CellRange,
+  type Column,
   type ColumnKey,
-  COLUMNS,
+  COLUMNS as COLUMN_LIST,
   compareRows,
   formatCell,
   pasteToWrites,
@@ -31,6 +36,7 @@ import {
   rangeToGrid,
   type RowWrite,
   type TableContext,
+  visibleColumns,
   type WriteOptions,
 } from '../lib/table.ts';
 import { dayKey, formatDuration, fromDayKey, isSameDay, startOfDay } from '../lib/time.ts';
@@ -39,15 +45,14 @@ import { confirmAction } from '../store/confirm.ts';
 import { commit, deleteEntries, newId, snapshotQuery, useData } from '../store/data.ts';
 import { toast } from '../store/toasts.ts';
 import { copyGrid, downloadCsv as saveCsv } from '../exportGrid.ts';
-import { ui, useUi, visibleRange } from '../store/ui.ts';
+import { openMenu } from '../store/menu.ts';
+import { toggleTableColumn, ui, useUi, visibleRange } from '../store/ui.ts';
 
 const ROW_H = 32;
 /** Empty rows always shown below the data; more appear as you scroll (like a spreadsheet). */
 const EMPTY_ROWS = 40;
 const ROW_LIMIT = 100_000;
 const GUTTER = 44;
-const LAST_COL = COLUMNS.length - 1;
-const COLS_TEMPLATE = `${GUTTER}px ${COLUMNS.map((c) => (c.width ? `${c.width}px` : 'minmax(280px, 1fr)')).join(' ')}`;
 const dateOrder = localeDateOrder();
 
 interface Pos {
@@ -92,6 +97,11 @@ export function TableView() {
   const tableRange = useUi((s) => s.tableRange);
   const date = useUi((s) => s.date);
   const weekStartsOn = useUi((s) => s.weekStartsOn);
+  // Hidden columns are left out of the grid: selection, copy and positional paste use what's shown.
+  const hidden = useUi((s) => s.tableHidden);
+  const cols = useMemo(() => visibleColumns(hidden), [hidden]);
+  const lastCol = cols.length - 1;
+  const colsTemplate = `${GUTTER}px ${cols.map((c) => (c.width ? `${c.width}px` : 'minmax(280px, 1fr)')).join(' ')}`;
   const range = useMemo(
     () => visibleRange({ view: 'table', tableUnit, tableRange, date, weekStartsOn }),
     [tableUnit, tableRange, date, weekStartsOn],
@@ -127,6 +137,13 @@ export function TableView() {
     });
 
   const [sel, setSel] = useState<Selection | null>(null);
+  // Column numbers shift when columns are hidden or shown: start the selection over.
+  const [shownFor, setShownFor] = useState(hidden);
+  if (shownFor !== hidden) {
+    setShownFor(hidden);
+    setSel(null);
+  }
+  const [columnsMenu, setColumnsMenu] = useState<HTMLElement | null>(null);
   const [editing, setEditingState] = useState<Editing | null>(null);
   /** Double-clicked date cell: shows the month calendar anchored to it. */
   const [datePicker, setDatePicker] = useState<{ r: number; anchor: HTMLElement } | null>(null);
@@ -146,9 +163,9 @@ export function TableView() {
   const clampPos = useCallback(
     (p: Pos): Pos => ({
       r: Math.max(0, Math.min(p.r, maxRow)),
-      c: Math.max(0, Math.min(p.c, LAST_COL)),
+      c: Math.max(0, Math.min(p.c, lastCol)),
     }),
-    [maxRow],
+    [maxRow, lastCol],
   );
   const selRange = useMemo(() => (sel ? toRange(sel) : null), [sel]);
 
@@ -255,7 +272,7 @@ export function TableView() {
   );
 
   const cellText = (r: number, c: number) =>
-    r < rows.length ? formatCell(rows[r], COLUMNS[c].key, projects, now) : '';
+    r < rows.length ? formatCell(rows[r], cols[c].key, projects, now) : '';
 
   /** Rows × columns of a selection that hold real entries (the "new entry" row excluded). */
   const fillCells = (r: CellRange) => {
@@ -264,7 +281,7 @@ export function TableView() {
   };
 
   const startEdit = (p: Pos, value?: string) => {
-    const key = COLUMNS[p.c].key;
+    const key = cols[p.c].key;
     // Typing over a multi-cell selection fills every selected cell (the selection stays).
     if (value !== undefined && selRange && fillCells(selRange) > 1) {
       setEditing({ ...p, value, fill: selRange });
@@ -312,11 +329,11 @@ export function TableView() {
   const commitEdit = (): boolean => {
     const current = editingRef.current;
     if (!current) return true;
-    const key = COLUMNS[current.c].key;
+    const key = cols[current.c].key;
     if (current.fill) {
       const f = current.fill;
       const cells = Object.fromEntries(
-        COLUMNS.slice(f.c0, f.c1 + 1).map((c) => [c.key, current.value]),
+        cols.slice(f.c0, f.c1 + 1).map((c) => [c.key, current.value]),
       );
       const writes: RowWrite[] = [];
       for (let row = f.r0; row <= Math.min(f.r1, rows.length - 1); row++)
@@ -336,7 +353,7 @@ export function TableView() {
       setEditing(null);
       applyPlan(
         plan,
-        current.r < rows.length ? `Edit ${COLUMNS[current.c].title.toLowerCase()}` : 'Add entry',
+        current.r < rows.length ? `Edit ${cols[current.c].title.toLowerCase()}` : 'Add entry',
         true,
       );
       return true;
@@ -379,21 +396,21 @@ export function TableView() {
 
   const copySelection = useCallback(
     (clipboard: DataTransfer, s: Selection | null) => {
-      const r = s ? toRange(s) : { r0: 0, r1: rows.length - 1, c0: 0, c1: LAST_COL };
+      const r = s ? toRange(s) : { r0: 0, r1: rows.length - 1, c0: 0, c1: lastCol };
       const withHeader = !s || s.header;
-      const grid = rangeToGrid(rows, r, projects, Date.now(), withHeader);
+      const grid = rangeToGrid(rows, r, projects, Date.now(), withHeader, cols);
       if (grid.length === 0) return 0;
       clipboard.setData('text/plain', toTsv(grid));
       clipboard.setData('text/html', toHtmlTable(grid, { header: withHeader }));
       return grid.length - (withHeader ? 1 : 0);
     },
-    [rows, projects],
+    [rows, projects, cols, lastCol],
   );
 
   const clearSelection = useCallback(
     (s: Selection) => {
       const r = toRange(s);
-      const cells = Object.fromEntries(COLUMNS.slice(r.c0, r.c1 + 1).map((c) => [c.key, '']));
+      const cells = Object.fromEntries(cols.slice(r.c0, r.c1 + 1).map((c) => [c.key, '']));
       const writes: RowWrite[] = [];
       for (let row = r.r0; row <= Math.min(r.r1, rows.length - 1); row++)
         writes.push({ row, cells });
@@ -401,7 +418,7 @@ export function TableView() {
       if (plan.entries.length === 0 && writes.length > 0 && r.c0 === 0 && r.c1 === 0)
         toast('Every entry needs a date — it can be changed, not cleared');
     },
-    [rows, write],
+    [rows, write, cols],
   );
 
   const deleteSelectedRows = useCallback(
@@ -438,7 +455,7 @@ export function TableView() {
       const target = r
         ? { row: r.r0, col: r.c0, rowCount: r.r1 - r.r0 + 1, colCount: r.c1 - r.c0 + 1 }
         : { row: rows.length, col: 0, rowCount: 1, colCount: 1 };
-      const writes = pasteToWrites(grid, target, rows.length);
+      const writes = pasteToWrites(grid, target, rows.length, cols);
       write(writes, 'Paste');
       if (writes.length > 0) {
         const width = Math.max(...grid.map((g) => g.length));
@@ -448,7 +465,7 @@ export function TableView() {
           anchor: { r: row, c: target.col },
           focus: {
             r: row + writes.length - 1,
-            c: Math.min(LAST_COL, target.col + Math.max(width, target.colCount) - 1),
+            c: Math.min(lastCol, target.col + Math.max(width, target.colCount) - 1),
           },
           header: false,
           rows: false,
@@ -463,7 +480,7 @@ export function TableView() {
       document.removeEventListener('cut', onCut);
       document.removeEventListener('paste', onPaste);
     };
-  }, [sel, rows, copySelection, clearSelection, write, editingRef]);
+  }, [sel, rows, copySelection, clearSelection, write, editingRef, cols, lastCol]);
 
   // ——— Keyboard ———————————————————————————————————————————————————
 
@@ -492,7 +509,7 @@ export function TableView() {
       const f = sel.focus;
       const next = mod
         ? // ⌘↓ goes to the first empty row, where the next entry goes.
-          { r: d.r ? (d.r < 0 ? 0 : rows.length) : f.r, c: d.c ? (d.c < 0 ? 0 : LAST_COL) : f.c }
+          { r: d.r ? (d.r < 0 ? 0 : rows.length) : f.r, c: d.c ? (d.c < 0 ? 0 : lastCol) : f.c }
         : { r: f.r + d.r, c: f.c + d.c };
       const p = clampPos(next);
       setSel(e.shiftKey ? { ...sel, focus: p } : single(p));
@@ -504,8 +521,8 @@ export function TableView() {
         const f = sel.focus;
         let c = f.c + (e.shiftKey ? -1 : 1);
         let r = f.r;
-        if (c > LAST_COL) [c, r] = [0, r + 1];
-        if (c < 0) [c, r] = [LAST_COL, r - 1];
+        if (c > lastCol) [c, r] = [0, r + 1];
+        if (c < 0) [c, r] = [lastCol, r - 1];
         setSel(single(clampPos({ r, c })));
         return;
       }
@@ -513,7 +530,7 @@ export function TableView() {
         handled();
         startEdit(sel.focus);
         return;
-      case key === ' ' && ['billable', 'locked'].includes(COLUMNS[sel.focus.c].key):
+      case key === ' ' && ['billable', 'locked'].includes(cols[sel.focus.c].key):
         handled();
         startEdit(sel.focus);
         return;
@@ -534,7 +551,7 @@ export function TableView() {
         handled();
         setSel({
           anchor: { r: 0, c: 0 },
-          focus: { r: Math.max(0, rows.length - 1), c: LAST_COL },
+          focus: { r: Math.max(0, rows.length - 1), c: lastCol },
           header: true,
           rows: true,
         });
@@ -545,7 +562,7 @@ export function TableView() {
         const sourceRow = r.r0 === r.r1 ? r.r0 - 1 : r.r0;
         if (sourceRow < 0 || sourceRow >= rows.length) return;
         const cells = Object.fromEntries(
-          COLUMNS.slice(r.c0, r.c1 + 1).map((c, i) => [c.key, cellText(sourceRow, r.c0 + i)]),
+          cols.slice(r.c0, r.c1 + 1).map((c, i) => [c.key, cellText(sourceRow, r.c0 + i)]),
         ) as Partial<Record<ColumnKey, string>>;
         const writes: RowWrite[] = [];
         for (let row = Math.max(r.r0, sourceRow + 1); row <= r.r1; row++)
@@ -591,7 +608,7 @@ export function TableView() {
     e.preventDefault();
     scrollRef.current?.focus({ preventScroll: true });
     const anchor = e.shiftKey && sel ? { r: sel.anchor.r, c: 0 } : { r, c: 0 };
-    setSel({ anchor, focus: { r, c: LAST_COL }, header: false, rows: true });
+    setSel({ anchor, focus: { r, c: lastCol }, header: false, rows: true });
   };
   const onHeaderDown = (e: React.MouseEvent, c: number) => {
     if (editingRef.current && !commitEdit()) return;
@@ -607,10 +624,11 @@ export function TableView() {
   const copyAll = async () => {
     const grid = rangeToGrid(
       rows,
-      { r0: 0, r1: rows.length - 1, c0: 0, c1: LAST_COL },
+      { r0: 0, r1: rows.length - 1, c0: 0, c1: lastCol },
       projects,
       Date.now(),
       true,
+      cols,
     );
     await copyGrid(grid);
     toast(`Copied ${rows.length} rows with headers — paste into Excel or Google Sheets`);
@@ -619,10 +637,11 @@ export function TableView() {
   const downloadCsv = () => {
     const grid = rangeToGrid(
       rows,
-      { r0: 0, r1: rows.length - 1, c0: 0, c1: LAST_COL },
+      { r0: 0, r1: rows.length - 1, c0: 0, c1: lastCol },
       projects,
       Date.now(),
       true,
+      cols,
     );
     saveCsv(grid, `time-${range ? dayKey(range.from) : 'all'}.csv`);
   };
@@ -635,12 +654,12 @@ export function TableView() {
     if (!selRange) return null;
     const r1 = Math.min(selRange.r1, rows.length - 1);
     const count = (r1 - selRange.r0 + 1) * (selRange.c1 - selRange.c0 + 1);
-    const durationCol = COLUMNS.findIndex((c) => c.key === 'duration');
+    const durationCol = cols.findIndex((c) => c.key === 'duration');
     const sumsDuration = selRange.c0 <= durationCol && durationCol <= selRange.c1;
     let sum = 0;
     for (let r = selRange.r0; r <= r1; r++) sum += entryDuration(rows[r], now);
     return { rows: r1 - selRange.r0 + 1, count, sum: sumsDuration ? sum : null };
-  }, [selRange, rows, now]);
+  }, [selRange, rows, now, cols]);
 
   // Empty rows: at least EMPTY_ROWS below the data, and always a screen more than you've scrolled to
   // or selected — so scrolling down keeps revealing empty rows, like a spreadsheet.
@@ -663,7 +682,7 @@ export function TableView() {
   return (
     <div
       className="tv"
-      style={{ '--cols': COLS_TEMPLATE, '--row-h': `${ROW_H}px` } as React.CSSProperties}
+      style={{ '--cols': colsTemplate, '--row-h': `${ROW_H}px` } as React.CSSProperties}
     >
       <div className="tv-toolbar">
         <span className="hint">
@@ -679,6 +698,40 @@ export function TableView() {
             <Trash2 size={14} /> Delete {Math.min(selRange.r1, rows.length - 1) - selRange.r0 + 1}{' '}
             rows
           </button>
+        )}
+        <button
+          className="btn sm"
+          aria-expanded={columnsMenu !== null}
+          onClick={(e) => setColumnsMenu(columnsMenu ? null : e.currentTarget)}
+          title="Show or hide columns"
+        >
+          <Columns3 size={14} />
+          {hidden.length ? `Columns · ${hidden.length} hidden` : 'Columns'}
+        </button>
+        {columnsMenu && (
+          <Popover anchor={columnsMenu} onClose={() => setColumnsMenu(null)} width={200}>
+            <div className="tv-columns" role="group" aria-label="Columns">
+              {COLUMN_LIST.map((col) => {
+                const shown = !hidden.includes(col.key);
+                return (
+                  <label key={col.key} className="tv-column-toggle">
+                    <input
+                      type="checkbox"
+                      checked={shown}
+                      disabled={shown && cols.length === 1}
+                      onChange={() => toggleTableColumn(col.key)}
+                    />
+                    {col.title}
+                  </label>
+                );
+              })}
+              {hidden.length > 0 && (
+                <button className="btn sm" onClick={() => ui.set({ tableHidden: [] })}>
+                  Show all
+                </button>
+              )}
+            </div>
+          </Popover>
         )}
         <button
           className="btn sm"
@@ -702,7 +755,7 @@ export function TableView() {
         data-testid="table"
         role="grid"
         aria-rowcount={rowCount + 1}
-        aria-colcount={COLUMNS.length}
+        aria-colcount={cols.length}
       >
         <div className="tv-row tv-head" role="row">
           <div
@@ -713,13 +766,13 @@ export function TableView() {
               scrollRef.current?.focus({ preventScroll: true });
               setSel({
                 anchor: { r: 0, c: 0 },
-                focus: { r: Math.max(0, rows.length - 1), c: LAST_COL },
+                focus: { r: Math.max(0, rows.length - 1), c: lastCol },
                 header: true,
                 rows: true,
               });
             }}
           />
-          {COLUMNS.map((col, c) => (
+          {cols.map((col, c) => (
             <div
               key={col.key}
               role="columnheader"
@@ -729,6 +782,25 @@ export function TableView() {
               data-col={col.key}
               className={`tv-cell ${col.align ?? ''} ${sel?.header && selRange && c >= selRange.c0 && c <= selRange.c1 ? 'sel-col' : ''} ${sort.key === col.key ? 'sorted' : ''}`}
               onMouseDown={(e) => onHeaderDown(e, c)}
+              onContextMenu={(e) =>
+                openMenu(e, [
+                  {
+                    label: `Hide ${col.title}`,
+                    icon: EyeOff,
+                    disabled: cols.length === 1,
+                    run: () => toggleTableColumn(col.key),
+                  },
+                  ...(hidden.length
+                    ? [
+                        {
+                          label: 'Show all columns',
+                          icon: Eye,
+                          run: () => ui.set({ tableHidden: [] }),
+                        },
+                      ]
+                    : []),
+                ])
+              }
             >
               <span className="text">{col.title}</span>
               <button
@@ -775,7 +847,7 @@ export function TableView() {
                 <div className="tv-cell rownum" onMouseDown={(e) => onRowNumDown(e, r)}>
                   {r + 1}
                 </div>
-                {COLUMNS.map((col, c) => {
+                {cols.map((col, c) => {
                   const active = sel && sel.focus.r === r && sel.focus.c === c;
                   const isEditing = editing && editing.r === r && editing.c === c;
                   const flashing = entry && flash.ids.has(entry.id);
@@ -795,6 +867,7 @@ export function TableView() {
                       {isEditing ? (
                         <CellEditor
                           editing={editing}
+                          column={cols[editing.c]}
                           onChange={(value) => setEditing({ ...editing, value })}
                           onFinish={finishEdit}
                           onCancel={cancelEdit}
@@ -991,15 +1064,17 @@ function CellEditor({
   onFinish,
   onCancel,
   onBlurCommit,
+  column,
 }: {
   editing: Editing;
+  column: Column;
   onChange: (value: string) => void;
   onFinish: (dr: number, dc: number) => void;
   onCancel: () => void;
   onBlurCommit: () => void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
-  const key = COLUMNS[editing.c].key;
+  const key = column.key;
   useLayoutEffect(() => {
     const el = ref.current!;
     el.focus({ preventScroll: true });
@@ -1014,7 +1089,7 @@ function CellEditor({
       onChange={(e) => onChange(e.target.value)}
       onBlur={onBlurCommit}
       onMouseDown={(e) => e.stopPropagation()}
-      aria-label={COLUMNS[editing.c].title}
+      aria-label={column.title}
       onKeyDown={(e) => {
         const moves: Record<string, [number, number]> = {
           Enter: [e.shiftKey ? -1 : 1, 0],
