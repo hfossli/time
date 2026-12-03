@@ -3491,6 +3491,21 @@ body {
 .tg-cal.compact .tg-cal-track:hover {
   transform: translateY(-50%) scale(1.1);
 }
+/* Tracked or free, with nothing on screen in its place (its entries' project is switched off): a
+   calm block — solid border, a check when tracked. */
+.tg-cal.tracked:not(.strip),
+.tg-cal.free:not(.strip) {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--c) 30%, transparent);
+  border-left-color: color-mix(in srgb, var(--c) 60%, transparent);
+  background: color-mix(in srgb, var(--c) 8%, var(--bg-panel));
+}
+.tg-cal-check {
+  display: inline;
+  vertical-align: -1px;
+  margin-right: 4px;
+  color: var(--success);
+}
 /* Tracked or free: a thin strip at the right edge (the card has the details) */
 .tg-cal.strip {
   left: auto;

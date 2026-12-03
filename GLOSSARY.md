@@ -232,7 +232,8 @@ in iCal format". Works like a password: kept only on the server (the browser see
 
 **Meeting** (`CalendarEvent`) — One occurrence of a calendar event in the views. Untracked and upcoming
 meetings are dashed blocks beside the entries (title wrapping over the lines that fit); tracked and free
-ones are a thin **strip** at the day column's edge. **All-day** events go in the "no time" lane.
+ones are a thin **strip** at the day column's edge where an entry on screen takes their place — when
+that entry's project is switched off, they stay a calm block (solid border, ✓ when tracked). **All-day** events go in the "no time" lane.
 
 **Meeting card** (`MeetingCard`) — A meeting in full (title, time, place, calendar, whether it's
 tracked), beside it: on hover, or kept open by a click, tap or Enter — strips too. Has **Track this

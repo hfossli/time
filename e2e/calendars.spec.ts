@@ -291,3 +291,27 @@ test('meetings show in full on hover or a click — tracked ones too, from their
   await meeting(page, 'Customer call').getByRole('button', { name: 'Track Customer call' }).click();
   await expect(dialog(page).getByTestId('pill-description')).toContainText('Customer call');
 });
+
+test('a tracked meeting is a strip only while the entry covering it is on screen', async ({
+  page,
+}) => {
+  await open(page, 'week');
+  const res = await page.request.post('/api/calendars/import', {
+    data: { ics: ics(OWNER, WEEK_MEETINGS), fileName: 'work.ics' },
+  });
+  expect(res.ok()).toBe(true);
+  await page.reload();
+  const review = meeting(page, 'Design review');
+  await expect(review).toHaveClass(/strip/);
+
+  // The entry that tracks it has no project: switch "No project" off — the meeting gets its space back.
+  await page.locator('[data-project-row=""]').click();
+  await expect(page.locator('.tg-event', { hasText: 'Design review' })).toHaveCount(0);
+  await expect(review).not.toHaveClass(/strip/);
+  await expect(review).toHaveAttribute('data-status', 'tracked'); // still tracked, by the hidden entry
+  await expect(review).toContainText('Design review');
+  expect((await review.boundingBox())!.width).toBeGreaterThan(100);
+
+  await page.locator('[data-project-row=""]').click();
+  await expect(review).toHaveClass(/strip/);
+});

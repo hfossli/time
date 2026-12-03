@@ -367,6 +367,21 @@ test('calendar: meetings next to tracked time (week)', async ({ page, request })
   });
 });
 
+test('calendar: tracked meetings keep their space when their entries are hidden', async ({
+  page,
+  request,
+}) => {
+  await withCalendar(request, async () => {
+    await open(page, 'week', 'light');
+    await page.locator('[data-project-row="sample-project-3"]').click({ modifiers: ['Alt'] }); // only Hiring
+    await expect(page.locator('.tg-cal').first()).toBeVisible();
+    await page.screenshot({
+      path: 'screenshots/calendar-hidden-projects-light.png',
+      animations: 'disabled',
+    });
+  });
+});
+
 test('calendar: untracked meetings per day (month, light)', async ({ page, request }) => {
   await withCalendar(request, async () => {
     await open(page, 'month', 'light');

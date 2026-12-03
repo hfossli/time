@@ -1,4 +1,4 @@
-import { CalendarDays, Lock, Plus, StickyNote } from 'lucide-react';
+import { CalendarDays, Check, Lock, Plus, StickyNote } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CalendarEvent, Entry, Note } from '../../shared/types.ts';
 import {
@@ -235,11 +235,15 @@ export function TimeGrid({ days }: { days: Date[] }) {
           start,
           end: Math.max(end, start + 15 * MINUTE),
         });
-        // Meetings to act on are blocks beside the entries; tracked (or free) ones are thin strips at
-        // the column's edge, so the entries that cover them keep their width.
+        // Meetings to act on are blocks beside the entries. Tracked (or free) ones become thin strips
+        // at the column's edge — but only where something on screen takes their place (an entry of a
+        // project that's switched on, or a timed note); otherwise they stay readable blocks.
+        const taken = (m: (typeof meetings)[number]) =>
+          segments.some((x) => x.start < m.end && x.end > m.start) ||
+          timedNotes.some((x) => x.start < m.end && x.end > m.start);
         const asBlock = (m: (typeof meetings)[number]) => {
           const st = calendar.status.get(m.event.id);
-          return st === 'untracked' || st === 'upcoming';
+          return st === 'untracked' || st === 'upcoming' || !taken(m);
         };
         const strips = meetings.filter((m) => !asBlock(m));
         const stripLanes = layoutIntervals(strips.map((m) => block(m.event.id, m.start, m.end)));
@@ -1000,6 +1004,7 @@ function MeetingBlock(p: {
       onKeyDown={(e) => openOnKey(e, () => p.cards.open(event, e.currentTarget))}
     >
       <div className="tg-cal-title" style={{ WebkitLineClamp: lines }}>
+        {status === 'tracked' && <Check size={11} strokeWidth={3} className="tg-cal-check" />}
         {title}
       </div>
       {!compact && <div className="tg-cal-time">{time}</div>}
