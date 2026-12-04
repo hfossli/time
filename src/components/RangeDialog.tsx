@@ -9,14 +9,16 @@ import { Modal } from './Modal.tsx';
 import { PeriodPicker, useFilteredByDay, usePickerTimeline } from './PeriodPicker.tsx';
 
 /**
- * The table's "Custom" period: the Reports period picker in a dialog. Pick a week, month, quarter,
- * year or any span (click, Shift+click, drag); "Show in table" applies it.
+ * The table's period, opened from its title: the Reports period picker in a dialog. Pick a week,
+ * month, quarter, year or any span (click, Shift+click, drag); "Show in table" applies it. "All time"
+ * shows every entry.
  */
 export function RangeDialog() {
   const weekStartsOn = useUi((s) => s.weekStartsOn);
   const projects = useData((s) => s.projects);
   const byDay = useFilteredByDay();
   const now = useNow();
+  const allTime = useUi((s) => s.tableRange === null);
   const [draft, setDraft] = useState<DayRange>(() => tableDays(ui.get()));
   // The picker shows the draft's year until you browse to another one.
   const draftYear = fromDayKey(draft.from).getFullYear();
@@ -25,8 +27,8 @@ export function RangeDialog() {
   const timeline = usePickerTimeline(byDay, projects, shown.year, weekStartsOn, now);
   const title = periodTitle(draft, weekStartsOn);
 
-  const apply = () => {
-    setTableRange(draft);
+  const apply = (range: DayRange | null) => {
+    setTableRange(range);
     closeDialog();
   };
 
@@ -60,10 +62,18 @@ export function RangeDialog() {
           {title.sub && <span>{title.sub}</span>}
         </span>
         <span className="spacer" />
+        <button
+          className="btn"
+          aria-pressed={allTime}
+          onClick={() => apply(null)}
+          title="Every entry, from the first to the last"
+        >
+          All time
+        </button>
         <button className="btn" onClick={closeDialog}>
           Cancel
         </button>
-        <button className="btn primary" onClick={apply} autoFocus>
+        <button className="btn primary" onClick={() => apply(draft)} autoFocus>
           Show in table
         </button>
       </div>

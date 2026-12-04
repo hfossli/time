@@ -75,10 +75,12 @@ midnight count toward each day by the part that falls inside it.
 **View** (`ViewKind`) — How entries are shown: _Month_, _Week_, _Day_, _Table_ or _Reports_. Switched in
 the sidebar or with 1–5 (the top bar has no view buttons).
 
-**Period** — The span of time the current view shows, e.g. "week 49". The table's period can be a
-week, month, year, _All_ or **Custom**: any period picked in the period picker (`RangeDialog`, kept in
-`ui.tableRange`; a whole week, month or year picked there becomes that unit). `[` / `]` step one
-period (a custom one by its own kind), `T` goes to today.
+**Period** — The span of time the current view shows, e.g. "week 49". The **Table Period**
+(`ui.tableRange`) is this year to begin with; its title ("2026") is a button that opens the period
+picker (`RangeDialog`): any week, month, quarter, year, span — or **All time** (`null`). `[` / `]` and
+‹ › step to the next period of the same kind (`shiftRange`), `T` to the one around today
+(`periodAround`). It's remembered: a whole week, month, quarter or year comes back as the current one,
+a span as it was. The table and the calendar views follow each other's date.
 
 **Zoom-out trail** (`src/store/trail.ts`) — Going from the day view to the week or month view, or from
 the week to the month, the days (and the day view's hours) you were looking at are tinted in the wider

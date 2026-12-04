@@ -34,7 +34,12 @@ export async function open(
       localStorage.getItem('time.prefs.v1') ??
       localStorage.setItem(
         'time.prefs.v1',
-        JSON.stringify({ view: v, theme: t, tableUnit: 'month' }),
+        // The table on this month (it starts on the year otherwise).
+        JSON.stringify({
+          view: v,
+          theme: t,
+          tablePeriod: { from: '2026-12-01', to: '2026-12-31' },
+        }),
       ),
     [view, theme],
   );

@@ -188,9 +188,10 @@ stays in view and moves as the quick input or the days grid change.
   between the lines nearest where it was pressed and where it is; a click makes an hour from the
   nearest line). Day adds a summary side panel with
   notes.
-- **Table** (`src/views/TableView.tsx`): a spreadsheet of a week, month, year, everything, or a
-  **custom** period (`ui.tableRange`, picked in `RangeDialog` — the Reports period picker in a dialog;
-  `visibleRange`/`dayPeriod` in `src/store/ui.ts`). Virtualized rows, cell selection, in-place
+- **Table** (`src/views/TableView.tsx`): a spreadsheet of one period of days — this year to begin
+  with, or any week, month, quarter, year or span, or all time (`ui.tableRange`, `null` = all time),
+  picked in `RangeDialog` (the Reports period picker in a dialog) from the title button;
+  `visibleRange`/`dayPeriod`/`setTableRange`/`goToDate` in `src/store/ui.ts`. Virtualized rows, cell selection, in-place
   editing, typing over a selection fills every selected cell, ⌫ clears the selection, fill down, delete
   rows. Untimed rows have empty Start/End; a missing duration shows as _required_ and is counted in the
   footer. Rows are sorted by the column chosen with the headers' sort buttons (`compareRows`, remembered

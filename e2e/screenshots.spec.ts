@@ -268,7 +268,8 @@ test('table sorted by a column', async ({ page }) => {
 
 test('table opens at the end, with blank rows to type or paste into', async ({ page }) => {
   await open(page, 'table');
-  await page.getByRole('button', { name: 'All', exact: true }).last().click();
+  await page.getByTestId('range-title').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'All time' }).click();
   await page.locator('.tv-row.next [data-col="date"]').click();
   await page.screenshot({ path: 'screenshots/table-empty-rows-dark.png', animations: 'disabled' });
 });
@@ -432,12 +433,22 @@ test('reports: a week of the breakdown expanded into its projects', async ({ pag
   await page.screenshot({ path: 'screenshots/reports-breakdown-dark.png', animations: 'disabled' });
 });
 
+test('table: this year, the title a button for the period picker', async ({ page }) => {
+  await open(page, 'table');
+  await page.evaluate(() => {
+    const prefs = JSON.parse(localStorage.getItem('time.prefs.v1')!);
+    delete prefs.tablePeriod;
+    localStorage.setItem('time.prefs.v1', JSON.stringify(prefs));
+  });
+  await page.reload();
+  await expect(page.getByTestId('range-title')).toHaveText('2026');
+  await page.getByTestId('range-title').hover();
+  await page.screenshot({ path: 'screenshots/table-year-dark.png', animations: 'disabled' });
+});
+
 test('table: a custom period picked in the period picker', async ({ page }) => {
   await open(page, 'table');
-  await page
-    .getByRole('group', { name: 'Table period' })
-    .getByRole('button', { name: 'Custom' })
-    .click();
+  await page.getByTestId('range-title').click();
   const dialog = page.getByRole('dialog');
   await dialog.locator('.pp-cell[data-month="2026-10"]').click();
   await dialog.locator('.pp-cell[data-week="48"]').click({ modifiers: ['Shift'] });

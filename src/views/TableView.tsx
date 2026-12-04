@@ -105,7 +105,6 @@ export function TableView() {
   const filter = hiddenProjects.join(',');
   // With every project but one switched off, new rows go into that one (so they stay in view).
   const sole = soleProject(hiddenProjects, [...projects.keys(), '']);
-  const tableUnit = useUi((s) => s.tableUnit);
   const tableRange = useUi((s) => s.tableRange);
   const date = useUi((s) => s.date);
   const weekStartsOn = useUi((s) => s.weekStartsOn);
@@ -115,8 +114,8 @@ export function TableView() {
   const lastCol = cols.length - 1;
   const colsTemplate = `${GUTTER}px ${cols.map((c) => (c.width ? `${c.width}px` : 'minmax(280px, 1fr)')).join(' ')}`;
   const range = useMemo(
-    () => visibleRange({ view: 'table', tableUnit, tableRange, date, weekStartsOn }),
-    [tableUnit, tableRange, date, weekStartsOn],
+    () => visibleRange({ view: 'table', tableRange, date, weekStartsOn }),
+    [tableRange, date, weekStartsOn],
   );
   const now = useNow(15_000);
   const visible = useEntriesIn(range, now);

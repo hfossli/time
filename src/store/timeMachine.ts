@@ -14,7 +14,7 @@ import { createStore } from './createStore.ts';
 import { commit, type DataState, getData, onSaved, toState, whenSaved } from './data.ts';
 import { showPast } from './past.ts';
 import { toast } from './toasts.ts';
-import { setReportRange, ui, visibleRange } from './ui.ts';
+import { goToDate, setReportRange, ui, visibleRange } from './ui.ts';
 
 export interface TimeMachineState {
   open: boolean;
@@ -143,7 +143,7 @@ function followChange(events: HistoryEvent[], from: number, to: number): boolean
     return day >= range.from && day < range.to;
   });
   if (visible) return false;
-  ui.set({ date: fromDayKey(days[0]) });
+  goToDate(fromDayKey(days[0]));
   return true;
 }
 

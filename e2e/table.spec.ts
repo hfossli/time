@@ -378,7 +378,7 @@ test('opens scrolled to the end, with empty rows below the data to type or paste
   await expect(page.locator('.tv-row[data-row="33"] .tv-cell.active')).toHaveCount(1);
 });
 
-test('Custom shows any period in the table, picked in the period picker', async ({
+test('the table shows this year; its title opens the period picker; ‹ › step by the period', async ({
   page,
   request,
 }) => {
@@ -386,58 +386,99 @@ test('Custom shows any period in the table, picked in the period picker', async 
   const days = (await snapshot(request)).entries.map((e) => e.day);
   const count = (from: string, to: string) => days.filter((d) => d >= from && d <= to).length;
   await open(page, 'table');
-  // Views are switched from the sidebar; the top bar has no view buttons.
-  await expect(page.getByRole('group', { name: 'View' })).toHaveCount(0);
+  // Nothing remembered: the year.
+  await page.evaluate(() => {
+    const prefs = JSON.parse(localStorage.getItem('time.prefs.v1')!);
+    delete prefs.tablePeriod;
+    localStorage.setItem('time.prefs.v1', JSON.stringify(prefs));
+  });
+  await page.reload();
 
-  const periods = page.getByRole('group', { name: 'Table period' });
   const title = page.getByTestId('range-title');
   const footer = page.locator('.tv-footer');
   const dialog = page.getByRole('dialog');
+  await expect(title).toHaveText('2026');
+  await expect(footer).toContainText(`${count('2026-01-01', '2026-12-31')} entries`);
+  // No period buttons, no view buttons: the title is the picker.
+  await expect(page.getByRole('group', { name: 'Table period' })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'View' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Previous' }).click();
+  await expect(title).toHaveText('2025');
+  await page.getByRole('button', { name: 'Today' }).click();
+  await expect(title).toHaveText('2026');
 
   // A quarter.
-  await periods.getByRole('button', { name: 'Custom' }).click();
+  await title.click();
+  await expect(title).toHaveAttribute('aria-expanded', 'true');
   await dialog.locator('.pp-row.quarters .pp-cell', { hasText: 'Q4' }).click();
   await expect(dialog.getByTestId('range-summary')).toHaveText(/Q4\s*2026/);
   await dialog.getByRole('button', { name: 'Show in table' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(title).toHaveText(/Q4\s*2026/);
-  await expect(periods.getByRole('button', { name: 'Custom' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
   await expect(footer).toContainText(`${count('2026-10-01', '2026-12-31')} entries`);
   // ‹ › step by the period's own kind.
   await page.getByRole('button', { name: 'Previous' }).click();
   await expect(title).toHaveText(/Q3\s*2026/);
   await page.getByRole('button', { name: 'Next' }).click();
 
-  // A whole month is just "Month".
-  await periods.getByRole('button', { name: 'Custom' }).click();
+  // A month.
+  await title.click();
   await dialog.getByRole('button', { name: 'This month' }).click();
   await dialog.getByRole('button', { name: 'Show in table' }).click();
-  await expect(periods.getByRole('button', { name: 'Month' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await expect(title).toContainText('December');
+  await expect(title).toHaveText(/December\s*2026/);
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(title).toHaveText(/January\s*2027/);
+  await page.getByRole('button', { name: 'Previous' }).click();
 
   // A span: click October, Shift+click November. Cancel keeps what was shown.
-  await periods.getByRole('button', { name: 'Custom' }).click();
+  await title.click();
   await dialog.locator('.pp-cell[data-month="2026-10"]').click();
   await dialog.locator('.pp-cell[data-month="2026-11"]').click({ modifiers: ['Shift'] });
   await expect(dialog.getByTestId('range-summary')).toHaveText(/1 Oct – 30 Nov 2026\s*61 days/);
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(title).toContainText('December');
-  await periods.getByRole('button', { name: 'Custom' }).click();
+  await title.click();
   await dialog.locator('.pp-cell[data-month="2026-10"]').click();
   await dialog.locator('.pp-cell[data-month="2026-11"]').click({ modifiers: ['Shift'] });
   await dialog.getByRole('button', { name: 'Show in table' }).click();
   await expect(title).toHaveText(/1 Oct – 30 Nov 2026/);
   await expect(footer).toContainText(`${count('2026-10-01', '2026-11-30')} entries`);
-
   // It's remembered.
   await page.reload();
   await expect(title).toHaveText(/1 Oct – 30 Nov 2026/);
+
+  // All time: no stepping.
+  await title.click();
+  await dialog.getByRole('button', { name: 'All time' }).click();
+  await expect(title).toHaveText('All time');
+  await expect(footer).toContainText(`${days.length} entries`);
+  await expect(page.getByRole('button', { name: 'Previous' })).toHaveCount(0);
+  await title.click();
+  await expect(dialog.getByRole('button', { name: 'All time' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
+test('the table and the calendar views follow each other to another period', async ({
+  page,
+  request,
+}) => {
+  await seed(request);
+  await open(page, 'table');
+  const title = page.getByTestId('range-title');
+  await expect(title).toHaveText(/December\s*2026/);
+  // Stepping the table moves the calendar views along.
+  await page.getByRole('button', { name: 'Previous' }).click();
+  await expect(title).toHaveText(/November\s*2026/);
+  const nav = (view: string) =>
+    page.locator('.nav-item').filter({ hasText: new RegExp(`^${view}`) });
+  await nav('Week').click();
+  await expect(title).toContainText('26 Oct – 1 Nov');
+  // A calendar date outside the table's month: the table shows that date's month.
+  await page.getByRole('button', { name: 'Previous' }).click();
+  await nav('Table').click();
+  await expect(title).toHaveText(/October\s*2026/);
 });
 
 test('columns can be hidden; copy and paste use the columns that are shown', async ({

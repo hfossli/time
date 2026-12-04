@@ -95,6 +95,17 @@ export function currentPeriod(kind: PeriodKind, today: Date, weekStartsOn: numbe
   }
 }
 
+/**
+ * The period of the same kind as `r` that contains `day`: the week, month, quarter or year around it;
+ * a custom span moves by whole spans of its own length.
+ */
+export function periodAround(r: DayRange, day: Date, weekStartsOn: number): DayRange {
+  const kind = periodKind(r, weekStartsOn);
+  if (kind !== 'custom') return currentPeriod(kind, day, weekStartsOn);
+  const n = Math.floor(daysBetween(fromDayKey(r.from), day) / rangeDays(r));
+  return shiftRange(r, n, weekStartsOn);
+}
+
 /** ISO 8601 week number of the week that starts on `weekStart` (its Thursday decides the year). */
 export function weekNumber(weekStart: Date): number {
   const thursday = addDays(weekStart, 3);

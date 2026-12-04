@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   currentPeriod,
   monthRange,
+  periodAround,
   periodKind,
   periodLabel,
   periodsIn,
@@ -58,6 +59,28 @@ describe('periods', () => {
     const today = new Date(2026, 11, 2);
     expect(currentPeriod('week', today, MON)).toEqual({ from: '2026-11-30', to: '2026-12-06' });
     expect(currentPeriod('custom', today, MON)).toEqual(monthRange(2026, 11));
+  });
+
+  it('finds the period of the same kind around a day', () => {
+    const day = new Date(2025, 4, 20);
+    expect(periodAround(yearRange(2026), day, MON)).toEqual(yearRange(2025));
+    expect(periodAround(quarterRange(2026, 3), day, MON)).toEqual(quarterRange(2025, 1));
+    expect(periodAround(monthRange(2026, 11), day, MON)).toEqual(monthRange(2025, 4));
+    expect(periodAround(weekRange(new Date(2026, 11, 2), MON), day, MON)).toEqual({
+      from: '2025-05-19',
+      to: '2025-05-25',
+    });
+    // A span moves by whole spans of its length, to the one the day falls in.
+    const span = { from: '2026-12-01', to: '2026-12-10' };
+    expect(periodAround(span, new Date(2026, 11, 25), MON)).toEqual({
+      from: '2026-12-21',
+      to: '2026-12-30',
+    });
+    expect(periodAround(span, new Date(2026, 10, 30), MON)).toEqual({
+      from: '2026-11-21',
+      to: '2026-11-30',
+    });
+    expect(periodAround(span, new Date(2026, 11, 10), MON)).toEqual(span);
   });
 
   it('lists the ISO weeks with days in a year', () => {

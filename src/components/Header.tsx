@@ -14,7 +14,6 @@ import {
   openDialog,
   showAllProjects,
   step,
-  type TableUnit,
   ui,
   useUi,
   visibleRange,
@@ -48,14 +47,6 @@ export function rangeTitle(s: ReturnType<typeof ui.get>): { main: string; sub?: 
       return { main: fmt({ year: 'numeric' }) };
   }
 }
-
-const TABLE_UNITS: { unit: TableUnit; label: string }[] = [
-  { unit: 'week', label: 'Week' },
-  { unit: 'month', label: 'Month' },
-  { unit: 'year', label: 'Year' },
-  { unit: 'all', label: 'All' },
-  { unit: 'custom', label: 'Custom' },
-];
 
 export function Header() {
   const s = useUi((st) => st);
@@ -128,31 +119,26 @@ export function Header() {
             />
           )}
         </>
+      ) : s.view === 'table' ? (
+        <button
+          className="header-title pick"
+          data-testid="range-title"
+          aria-haspopup="dialog"
+          aria-expanded={s.dialog?.kind === 'table-range'}
+          title="Pick a period: a week, month, quarter, year, any span — or all time"
+          onClick={() => openDialog({ kind: 'table-range' })}
+        >
+          <span className="title-text">
+            {title.main}
+            {title.sub && <span className="sub">{title.sub}</span>}
+          </span>
+          <ChevronDown size={14} className="chev" />
+        </button>
       ) : (
         <h1 className="header-title" data-testid="range-title">
           {title.main}
           {title.sub && <span className="sub">{title.sub}</span>}
         </h1>
-      )}
-      {s.view === 'table' && (
-        <div className="seg" role="group" aria-label="Table period">
-          {TABLE_UNITS.map((t) => (
-            <button
-              key={t.unit}
-              aria-pressed={s.tableUnit === t.unit}
-              onClick={() =>
-                t.unit === 'custom'
-                  ? openDialog({ kind: 'table-range' })
-                  : ui.set({ tableUnit: t.unit })
-              }
-              title={
-                t.unit === 'custom' ? 'Pick any period: weeks, months, quarters or a span' : ''
-              }
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
       )}
       {hiddenCount > 0 && (
         <span className="filter-chip" data-testid="filter-chip">
