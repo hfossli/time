@@ -6,7 +6,7 @@
 import type { HistoryEvent } from '../../shared/types.ts';
 import { eventDays, moveThrough, movedItems, restoreChange } from '../lib/history.ts';
 import { monthRange } from '../lib/period.ts';
-import { fromDayKey } from '../lib/time.ts';
+import { dateFormat, fromDayKey } from '../lib/time.ts';
 import { type MovedItems, popOut } from '../views/changeAnimations.ts';
 import { api } from './api.ts';
 import { confirmAction } from './confirm.ts';
@@ -177,7 +177,7 @@ export const togglePlay = () => (timeMachine.get().playing ? pause() : play());
 // ——— Restoring ——————————————————————————————————————————————————————
 
 export const formatWhen = (at: number) =>
-  new Intl.DateTimeFormat(undefined, {
+  dateFormat({
     weekday: 'short',
     day: 'numeric',
     month: 'short',

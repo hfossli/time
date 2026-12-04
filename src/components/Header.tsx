@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronLeft, ChevronRight, History } from 'lucide-react';
 import { useState } from 'react';
-import { dayKey, fromDayKey } from '../lib/time.ts';
+import { dateFormat, dayKey, fromDayKey } from '../lib/time.ts';
 import { DatePicker } from './DatePicker.tsx';
 import { MonthPicker } from './MonthPicker.tsx';
 import { periodTitle, weekNumber } from '../lib/period.ts';
@@ -22,8 +22,7 @@ export function rangeTitle(s: ReturnType<typeof ui.get>): { main: string; sub?: 
   const range = visibleRange(s);
   const unit = navUnit(s);
   if (!range || !unit) return { main: 'All time' };
-  const fmt = (o: Intl.DateTimeFormatOptions, d = range.from) =>
-    new Intl.DateTimeFormat(undefined, o).format(d);
+  const fmt = (o: Intl.DateTimeFormatOptions, d = range.from) => dateFormat(o).format(d);
   switch (unit) {
     case 'day':
       return {

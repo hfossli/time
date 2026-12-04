@@ -13,7 +13,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { HistoryEvent } from '../../shared/types.ts';
 import { useNow } from '../hooks.ts';
 import { countEvent, describeEvent, eventTone } from '../lib/history.ts';
-import { dayKey } from '../lib/time.ts';
+import { dateFormat, dayKey } from '../lib/time.ts';
 import {
   backToNow,
   closeChanges,
@@ -36,7 +36,7 @@ const dayLabel = (at: number, today: Date) => {
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
   if (key === dayKey(yesterday)) return 'Yesterday';
-  return new Intl.DateTimeFormat(undefined, {
+  return dateFormat({
     day: 'numeric',
     month: 'short',
     ...(new Date(at).getFullYear() !== today.getFullYear() && { year: 'numeric' }),

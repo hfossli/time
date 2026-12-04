@@ -1,4 +1,3 @@
-import { CalendarRange, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNow } from '../hooks.ts';
 import { type DayRange, periodTitle, pickerYears } from '../lib/period.ts';
@@ -41,16 +40,6 @@ export function RangeDialog({ target }: { target: 'table' | 'reports' }) {
 
   return (
     <Modal onClose={closeDialog} wide label={text.label}>
-      <div className="dialog-head">
-        <span className="crumb">
-          <CalendarRange size={12} />
-          {text.label}
-        </span>
-        <span className="spacer" />
-        <button className="btn icon sm" onClick={closeDialog} aria-label="Close">
-          <X size={15} />
-        </button>
-      </div>
       <div className="dialog-body range-dialog">
         <PeriodPicker
           range={draft}

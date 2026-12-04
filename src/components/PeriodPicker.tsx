@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Entry, Project } from '../../shared/types.ts';
 import { isShown } from '../lib/filter.ts';
 import { formatHours, formatMoney, formatMoneyCompact } from '../lib/money.ts';
@@ -137,10 +137,10 @@ export function PeriodPicker(p: PeriodPickerProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const anchor = useRef<DayRange | null>(null);
   const [dragging, setDragging] = useState(false);
-  /** The part of the timeline in view, as fractions of it (for the scrollbar). */
-  const [view, setView] = useState({ left: 0, width: 1 });
-  const [barDragging, setBarDragging] = useState(false);
+  const thumbRef = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
+  /** A pick is being dragged (the period is under the pointer: no need to look where it is). */
+  const picking = useRef(false);
   const today = new Date(p.now);
 
   // Opens on the period's year; a period picked out of sight (a preset) is scrolled to.
@@ -152,13 +152,15 @@ export function PeriodPicker(p: PeriodPickerProps) {
       reveal(el, range, false);
       return;
     }
+    if (picking.current) return; // reading positions would force a layout on every step
     const a = dayX(el, range.from);
     const b = dayX(el, range.to, true);
     if (a !== null && b !== null && (b <= el.scrollLeft || a >= el.scrollLeft + el.clientWidth))
       reveal(el, range, true);
   }, [range]);
 
-  // A mouse wheel scrolls the timeline sideways; the scrollbar follows the scrolling.
+  // A mouse wheel scrolls the timeline sideways. The scrollbar's handle follows the scrolling — set
+  // on the element, not through React, so scrolling doesn't re-render the years.
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -167,8 +169,12 @@ export function PeriodPicker(p: PeriodPickerProps) {
       e.preventDefault();
       el.scrollLeft += e.deltaY;
     };
-    const onScroll = () =>
-      setView({ left: el.scrollLeft / el.scrollWidth, width: el.clientWidth / el.scrollWidth });
+    const onScroll = () => {
+      const thumb = thumbRef.current;
+      if (!thumb) return;
+      thumb.style.left = `${(el.scrollLeft / el.scrollWidth) * 100}%`;
+      thumb.style.width = `${(el.clientWidth / el.scrollWidth) * 100}%`;
+    };
     const resize = new ResizeObserver(onScroll);
     resize.observe(el);
     el.addEventListener('wheel', onWheel, { passive: false });
@@ -185,18 +191,19 @@ export function PeriodPicker(p: PeriodPickerProps) {
     const el = scrollRef.current;
     if (e.button !== 0 || !el) return;
     e.preventDefault();
-    const bar = e.currentTarget.getBoundingClientRect();
+    const barEl = e.currentTarget;
+    const bar = barEl.getBoundingClientRect();
     const perPx = el.scrollWidth / bar.width;
     if (!(e.target as HTMLElement).classList.contains('pp-thumb'))
       el.scrollLeft = (e.clientX - bar.left) * perPx - el.clientWidth / 2;
     const startX = e.clientX;
     const start = el.scrollLeft;
-    setBarDragging(true);
+    barEl.classList.add('dragging');
     const onMove = (m: PointerEvent) => {
       el.scrollLeft = start + (m.clientX - startX) * perPx;
     };
     const stop = () => {
-      setBarDragging(false);
+      barEl.classList.remove('dragging');
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', stop);
       window.removeEventListener('pointercancel', stop);
@@ -228,6 +235,7 @@ export function PeriodPicker(p: PeriodPickerProps) {
     let last = spanRanges(from, picked);
     onChange(last);
     setDragging(true);
+    picking.current = true;
 
     let x = e.clientX;
     let y = e.clientY;
@@ -257,6 +265,7 @@ export function PeriodPicker(p: PeriodPickerProps) {
     const stop = () => {
       cancelAnimationFrame(frame);
       setDragging(false);
+      picking.current = false;
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', stop);
       window.removeEventListener('pointercancel', stop);
@@ -267,8 +276,10 @@ export function PeriodPicker(p: PeriodPickerProps) {
   };
 
   /** Keyboard (Enter/Space on a focused cell) picks it; pointer picks happen on pointerdown. */
-  const onKeyPick = (e: React.MouseEvent, r: DayRange) => {
-    if (e.detail !== 0) return;
+  const onKeyPick = (e: React.MouseEvent) => {
+    const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-from]');
+    if (e.detail !== 0 || !cell) return;
+    const r = { from: cell.dataset.from!, to: cell.dataset.to! };
     anchor.current = r;
     onChange(r);
   };
@@ -315,94 +326,93 @@ export function PeriodPicker(p: PeriodPickerProps) {
         ))}
       </div>
 
-      <div
-        ref={scrollRef}
-        className={`pp-scroll ${dragging ? 'dragging' : ''}`}
-        data-testid="period-timeline"
-        onPointerDown={onDown}
-      >
-        {p.years.map((y) => (
-          <YearTrack key={y.year} timeline={y} range={range} today={today} onKeyPick={onKeyPick} />
-        ))}
+      <div className="pp-timeline">
+        <div
+          ref={scrollRef}
+          className={`pp-scroll ${dragging ? 'dragging' : ''}`}
+          data-testid="period-timeline"
+          onPointerDown={onDown}
+          onClick={onKeyPick}
+        >
+          {p.years.map((y) => (
+            <YearTrack
+              key={y.year}
+              timeline={y}
+              // Only the years the period touches re-render when it changes.
+              range={touches(range, y.year) ? range : null}
+              now={p.now}
+            />
+          ))}
+        </div>
       </div>
       <div
-        className={`pp-scrollbar ${barDragging ? 'dragging' : ''}`}
+        className="pp-scrollbar"
         data-testid="period-scrollbar"
         onPointerDown={onBarDown}
         aria-hidden
       >
-        <div
-          className="pp-thumb"
-          style={{ left: `${view.left * 100}%`, width: `${view.width * 100}%` }}
-        />
+        <div ref={thumbRef} className="pp-thumb" />
       </div>
     </div>
   );
 }
 
-/** One year of the timeline: the year, its quarters, months and weeks on a grid of its days. */
-function YearTrack({
-  timeline,
-  range,
-  today,
-  onKeyPick,
-}: {
-  timeline: YearTimeline;
-  range: DayRange;
-  today: Date;
-  onKeyPick: (e: React.MouseEvent, r: DayRange) => void;
-}) {
+/** Whether a period has days in `year` (or in a week shared with it). */
+const touches = (r: DayRange, year: number) => r.from <= `${year}-12-31` && r.to >= `${year}-01-01`;
+
+type RowKey = 'years' | 'quarters' | 'months' | 'weeks';
+const ROWS: { key: RowKey; label: (year: number) => string }[] = [
+  { key: 'years', label: (y) => `Year ${y}` },
+  { key: 'quarters', label: (y) => `Quarters of ${y}` },
+  { key: 'months', label: (y) => `Months of ${y}` },
+  { key: 'weeks', label: (y) => `Weeks of ${y}` },
+];
+
+/** A cell of a year: what doesn't change while picking (where it sits, its label and tooltip). */
+interface Cell {
+  r: DayRange;
+  className: string;
+  data?: Record<string, string | number>;
+  title?: string;
+  style: React.CSSProperties;
+  content: React.ReactNode;
+}
+
+const reportTitle = (head: string, report: Report) =>
+  [
+    head,
+    `${formatHours(report.ms)} h`,
+    ...report.amounts.map((a) => formatMoney(a.amount, a.currency)),
+  ].join(' · ');
+
+/**
+ * A year's cells and where they sit. Cells are placed by percentages of the year's days (not on a
+ * grid of 365 columns), so laying them out costs next to nothing.
+ */
+function yearCells(timeline: YearTimeline, now: number) {
   const { year } = timeline;
+  const today = new Date(now);
   const jan1 = new Date(year, 0, 1);
   const yearDays = daysBetween(jan1, new Date(year + 1, 0, 1));
   const index = (day: string) => daysBetween(jan1, fromDayKey(day));
-  /** Grid columns (1-based, end exclusive) for the part of `r` inside this year, or null. */
-  const columns = (r: DayRange) => {
+  const pct = (days: number) => `${(days / yearDays) * 100}%`;
+  /** Where the part of `r` inside this year sits, or null when none of it is. */
+  const place = (r: DayRange): React.CSSProperties | null => {
     const start = Math.max(0, index(r.from));
     const end = Math.min(yearDays, index(r.to) + 1);
-    return end > start ? { gridColumn: `${start + 1} / ${end + 1}` } : null;
+    return end > start ? { left: pct(start), width: pct(end - start) } : null;
   };
-  const inRange = (r: DayRange) => r.from >= range.from && r.to <= range.to;
-  const band = columns(range);
-  const todayCol = today.getFullYear() === year ? index(dayKey(today)) : null;
+
   const whole = yearRange(year);
-
-  const cell = (r: DayRange) => ({
-    'data-from': r.from,
-    'data-to': r.to,
-    'aria-pressed': sameRange(r, range),
-    onClick: (e: React.MouseEvent) => onKeyPick(e, r),
-    style: columns(r) ?? undefined,
-  });
-
   const [first, ...more] = timeline.total.amounts;
-  return (
-    <div
-      className="pp-track"
-      data-year={year}
-      style={{ '--days': yearDays } as React.CSSProperties}
-    >
-      {band && (
-        <div
-          className={`pp-band ${range.from < whole.from ? 'open-start' : ''} ${range.to > whole.to ? 'open-end' : ''}`}
-          style={band}
-          aria-hidden
-        />
-      )}
-      {todayCol !== null && (
-        <div className="pp-today" style={{ gridColumn: `${todayCol + 1}` }} aria-hidden />
-      )}
-
-      <div className="pp-row years" role="group" aria-label={`Year ${year}`}>
-        <button
-          className={`pp-cell ${inRange(whole) ? 'in' : ''}`}
-          title={[
-            `All of ${year}`,
-            `${formatHours(timeline.total.ms)} h`,
-            ...timeline.total.amounts.map((a) => formatMoney(a.amount, a.currency)),
-          ].join(' · ')}
-          {...cell(whole)}
-        >
+  const rows: Record<RowKey, Cell[]> = {
+    years: [
+      {
+        r: whole,
+        className: 'pp-cell',
+        title: reportTitle(`All of ${year}`, timeline.total),
+        style: place(whole)!,
+        content: (
           <span className="pp-year-label">
             <b>{year}</b>
             {timeline.total.ms > 0 && (
@@ -412,74 +422,124 @@ function YearTrack({
               </span>
             )}
           </span>
-        </button>
-      </div>
+        ),
+      },
+    ],
+    quarters: [0, 1, 2, 3].map((q) => {
+      const r = quarterRange(year, q);
+      return {
+        r,
+        className: 'pp-cell',
+        data: { 'data-quarter': `${year}-Q${q + 1}` },
+        style: place(r)!,
+        content: `Q${q + 1}`,
+      };
+    }),
+    months: timeline.months.map((m, i) => {
+      const r = monthRange(year, i);
+      const [amount, ...others] = m.amounts;
+      const future = new Date(year, i, 1) > today;
+      return {
+        r,
+        className: `pp-cell ${future ? 'future' : ''}`,
+        data: { 'data-month': r.from.slice(0, 7) },
+        title: reportTitle(formatDays(r, true), m),
+        style: place(r)!,
+        content: (
+          <>
+            <span className="name">{monthName.format(new Date(year, i, 1))}</span>
+            <span className="value">
+              {amount
+                ? formatMoneyCompact(amount.amount, amount.currency)
+                : m.ms
+                  ? `${formatHours(m.ms)} h`
+                  : '—'}
+              {others.length > 0 && <span className="more"> +{others.length}</span>}
+            </span>
+            <span className="sub">{amount ? `${formatHours(m.ms)} h` : ' '}</span>
+          </>
+        ),
+      };
+    }),
+    weeks: timeline.weeks.flatMap(({ week, report }) => {
+      const style = place(week);
+      if (!style) return [];
+      const partial = index(week.from) < 0 || index(week.to) >= yearDays;
+      return [
+        {
+          r: week,
+          className: `pp-cell ${report.ms ? 'has-time' : ''} ${partial ? 'partial' : ''}`,
+          data: { 'data-week': week.number },
+          title: reportTitle(`Week ${week.number} · ${formatDays(week)}`, report),
+          style,
+          content: week.number,
+        },
+      ];
+    }),
+  };
+  const todayAt = today.getFullYear() === year ? index(dayKey(today)) : null;
+  return {
+    rows,
+    place,
+    today: todayAt === null ? null : { left: pct(todayAt + 0.5) },
+  };
+}
 
-      <div className="pp-row quarters" role="group" aria-label={`Quarters of ${year}`}>
-        {[0, 1, 2, 3].map((q) => {
-          const r = quarterRange(year, q);
-          return (
-            <button
-              key={q}
-              className={`pp-cell ${inRange(r) ? 'in' : ''}`}
-              data-quarter={`${year}-Q${q + 1}`}
-              {...cell(r)}
-            >
-              Q{q + 1}
-            </button>
-          );
-        })}
-      </div>
+/**
+ * One year of the timeline: the year, its quarters, months and weeks, placed by their days. `range` is
+ * the period when it touches this year, else null — so the other years skip re-rendering, and a year
+ * that does re-render only updates which cells are in the period.
+ */
+const YearTrack = memo(function YearTrack({
+  timeline,
+  range,
+  now,
+}: {
+  timeline: YearTimeline;
+  range: DayRange | null;
+  now: number;
+}) {
+  const { year } = timeline;
+  const { rows, place, today } = useMemo(() => yearCells(timeline, now), [timeline, now]);
+  const whole = yearRange(year);
+  const band = range && place(range);
 
-      <div className="pp-row months" role="group" aria-label={`Months of ${year}`}>
-        {timeline.months.map((m, i) => {
-          const r = monthRange(year, i);
-          const [amount, ...others] = m.amounts;
-          const future = new Date(year, i, 1) > today;
-          return (
-            <button
-              key={i}
-              className={`pp-cell ${inRange(r) ? 'in' : ''} ${future ? 'future' : ''}`}
-              data-month={r.from.slice(0, 7)}
-              title={[
-                formatDays(r, true),
-                `${formatHours(m.ms)} h`,
-                ...m.amounts.map((a) => formatMoney(a.amount, a.currency)),
-              ].join(' · ')}
-              {...cell(r)}
-            >
-              <span className="name">{monthName.format(new Date(year, i, 1))}</span>
-              <span className="value">
-                {amount
-                  ? formatMoneyCompact(amount.amount, amount.currency)
-                  : m.ms
-                    ? `${formatHours(m.ms)} h`
-                    : '—'}
-                {others.length > 0 && <span className="more"> +{others.length}</span>}
-              </span>
-              <span className="sub">{amount ? `${formatHours(m.ms)} h` : ' '}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="pp-row weeks" role="group" aria-label={`Weeks of ${year}`}>
-        {timeline.weeks.map(({ week, report }) => (
-          <button
-            key={week.from}
-            className={`pp-cell ${inRange(week) ? 'in' : ''} ${report.ms ? 'has-time' : ''} ${index(week.from) < 0 || index(week.to) >= yearDays ? 'partial' : ''}`}
-            data-week={week.number}
-            title={[
-              `Week ${week.number} · ${formatDays(week)}`,
-              `${formatHours(report.ms)} h`,
-              ...report.amounts.map((a) => formatMoney(a.amount, a.currency)),
-            ].join(' · ')}
-            {...cell(week)}
-          >
-            {week.number}
-          </button>
-        ))}
-      </div>
+  return (
+    <div className="pp-track" data-year={year}>
+      {band && range && (
+        <div
+          className={`pp-band ${range.from < whole.from ? 'open-start' : ''} ${range.to > whole.to ? 'open-end' : ''}`}
+          style={band}
+          aria-hidden
+        />
+      )}
+      {today && <div className="pp-today" style={today} aria-hidden />}
+      {ROWS.map((row) => (
+        <div
+          key={row.key}
+          className={`pp-row ${row.key}`}
+          role="group"
+          aria-label={row.label(year)}
+        >
+          {rows[row.key].map((c) => {
+            const inRange = range !== null && c.r.from >= range.from && c.r.to <= range.to;
+            return (
+              <button
+                key={c.r.from + c.r.to}
+                className={inRange ? `${c.className} in` : c.className}
+                data-from={c.r.from}
+                data-to={c.r.to}
+                aria-pressed={range !== null && sameRange(c.r, range)}
+                title={c.title}
+                style={c.style}
+                {...c.data}
+              >
+                {c.content}
+              </button>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
-}
+});

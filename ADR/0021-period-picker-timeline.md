@@ -31,6 +31,22 @@ inside the year on screen.
 - Each year is its own grid (not one grid of all the days): the selection band is drawn per year,
   open at a year's border when the period goes on.
 
+- Performance (2026-12-04; measured at 4× CPU slowdown: scrolling 81 → 16 ms a frame, a drag step
+  ~45 → ~16 ms to the next frame, opening 346 → ~170 ms):
+  - scrolling doesn't render: the scrollbar's handle is moved on the element in the `scroll` handler,
+    not through React state;
+  - the side fades are overlays in the dialog's colour, not a `mask-image` on the scrolling strip
+    (which repainted it on every frame);
+  - cells are placed by percentages of the year's days (`left`/`width`), not on a 365-column grid;
+  - a year (`YearTrack`, memoized) gets the period only when the period touches it, so a pick
+    re-renders one or two years; their cells' labels, tooltips and places are built once
+    (`yearCells`) and only the in-period classes change;
+  - years out of sight skip layout and paint (`content-visibility: auto`);
+  - no reading of positions on every drag step (that forced a layout each time);
+  - date formatters are made once (`dateFormat` in `src/lib/time.ts`): `formatDays` made two per
+    call, ~130 per year rendered.
+- The dialog has no title row: the picker is what it's about; Cancel and Esc close it.
+
 ## Consequences
 
 Any period can be picked. Week numbers and quarters repeat across years, so they're told apart by

@@ -118,6 +118,25 @@ export function fromDayKey(key: string): Date {
 }
 
 /** `HH:MM`, 24-hour. */
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * A date formatter, made once per options and locale: making one is slow (far slower than using
+ * it), and labels, titles and tooltips ask for the same ones over and over.
+ */
+export function dateFormat(
+  options: Intl.DateTimeFormatOptions,
+  locale?: string,
+): Intl.DateTimeFormat {
+  const key = `${locale ?? ''}|${JSON.stringify(options)}`;
+  let format = dateFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, options);
+    dateFormats.set(key, format);
+  }
+  return format;
+}
+
 export function formatTime(t: number): string {
   const d = new Date(t);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;

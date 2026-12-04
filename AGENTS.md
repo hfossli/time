@@ -103,6 +103,8 @@ Conventions:
   opens the track dialog.
 - Timestamps are epoch ms (UTC) in storage and on the wire; local time only in presentation and parsing.
   An entry's time of day is optional (`start`/`end` may be null); `day` and `duration` are always set.
+- Format dates with `dateFormat(options)` from `src/lib/time.ts` (made once, cached), not
+  `new Intl.DateTimeFormat(...)` in code that runs per render or per cell — making a formatter is slow.
 - oxlint runs React Compiler-style rules (purity, no setState in effects, no ref reads in render).
   Fix the code rather than disabling rules.
 

@@ -241,7 +241,9 @@ Shared by all views:
   (window pointer listeners + `elementFromPoint`, held inside the timeline) pick a period or a span;
   past the edge a `requestAnimationFrame` loop scrolls along (`edgeSpeed`). No frames: the timeline
   runs to the dialog's sides and fades out there; its scrollbar is its own slim line (`.pp-scrollbar`,
-  following `scroll` events), the native one hidden. The page: summary
+  following `scroll` events), the native one hidden. Built to stay at 60 fps: cells placed by
+  percentages, years memoized and only re-rendered when the period touches them, the handle moved
+  outside React, years out of sight skipped (`content-visibility`) — see ADR 0021. The page: summary
   cards, notices (billable time without a rate, missing durations, running timer, hidden projects), the **hours
   chart** (`src/components/HoursChart.tsx`, data from `hoursChart` in `src/lib/chart.ts`: columns per
   day/week/month stacked by project in the projects' colors, plain HTML/CSS, tooltip on hover and arrow

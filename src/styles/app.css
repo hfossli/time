@@ -2635,23 +2635,39 @@ body {
   background: var(--accent-soft);
   color: var(--accent-text);
 }
-.pp-scroll {
+.pp-timeline {
   --fade: 48px;
+  position: relative;
+  margin: 0 -18px; /* to the dialog's sides */
+}
+/* The years fade out at the sides: overlays in the dialog's color (a mask on the scrolling strip would
+   repaint it on every frame of scrolling). */
+.pp-timeline::before,
+.pp-timeline::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--fade);
+  z-index: 3;
+  pointer-events: none;
+}
+.pp-timeline::before {
+  left: 0;
+  background: linear-gradient(90deg, var(--bg-elev) 6px, transparent);
+}
+.pp-timeline::after {
+  right: 0;
+  background: linear-gradient(270deg, var(--bg-elev) 6px, transparent);
+}
+.pp-scroll {
   position: relative; /* offsetParent of the years */
   display: flex;
-  margin: 0 -18px; /* to the dialog's sides */
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   touch-action: none;
-  mask-image: linear-gradient(
-    90deg,
-    transparent 6px,
-    #000 var(--fade),
-    #000 calc(100% - var(--fade)),
-    transparent calc(100% - 6px)
-  );
 }
 .pp-scroll::-webkit-scrollbar {
   display: none;
@@ -2663,19 +2679,34 @@ body {
 .pp-track {
   flex: 0 0 calc(100% - 72px);
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(var(--days), minmax(0, 1fr));
-  grid-template-rows: 24px 20px 54px 22px;
+  /* Years out of sight aren't laid out or painted. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
   border-left: 1px solid var(--border-strong);
 }
 .pp-track:first-child {
   border-left: 0;
 }
+/* Rows of cells placed by percentages of the year's days (left/width set inline). */
 .pp-row {
-  display: contents;
+  position: relative;
+}
+.pp-row.years {
+  height: 24px;
+}
+.pp-row.quarters {
+  height: 20px;
+}
+.pp-row.months {
+  height: 54px;
+}
+.pp-row.weeks {
+  height: 22px;
 }
 .pp-band {
-  grid-row: 1 / -1;
+  position: absolute;
+  top: 0;
+  bottom: 0;
   background: var(--accent-soft);
   box-shadow:
     inset 2px 0 0 var(--accent),
@@ -2693,16 +2724,20 @@ body {
   box-shadow: none;
 }
 .pp-today {
-  grid-row: 1 / -1;
+  position: absolute;
+  top: 0;
+  bottom: 0;
   width: 2px;
-  justify-self: center;
+  margin-left: -1px;
   background: var(--now);
   opacity: 0.7;
   pointer-events: none;
   z-index: 2;
 }
 .pp-cell {
-  position: relative;
+  position: absolute;
+  top: 0;
+  height: 100%;
   z-index: 1;
   min-width: 0;
   overflow: hidden;
@@ -2721,7 +2756,6 @@ body {
   outline-offset: -2px;
 }
 .pp-row.years .pp-cell {
-  grid-row: 1;
   display: flex;
   align-items: center;
   overflow: clip; /* not a scroll container, so the label can stick */
@@ -2750,7 +2784,6 @@ body {
   color: var(--text-4);
 }
 .pp-row.quarters .pp-cell {
-  grid-row: 2;
   font-size: 10.5px;
   font-weight: 500;
   color: var(--text-4);
@@ -2759,7 +2792,6 @@ body {
   color: var(--accent-text);
 }
 .pp-row.months .pp-cell {
-  grid-row: 3;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -2773,7 +2805,6 @@ body {
   box-shadow: none;
 }
 .pp-row.weeks .pp-cell {
-  grid-row: 4;
   font-size: 10px;
   letter-spacing: -0.02em;
   color: var(--text-4);
@@ -3930,7 +3961,7 @@ body {
   width: min(1080px, calc(100vw - 32px));
 }
 .range-dialog {
-  padding-top: 4px;
+  padding-top: 14px;
 }
 .range-summary {
   display: inline-flex;

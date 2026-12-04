@@ -3,7 +3,15 @@
  * span between them (click one, Shift+click or drag to another).
  */
 
-import { addDays, addMonths, dayKey, daysBetween, fromDayKey, startOfWeek } from './time.ts';
+import {
+  addDays,
+  addMonths,
+  dateFormat,
+  dayKey,
+  daysBetween,
+  fromDayKey,
+  startOfWeek,
+} from './time.ts';
 
 /** Whole local days, both ends inclusive (`YYYY-MM-DD`). */
 export interface DayRange {
@@ -180,7 +188,7 @@ export function periodsIn(r: DayRange, unit: 'month' | 'week', weekStartsOn: num
   return out;
 }
 
-const fmt = (o: Intl.DateTimeFormatOptions, locale?: string) => new Intl.DateTimeFormat(locale, o);
+const fmt = dateFormat;
 
 /** `1–7 Dec`, `29 Dec – 4 Jan 2027`. */
 export function formatDays(r: DayRange, withYear = false, locale?: string): string {

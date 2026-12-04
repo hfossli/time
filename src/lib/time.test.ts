@@ -5,6 +5,7 @@ import { totalsByDay, totalsByProject } from './stats.ts';
 import {
   addDays,
   atMinutes,
+  dateFormat,
   dayKey,
   formatDuration,
   HOUR,
@@ -122,5 +123,15 @@ describe('layoutIntervals', () => {
     ]);
     expect(layout.get('a')!.lanes).toBe(1);
     expect(layout.get('b')!.lanes).toBe(1);
+  });
+});
+
+describe('dateFormat', () => {
+  it('makes a formatter once per options and locale', () => {
+    const a = dateFormat({ month: 'short' }, 'en-GB');
+    expect(dateFormat({ month: 'short' }, 'en-GB')).toBe(a);
+    expect(dateFormat({ month: 'long' }, 'en-GB')).not.toBe(a);
+    expect(dateFormat({ month: 'short' }, 'nb-NO')).not.toBe(a);
+    expect(a.format(new Date(2026, 11, 4))).toBe('Dec');
   });
 });

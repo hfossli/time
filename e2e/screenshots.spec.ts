@@ -469,6 +469,7 @@ test('table: a custom period picked in the period picker', async ({ page }) => {
   await open(page, 'table');
   await page.getByTestId('range-title').click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog).toHaveCSS('transform', 'none'); // opened
   await dialog.locator('.pp-cell[data-month="2026-10"]').click();
   await dialog
     .locator('[data-year="2026"] .pp-cell[data-week="48"]')
