@@ -45,6 +45,25 @@ export function coveredShare(
   return covered / length;
 }
 
+/** The timed entry that covers most of `[start, end)` (the earlier one on a tie), or null. */
+export function coveringEntry(
+  span: { start: number; end: number },
+  entries: Iterable<Entry>,
+  now: number,
+): Entry | null {
+  let best: Entry | null = null;
+  let most = 0;
+  for (const e of entries) {
+    if (!isTimed(e)) continue;
+    const overlap = Math.min(entryEnd(e, now), span.end) - Math.max(e.start, span.start);
+    if (overlap > most || (overlap === most && overlap > 0 && best && e.start < best.start!)) {
+      best = e;
+      most = overlap;
+    }
+  }
+  return best;
+}
+
 export function calendarStatus(
   event: CalendarEvent,
   entries: Iterable<Entry>,

@@ -4,6 +4,7 @@ import {
   calendarDays,
   calendarStatus,
   coveredShare,
+  coveringEntry,
   eventsByDay,
   guessProject,
 } from './calendar.ts';
@@ -118,5 +119,21 @@ describe('guessing the project', () => {
   it('needs a whole word, and skips archived projects', () => {
     expect(guessProject('Acmeville offsite', projects)).toBeNull();
     expect(guessProject('Old friends', projects)).toBeNull();
+  });
+});
+
+describe('coveringEntry', () => {
+  const span = { start: at('2026-12-02', '10:00'), end: at('2026-12-02', '11:00') };
+  it('is the entry covering most of the meeting', () => {
+    const a = entry('09:30', '10:15');
+    const b = entry('10:15', '11:30');
+    expect(coveringEntry(span, [a, b], NOW)?.id).toBe(b.id);
+  });
+  it('picks the earlier on a tie, and none when nothing overlaps', () => {
+    const a = entry('10:00', '10:30');
+    const b = entry('10:30', '11:00');
+    expect(coveringEntry(span, [b, a], NOW)?.id).toBe(a.id);
+    expect(coveringEntry(span, [entry('12:00', '13:00')], NOW)).toBeNull();
+    expect(coveringEntry(span, [entry('09:00', '10:00')], NOW)).toBeNull();
   });
 });

@@ -24,6 +24,11 @@ to read them in full.
   doesn't flash. A click, tap or Enter keeps it open, for strips and all-day chips too. It has **Track
   this meeting** when the meeting isn't tracked. A drag that starts on a meeting still creates time.
 - A meeting's **+** tracks it in one go. A click on the meeting no longer tracks it; it opens the card.
+- Revised (2026-12-04): with the card already on hover, a click that only kept it open did nothing
+  you could see. A click now acts on the meeting (`actOnMeeting`): one not tracked yet is tracked (the
+  track dialog, filled in from it); a tracked one opens the entry that covers most of it. A tap on a
+  touch screen (no hover there) and Enter still show the card, which has Track / Open entry, and the
+  card on hover says what a click will do.
 
 ## Consequences
 

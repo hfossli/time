@@ -3693,6 +3693,11 @@ body {
   align-self: flex-start;
   margin-top: 4px;
 }
+.mc-hint {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text-4);
+}
 
 /* All-day events in the "no time" lane */
 .cal-chip {

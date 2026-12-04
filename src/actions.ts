@@ -2,7 +2,7 @@
 
 import { Lock, LockOpen, Trash2 } from 'lucide-react';
 import type { CalendarEvent, Entry, Note } from '../shared/types.ts';
-import { guessProject } from './lib/calendar.ts';
+import { type CalendarStatus, coveringEntry, guessProject } from './lib/calendar.ts';
 import { dayKey, minutesOfDay, startOfDay } from './lib/time.ts';
 import type { Slot } from './lib/track.ts';
 import { isRunning } from './lib/entry.ts';
@@ -84,6 +84,23 @@ export function trackEvent(event: CalendarEvent): void {
     end: Math.min(Math.max(end, start + 15), 24 * 60),
     prefill: { description: event.title, projectId: project?.id ?? null },
   });
+}
+
+/**
+ * A click on a calendar meeting: track it (not tracked yet, or coming up), or open the entry that
+ * tracks it. False when there's nothing to do with it (all day, or free) — then it's just shown.
+ */
+export function actOnMeeting(event: CalendarEvent, status: CalendarStatus): boolean {
+  if (status === 'untracked' || status === 'upcoming') {
+    trackEvent(event);
+    return true;
+  }
+  if (status !== 'tracked' || event.start === null || event.end === null) return false;
+  const span = { start: event.start, end: event.end };
+  const entry = coveringEntry(span, getData().entries.values(), Date.now());
+  if (!entry) return false;
+  editEntry(entry);
+  return true;
 }
 
 export const openNewEntry = (day: Date = defaultDay()) => track([day]);

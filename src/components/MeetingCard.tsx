@@ -1,8 +1,8 @@
-import { Check, Clock, MapPin, Plus, X } from 'lucide-react';
+import { ArrowRight, Check, Clock, MapPin, Plus, X } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { CalendarEvent } from '../../shared/types.ts';
-import { trackEvent } from '../actions.ts';
+import { actOnMeeting, trackEvent } from '../actions.ts';
 import type { CalendarStatus } from '../lib/calendar.ts';
 import { formatDuration, formatTime, fromDayKey } from '../lib/time.ts';
 
@@ -133,6 +133,23 @@ export function MeetingCard(p: MeetingCardProps) {
           <Plus size={13} />
           Track this meeting
         </button>
+      )}
+      {status === 'tracked' && !event.allDay && (
+        <button
+          className="btn sm mc-track"
+          onClick={() => {
+            onClose();
+            actOnMeeting(event, status);
+          }}
+        >
+          Open entry
+          <ArrowRight size={13} />
+        </button>
+      )}
+      {!pinned && (trackable || status === 'tracked') && !event.allDay && (
+        <div className="mc-hint">
+          Click the meeting to {trackable ? 'track it' : 'open its entry'}
+        </div>
       )}
     </div>,
     document.body,

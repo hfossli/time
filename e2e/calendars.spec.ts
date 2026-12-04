@@ -91,12 +91,8 @@ test('subscribe to a calendar and track the meetings that aren’t tracked', asy
   ]);
   await expect(meeting(page, 'Customer call')).toHaveAttribute('data-status', 'tracked');
 
-  // A click on a meeting shows it; Track there opens the dialog — with the project its title names.
+  // A click on a meeting tracks it — with the project its title names.
   await meeting(page, 'Acme sync').click();
-  const card = page.getByTestId('meeting-card');
-  await expect(card).toContainText('Acme sync');
-  await expect(card).toContainText('Not tracked yet');
-  await card.getByRole('button', { name: 'Track this meeting' }).click();
   await expect(dialog(page).getByTestId('pill-description')).toContainText('Acme sync');
   await expect(dialog(page).getByTestId('pill-project')).toContainText('Acme');
   await page.keyboard.press('Escape');
@@ -248,7 +244,7 @@ test('drag over the calendars in the sidebar to hide them all in one stroke', as
   await expect(rows.nth(1)).toHaveAttribute('aria-checked', 'true');
 });
 
-test('meetings show in full on hover or a click — tracked ones too, from their strip', async ({
+test('hovering a meeting shows it; a click tracks it, or opens the entry that tracks it', async ({
   page,
 }) => {
   await open(page, 'week');
@@ -270,26 +266,64 @@ test('meetings show in full on hover or a click — tracked ones too, from their
   await page.reload();
   const card = page.getByTestId('meeting-card');
 
-  // Hover: a preview of the whole title, gone when the pointer leaves.
+  // Hover: a preview of the whole title — and what a click does — gone when the pointer leaves.
   await meeting(page, 'Quarterly planning').hover();
   await expect(card).toContainText('Quarterly planning with the whole design and engineering team');
   await expect(card).toContainText('11:00 – 11:30');
+  await expect(card).toContainText('Click the meeting to track it');
   await page.mouse.move(5, 5);
   await expect(card).toHaveCount(0);
 
-  // A click on a tracked meeting's strip keeps its card open; Escape closes it.
+  // A click on a meeting not tracked yet tracks it: the track dialog, filled in from the meeting.
+  await meeting(page, 'Quarterly planning').click();
+  await expect(card).toHaveCount(0);
+  await expect(dialog(page).getByTestId('pill-description')).toContainText('Quarterly planning');
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
+
+  // A click on a tracked meeting (a strip beside its entry) opens the entry that tracks it.
+  await meeting(page, 'Design review').hover();
+  await expect(card).toContainText('Click the meeting to open its entry');
   await meeting(page, 'Design review').click();
-  await expect(card).toContainText('Design review');
+  await expect(card).toHaveCount(0);
+  await expect(dialog(page).getByTestId('pill-description')).toContainText('Design review');
+  await expect(dialog(page)).toContainText('13:00');
+  await page.keyboard.press('Escape');
+
+  // From the keyboard, Enter shows the meeting, kept open, with what there is to do.
+  await meeting(page, 'Design review').focus();
+  await page.keyboard.press('Enter');
   await expect(card).toContainText('Tracked');
   await expect(card.getByRole('button', { name: 'Track this meeting' })).toHaveCount(0);
   await page.mouse.move(5, 5);
   await expect(card).toBeVisible(); // pinned
+  await card.getByRole('button', { name: 'Open entry' }).click();
+  await expect(dialog(page).getByTestId('pill-description')).toContainText('Design review');
   await page.keyboard.press('Escape');
-  await expect(card).toHaveCount(0);
 
   // The + on a meeting still tracks it in one go.
   await meeting(page, 'Customer call').getByRole('button', { name: 'Track Customer call' }).click();
   await expect(dialog(page).getByTestId('pill-description')).toContainText('Customer call');
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true });
+
+  test('a tap on a meeting shows it, with Track', async ({ page }) => {
+    await open(page, 'week');
+    const res = await page.request.post('/api/calendars/import', {
+      data: { ics: ics(OWNER, WEEK_MEETINGS), fileName: 'work.ics' },
+    });
+    expect(res.ok()).toBe(true);
+    await page.reload();
+    const card = page.getByTestId('meeting-card');
+    await meeting(page, 'Acme sync').tap();
+    await expect(card).toContainText('Acme sync');
+    await expect(card).toContainText('Not tracked yet');
+    await expect(page.getByTestId('pill-description')).toHaveCount(0); // shown, not tracked yet
+    await card.getByRole('button', { name: 'Track this meeting' }).click();
+    await expect(dialog(page).getByTestId('pill-description')).toContainText('Acme sync');
+  });
 });
 
 test('a tracked meeting is a strip only while the entry covering it is on screen', async ({

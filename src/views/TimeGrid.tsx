@@ -2,6 +2,7 @@ import { CalendarDays, Check, Lock, Plus, StickyNote } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CalendarEvent, Entry, Note } from '../../shared/types.ts';
 import {
+  actOnMeeting,
   editEntry,
   editNote,
   entryMenu,
@@ -57,6 +58,8 @@ type Drag =
       moved: boolean;
       /** The calendar meeting it was pressed on, if any (a click on it tracks the meeting). */
       meeting: string | null;
+      /** Pressed with a finger: a tap on a meeting shows it (there's no hover to preview it). */
+      touch: boolean;
     }
   | {
       kind: 'move' | 'resize-start' | 'resize-end';
@@ -117,6 +120,10 @@ export function TimeGrid({ days }: { days: Date[] }) {
       open: (event, anchor) => {
         clearTimeout(cardTimer.current);
         setCard({ event, anchor, pinned: true });
+      },
+      close: () => {
+        clearTimeout(cardTimer.current);
+        setCard(null);
       },
       hover: (event, anchor, buttons) => {
         if (buttons) return; // dragging: not now
@@ -388,6 +395,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
         current: minutes,
         moved: false,
         meeting: target.closest<HTMLElement>('[data-cal-event]')?.dataset.calEvent ?? null,
+        touch: e.pointerType === 'touch',
       });
     }
   };
@@ -433,7 +441,9 @@ export function TimeGrid({ days }: { days: Date[] }) {
     update(null);
     if (!d) return;
     if (d.kind === 'create') {
-      // A click or tap (no drag) on a meeting shows it (its + button tracks it right away).
+      // A click (no drag) on a meeting tracks it, or opens the entry that tracks it — hovering
+      // already shows it. A tap shows it (its card has Track / Open entry); so does a meeting
+      // with nothing to do.
       if (!d.moved && d.meeting) {
         const meeting = (calendar.byDay.get(dayKey(days[d.day0])) ?? []).find(
           (m) => m.id === d.meeting,
@@ -441,7 +451,14 @@ export function TimeGrid({ days }: { days: Date[] }) {
         const el = tgRef.current?.querySelector<HTMLElement>(
           `.tg-days [data-cal-event="${CSS.escape(d.meeting)}"]`,
         );
-        if (meeting && el) return cards.open(meeting, el);
+        if (meeting && el) {
+          const status = calendar.status.get(meeting.id) ?? 'free';
+          if (!d.touch) {
+            cards.close();
+            if (actOnMeeting(meeting, status)) return;
+          }
+          return cards.open(meeting, el);
+        }
       }
       const [lo, hi] = createSpan(d.point, d.current);
       const [first, last] = [Math.min(d.day0, d.day1), Math.max(d.day0, d.day1)];
@@ -951,6 +968,7 @@ function UntrackedBadge({ count }: { count: number }) {
 /** Shows a meeting's card: on hover (a preview), or kept open by a click, tap or Enter. */
 interface CardControl {
   open: (event: CalendarEvent, anchor: HTMLElement) => void;
+  close: () => void;
   /** Hovered (`buttons`: the pointer's pressed buttons — no preview while dragging). */
   hover: (event: CalendarEvent, anchor: HTMLElement, buttons: number) => void;
   leave: () => void;

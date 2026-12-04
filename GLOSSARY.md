@@ -240,8 +240,14 @@ ones are a thin **strip** at the day column's edge where an entry on screen take
 that entry's project is switched off, they stay a calm block (solid border, ✓ when tracked). **All-day** events go in the "no time" lane.
 
 **Meeting card** (`MeetingCard`) — A meeting in full (title, time, place, calendar, whether it's
-tracked), beside it: on hover, or kept open by a click, tap or Enter — strips too. Has **Track this
-meeting** when it isn't tracked.
+tracked), beside it: on hover, or kept open by a tap or Enter — strips too. Has **Track this
+meeting** when it isn't tracked, **Open entry** when it is.
+
+**Clicking a meeting** (`actOnMeeting`) — In the week and day views a click on a meeting acts on it,
+as a click on an entry does: one not tracked yet (or coming up) is tracked — the track dialog, filled
+in from it; a tracked one opens the entry that covers most of it (`coveringEntry`). Hovering already
+shows its card; a tap on a touch screen shows the card instead, and so does a meeting with nothing to
+do (free).
 
 **Tracked / untracked meeting** — A past meeting is _tracked_ when timed entries cover at least 75% of
 it; otherwise it's _untracked_: it gets a **+** (track) button, and is counted in the day header and

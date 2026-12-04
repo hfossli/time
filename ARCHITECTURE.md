@@ -108,7 +108,9 @@ ADR 0013.
   - Week/day: untracked and upcoming meetings are dashed blocks beside the entries (`layoutGroups`);
     tracked and free ones are thin strips at the column's edge, so their entries keep the width
     (ADR 0019). A meeting's **+** opens the track dialog prefilled (`trackEvent`); hovering shows its
-    `MeetingCard`, a click or tap keeps it open (with Track). A count of untracked ones per day header.
+    `MeetingCard`; a click acts on it (`actOnMeeting`: track it, or open the entry that tracks it); a
+    tap or Enter keeps the card open (with Track / Open entry). A count of untracked ones per day
+    header.
   - All-day events go in the "no time" lane.
   - Month: a count per day that opens the day.
 
