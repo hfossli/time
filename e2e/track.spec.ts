@@ -321,8 +321,9 @@ test('projects are switched on and off in the sidebar; with only one on, new tim
   await open(page, 'week');
   // ⌥-click: only Acme.
   await page.locator('[data-project-row="acme"]').click({ modifiers: ['Alt'] });
-  await expect(page.getByTestId('filter-chip')).toContainText('Only Acme redesign');
+  await expect(page.locator('[data-project-row="acme"]')).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('[data-project-row="huma"]')).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByTestId('filter-chip')).toHaveCount(0); // the sidebar says it; no chip
 
   await page.locator('.tg-dayhead[data-day="2026-12-03"]').click();
   await expect(dialog(page).getByTestId('pill-project')).toContainText('Acme redesign');
@@ -340,13 +341,11 @@ test('projects are switched on and off in the sidebar; with only one on, new tim
   await notice.getByRole('button', { name: 'Show Huma' }).click();
   await expect(page.locator('[data-project-row="huma"]')).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('.lane-chip', { hasText: 'review' })).toHaveCount(1);
-  await expect(page.getByTestId('filter-chip')).toContainText('hidden'); // the others are still off
 
-  // A plain click switches one off; the chip's × shows them all again.
+  // A plain click switches one off and on again.
   await page.locator('[data-project-row="huma"]').click();
   await expect(page.locator('.lane-chip', { hasText: 'review' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Show all projects' }).click();
-  await expect(page.getByTestId('filter-chip')).toHaveCount(0);
+  await page.locator('[data-project-row="huma"]').click();
   await expect(page.locator('.lane-chip', { hasText: 'review' })).toHaveCount(1);
 });
 
