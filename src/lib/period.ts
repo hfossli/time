@@ -106,6 +106,33 @@ export function periodAround(r: DayRange, day: Date, weekStartsOn: number): DayR
   return shiftRange(r, n, weekStartsOn);
 }
 
+/**
+ * The years the period picker's timeline covers, oldest first: from the first year with time (and at
+ * least two years back) to next year, always including the picked period.
+ */
+export function pickerYears(
+  firstDay: string | undefined,
+  range: DayRange,
+  today: Date,
+): { first: number; last: number } {
+  const year = today.getFullYear();
+  const first = Math.min(
+    year - 2,
+    Number(range.from.slice(0, 4)),
+    firstDay ? Number(firstDay.slice(0, 4)) : year,
+  );
+  return { first, last: Math.max(year + 1, Number(range.to.slice(0, 4))) };
+}
+
+/**
+ * Auto-scroll speed (px per frame) for a pointer at `x` while dragging in a strip from `left` to
+ * `right`: none inside, faster the further it is into the `edge` or beyond.
+ */
+export function edgeSpeed(x: number, left: number, right: number, edge = 24): number {
+  const out = x < left + edge ? x - (left + edge) : x > right - edge ? x - (right - edge) : 0;
+  return out === 0 ? 0 : Math.sign(out) * Math.min(40, 3 + Math.abs(out) / 2);
+}
+
 /** ISO 8601 week number of the week that starts on `weekStart` (its Thursday decides the year). */
 export function weekNumber(weekStart: Date): number {
   const thursday = addDays(weekStart, 3);

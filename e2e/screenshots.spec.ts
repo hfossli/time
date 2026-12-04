@@ -298,7 +298,8 @@ test('reports: a span of months picked with Shift+click, by week', async ({ page
   });
   await page.getByTestId('report-breakdown').getByRole('button', { name: 'Weeks' }).click();
   await page.getByTestId('range-title').click();
-  await page.getByRole('dialog').locator('.pp-cell[data-week="44"]').hover();
+  await expect(page.getByRole('dialog')).toHaveCSS('transform', 'none'); // opened
+  await page.getByRole('dialog').locator('[data-year="2026"] .pp-cell[data-week="44"]').hover();
   await page.screenshot({ path: 'screenshots/reports-range-dark.png', animations: 'disabled' });
 });
 
@@ -407,6 +408,22 @@ test('calendar: subscribe dialog', async ({ page }) => {
   });
 });
 
+test('period picker: scrolled back to New Year, December to January picked', async ({ page }) => {
+  await open(page, 'reports');
+  await page.getByTestId('range-title').click();
+  const picker = page.getByRole('dialog');
+  await picker.getByTestId('period-timeline').hover();
+  await page.mouse.wheel(0, -500);
+  await picker.locator('[data-month="2025-12"]').click();
+  await picker.locator('[data-month="2026-01"]').click({ modifiers: ['Shift'] });
+  await picker.locator('[data-month="2026-01"]').hover();
+  await page.waitForTimeout(400);
+  await page.screenshot({
+    path: 'screenshots/period-picker-new-year-dark.png',
+    animations: 'disabled',
+  });
+});
+
 test('reports: hours chart by day, hovering a day', async ({ page }) => {
   await open(page, 'reports');
   await pickPreset(page, 'Last month');
@@ -453,8 +470,10 @@ test('table: a custom period picked in the period picker', async ({ page }) => {
   await page.getByTestId('range-title').click();
   const dialog = page.getByRole('dialog');
   await dialog.locator('.pp-cell[data-month="2026-10"]').click();
-  await dialog.locator('.pp-cell[data-week="48"]').click({ modifiers: ['Shift'] });
-  await dialog.locator('.pp-cell[data-week="48"]').hover();
+  await dialog
+    .locator('[data-year="2026"] .pp-cell[data-week="48"]')
+    .click({ modifiers: ['Shift'] });
+  await dialog.locator('[data-year="2026"] .pp-cell[data-week="48"]').hover();
   await page.screenshot({
     path: 'screenshots/table-custom-period-dark.png',
     animations: 'disabled',

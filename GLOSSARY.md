@@ -43,10 +43,12 @@ against the previous period of the same kind (gray), with how far ahead or behin
 ahead of November at this point").
 
 **Report period** (`DayRange`) — Whole days, both ends included: a week, month, quarter, year or any
-span. Picked in the **period picker**, opened from the title (`RangeDialog`, as for the table): the year as a timeline of quarters, months and weeks (weeks sit
-under their months). Click one to pick it; Shift+click or drag to another for everything in between;
-presets (This week, Last month, …). ‹ › and [ ] step by the period's own kind; a custom span steps by its
-length.
+span. Picked in the **period picker**, opened from the title (`RangeDialog`, as for the table): a
+**timeline** of years — each a row for the year, its quarters, months and weeks (weeks under their
+months) — one year wide, scrolled sideways (wheel, trackpad, ‹ ›) to the years before and after. Click
+one to pick it; Shift+click or drag to another for everything in between, across years too (December
+to January, 2025 and 2026); a drag past the edge scrolls along. Presets (This week, Last month, …). ‹ ›
+and [ ] in the top bar step by the period's own kind; a custom span steps by its length.
 
 **Breakdown** — The report's "By month" / "By week" table. A row expands in place into that period's
 projects; **Open week / Open month** on the row makes it the report period.

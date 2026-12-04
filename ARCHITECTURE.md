@@ -234,9 +234,12 @@ Shared by all views:
 - **Reports** (`src/views/ReportsView.tsx`, logic in `src/lib/report.ts`, `src/lib/period.ts`,
   `src/lib/money.ts`): a report for any period of whole days (`ui.reportRange`, a `DayRange`; a month by
   default), picked like the table's in `RangeDialog` from the title button (`{ kind: 'period', target }`).
-  The period picker (`src/components/PeriodPicker.tsx`) lays the year out on one CSS grid with
-  a column per day, so quarters, months and weeks line up and the selection band spans all rows; click,
-  Shift+click and drag (pointer capture + `elementFromPoint`) pick a period or a span. The page: summary
+  The period picker (`src/components/PeriodPicker.tsx`) is a sideways-scrolling timeline of
+  years (`pickerYears`: the first year with time, at least two back, to next year): each year is one
+  CSS grid with a column per day, so the year, quarters, months and weeks line up and the selection
+  band spans all rows (open at a year's border when the period goes on). Click, Shift+click and drag
+  (window pointer listeners + `elementFromPoint`, held inside the timeline) pick a period or a span;
+  past the edge a `requestAnimationFrame` loop scrolls along (`edgeSpeed`). The page: summary
   cards, notices (billable time without a rate, missing durations, running timer, hidden projects), the **hours
   chart** (`src/components/HoursChart.tsx`, data from `hoursChart` in `src/lib/chart.ts`: columns per
   day/week/month stacked by project in the projects' colors, plain HTML/CSS, tooltip on hover and arrow

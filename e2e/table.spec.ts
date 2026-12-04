@@ -410,7 +410,7 @@ test('the table shows this year; its title opens the period picker; ‹ › step
   // A quarter.
   await title.click();
   await expect(title).toHaveAttribute('aria-expanded', 'true');
-  await dialog.locator('.pp-row.quarters .pp-cell', { hasText: 'Q4' }).click();
+  await dialog.locator('[data-quarter="2026-Q4"]').click();
   await expect(dialog.getByTestId('range-summary')).toHaveText(/Q4\s*2026/);
   await dialog.getByRole('button', { name: 'Show in table' }).click();
   await expect(dialog).toHaveCount(0);

@@ -2619,20 +2619,6 @@ body {
 .pp-head .spacer {
   flex: 1;
 }
-.pp-year {
-  font-weight: 600;
-  font-size: 13px;
-  padding: 3px 8px;
-  border-radius: 6px;
-  font-variant-numeric: tabular-nums;
-}
-.pp-year:hover {
-  background: var(--bg-hover);
-}
-.pp-year[aria-pressed='true'] {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
 .pp-hint {
   margin-left: 10px;
   font-size: 12px;
@@ -2653,18 +2639,31 @@ body {
   background: var(--accent-soft);
   color: var(--accent-text);
 }
+.pp-scroll {
+  position: relative; /* offsetParent of the years */
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  touch-action: none;
+}
+.pp-scroll.dragging {
+  cursor: ew-resize;
+}
+/* A year a little narrower than the view, so the years either side peek in. */
 .pp-track {
+  flex: 0 0 calc(100% - 56px);
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--days), minmax(0, 1fr));
-  grid-template-rows: 22px 56px 24px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
-  touch-action: none;
+  grid-template-rows: 24px 22px 56px 24px;
+  border-left: 1px solid var(--border-strong);
 }
-.pp-track.dragging {
-  cursor: ew-resize;
+.pp-track:first-child {
+  border-left: 0;
 }
 .pp-row {
   display: contents;
@@ -2676,6 +2675,16 @@ body {
     inset 2px 0 0 var(--accent),
     inset -2px 0 0 var(--accent);
   pointer-events: none;
+}
+/* A period going on into the year before or after has no edge at the year's border. */
+.pp-band.open-start {
+  box-shadow: inset -2px 0 0 var(--accent);
+}
+.pp-band.open-end {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.pp-band.open-start.open-end {
+  box-shadow: none;
 }
 .pp-today {
   grid-row: 1 / -1;
@@ -2706,14 +2715,44 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-.pp-row.quarters .pp-cell {
+.pp-row.years .pp-cell {
   grid-row: 1;
+  display: flex;
+  align-items: center;
+  overflow: clip; /* not a scroll container, so the label can stick */
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+/* The year's name stays in view while its year is scrolled past. */
+.pp-year-label {
+  position: sticky;
+  left: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.pp-year-label b {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text);
+}
+.pp-cell.in .pp-year-label b {
+  color: var(--accent-text);
+}
+.pp-year-label span {
+  color: var(--text-4);
+}
+.pp-row.quarters .pp-cell {
+  grid-row: 2;
   font-size: 11px;
   font-weight: 500;
   border-bottom: 1px solid var(--border);
 }
 .pp-row.months .pp-cell {
-  grid-row: 2;
+  grid-row: 3;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -2724,7 +2763,7 @@ body {
   border-bottom: 1px solid var(--border);
 }
 .pp-row.weeks .pp-cell {
-  grid-row: 3;
+  grid-row: 4;
   font-size: 10px;
   letter-spacing: -0.02em;
   color: var(--text-4);
@@ -2740,7 +2779,8 @@ body {
   color: var(--accent-text);
   font-weight: 600;
 }
-.pp-row .pp-cell:first-child {
+.pp-row .pp-cell:first-child,
+.pp-row.years .pp-cell {
   border-left: 0;
 }
 .pp-cell .name {

@@ -1,8 +1,7 @@
 import { CalendarRange, X } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNow } from '../hooks.ts';
-import { type DayRange, periodTitle } from '../lib/period.ts';
-import { fromDayKey } from '../lib/time.ts';
+import { type DayRange, periodTitle, pickerYears } from '../lib/period.ts';
 import { useData } from '../store/data.ts';
 import { closeDialog, setReportRange, setTableRange, tableDays, ui, useUi } from '../store/ui.ts';
 import { Modal } from './Modal.tsx';
@@ -28,11 +27,10 @@ export function RangeDialog({ target }: { target: 'table' | 'reports' }) {
     target === 'table' ? tableDays(ui.get()) : ui.get().reportRange,
   );
   const text = TEXT[target];
-  // The picker shows the draft's year until you browse to another one.
-  const draftYear = fromDayKey(draft.from).getFullYear();
-  const [shown, setShown] = useState({ year: draftYear, for: draft.from });
-  if (shown.for !== draft.from) setShown({ year: draftYear, for: draft.from });
-  const timeline = usePickerTimeline(byDay, projects, shown.year, weekStartsOn, now);
+  // The timeline: from the first year with time to next year, and the draft's years.
+  const firstDay = useMemo(() => [...byDay.keys()].sort()[0], [byDay]);
+  const { first, last } = pickerYears(firstDay, draft, new Date(now));
+  const years = usePickerTimeline(byDay, projects, first, last, weekStartsOn, now);
   const title = periodTitle(draft, weekStartsOn);
 
   const apply = (range: DayRange | null) => {
@@ -58,10 +56,7 @@ export function RangeDialog({ target }: { target: 'table' | 'reports' }) {
           range={draft}
           onChange={setDraft}
           weekStartsOn={weekStartsOn}
-          year={shown.year}
-          onYear={(year) => setShown({ year, for: draft.from })}
-          months={timeline.months}
-          weeks={timeline.weeks}
+          years={years}
           now={now}
         />
       </div>

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   currentPeriod,
   monthRange,
+  edgeSpeed,
   periodAround,
   periodKind,
+  pickerYears,
   periodLabel,
   periodsIn,
   periodTitle,
@@ -81,6 +83,29 @@ describe('periods', () => {
       to: '2026-11-30',
     });
     expect(periodAround(span, new Date(2026, 11, 10), MON)).toEqual(span);
+  });
+
+  it('covers the years with time, two years back and next year, and the picked period', () => {
+    const today = new Date(2026, 11, 4);
+    expect(pickerYears(undefined, monthRange(2026, 11), today)).toEqual({
+      first: 2024,
+      last: 2027,
+    });
+    expect(pickerYears('2019-03-02', monthRange(2026, 11), today)).toEqual({
+      first: 2019,
+      last: 2027,
+    });
+    expect(pickerYears('2026-01-05', yearRange(2015), today)).toEqual({ first: 2015, last: 2027 });
+    expect(pickerYears('2026-01-05', yearRange(2030), today)).toEqual({ first: 2024, last: 2030 });
+  });
+
+  it('scrolls faster the further a drag goes past the edge', () => {
+    expect(edgeSpeed(500, 100, 1000)).toBe(0);
+    expect(edgeSpeed(124, 100, 1000)).toBe(0);
+    expect(edgeSpeed(110, 100, 1000)).toBeLessThan(0);
+    expect(edgeSpeed(990, 100, 1000)).toBeGreaterThan(0);
+    expect(edgeSpeed(1200, 100, 1000)).toBeGreaterThan(edgeSpeed(990, 100, 1000));
+    expect(edgeSpeed(5000, 100, 1000)).toBe(40);
   });
 
   it('lists the ISO weeks with days in a year', () => {

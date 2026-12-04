@@ -1,0 +1,33 @@
+# 0021 — The period picker is a timeline of years
+
+- Status: accepted (refines 0010's period picker and 0020)
+- Date: 2026-12-04
+
+## Context
+
+The period picker showed one year at a time, with ‹ 2026 › above it to change the year. A period could
+not cross New Year (December to January), nor cover two whole years: everything picked had to be
+inside the year on screen.
+
+## Decision
+
+- The picker is a **timeline**: the years side by side in a sideways-scrolling strip, each one year
+  wide (a little less, so the years either side peek in). It covers the first year with time (at least
+  two years back) to next year, and always the period picked (`pickerYears`).
+- The year moves into the timeline as its top row: the year with its total (amount · hours). Click it
+  to pick the year; its name stays in view while the year is scrolled past (`position: sticky`).
+- Clicking, Shift+clicking and dragging work across years, since every cell carries its days
+  (`data-from`/`data-to`): December 2025 → January 2026, or 2025 → 2026.
+- A drag past the timeline's side scrolls it along, faster the further out (`edgeSpeed`, a
+  `requestAnimationFrame` loop), and keeps extending to the cell at the edge — on the row the drag
+  started on when the pointer leaves the strip above or below.
+- A vertical mouse wheel scrolls sideways; ‹ › in the picker's head scroll a year. The picker opens on
+  the period's year (or centred on a period spanning years); a preset out of sight is scrolled to.
+- Each year is its own grid (not one grid of all the days): the selection band is drawn per year,
+  open at a year's border when the period goes on.
+
+## Consequences
+
+Any period can be picked. Week numbers and quarters repeat across years, so they're told apart by
+their year (`.pp-track[data-year]`, `data-quarter="2026-Q4"`). Touch still drags to pick; scrolling
+on touch is by the ‹ › buttons.

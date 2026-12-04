@@ -104,7 +104,7 @@ test('pick a week, a span of months by Shift+click or drag, presets and drill-do
   const title = page.getByTestId('range-title');
   const amount = page.getByTestId('report-amount');
   const picker = page.getByRole('dialog', { name: 'Period for the report' });
-  const week = (n: number) => picker.locator(`.pp-cell[data-week="${n}"]`);
+  const week = (n: number) => picker.locator(`[data-year="2026"] .pp-cell[data-week="${n}"]`);
   const month = (m: string) => picker.locator(`.pp-cell[data-month="${m}"]`);
   await expect(amount).toHaveText(/NOK\s11,400/);
   // The period picker is behind the title, not on the page.
@@ -170,6 +170,63 @@ test('pick a week, a span of months by Shift+click or drag, presets and drill-do
   await expect(title).toContainText('November');
   await pickPreset(page, 'This week');
   await expect(title).toContainText('Week 49');
+});
+
+test('the period picker scrolls through the years: across New Year, whole years, a drag past the edge', async ({
+  page,
+}) => {
+  await open(page, 'reports');
+  const title = page.getByTestId('range-title');
+  const picker = page.getByRole('dialog', { name: 'Period for the report' });
+  const timeline = picker.getByTestId('period-timeline');
+  const summary = picker.getByTestId('range-summary');
+  const year = (y: number) => picker.locator(`.pp-track[data-year="${y}"]`);
+  await title.click();
+
+  // It opens on the period's year, the years either side a scroll away.
+  await expect(year(2026)).toBeInViewport({ ratio: 0.95 });
+  await expect(year(2025)).not.toBeInViewport({ ratio: 0.5 });
+  await expect(year(2024)).toHaveCount(1);
+  await expect(year(2027)).toHaveCount(1);
+
+  // A mouse wheel scrolls back to New Year: click December 2025, Shift+click January 2026.
+  await timeline.hover();
+  await page.mouse.wheel(0, -500);
+  await expect(picker.locator('[data-month="2025-12"]')).toBeInViewport();
+  await expect(picker.locator('[data-month="2026-01"]')).toBeInViewport();
+  await picker.locator('[data-month="2025-12"]').click();
+  await picker.locator('[data-month="2026-01"]').click({ modifiers: ['Shift'] });
+  await expect(summary).toHaveText(/1 Dec 2025 – 31 Jan 2026\s*62 days/);
+  await picker.getByRole('button', { name: 'Show report' }).click();
+  await expect(title).toHaveText(/1 Dec 2025 – 31 Jan 2026/);
+
+  // Whole years: click 2025, Shift+click 2026.
+  await title.click();
+  await year(2025).locator('.pp-row.years .pp-cell').click();
+  await expect(summary).toHaveText(/^2025/);
+  await year(2026)
+    .locator('.pp-row.years .pp-cell')
+    .click({ modifiers: ['Shift'] });
+  await expect(summary).toHaveText(/1 Jan 2025 – 31 Dec 2026\s*730 days/);
+  await picker.getByRole('button', { name: 'Cancel' }).click();
+
+  // Drag from November past the left edge: the timeline scrolls along into 2025.
+  await pickPeriod(page, async () => {
+    // A preset out of sight is scrolled to.
+    await picker.getByRole('button', { name: 'This month' }).click();
+    await expect(picker.locator('[data-month="2026-11"]')).toBeInViewport();
+    await expect(year(2026)).toBeInViewport({ ratio: 0.95 });
+    const nov = (await picker.locator('[data-month="2026-11"]').boundingBox())!;
+    const box = (await timeline.boundingBox())!;
+    const y = nov.y + nov.height / 2;
+    await page.mouse.move(nov.x + nov.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 60, y, { steps: 4 });
+    await page.mouse.move(box.x - 30, y + 80, { steps: 2 }); // out of the timeline, still months
+    await expect(summary).toHaveText(/1 \w+ 2025 – 30 Nov 2026/);
+    await page.mouse.up();
+  });
+  await expect(title).toHaveText(/2025 – 30 Nov 2026/);
 });
 
 test('hours chart: by day, week or month; hover or arrow keys read a column; a click drills in', async ({
