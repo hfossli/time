@@ -227,6 +227,21 @@ test('the period picker scrolls through the years: across New Year, whole years,
     await page.mouse.up();
   });
   await expect(title).toHaveText(/2025 – 30 Nov 2026/);
+
+  // The scrollbar is a slim line of its own (the native one is hidden): drag its handle to scroll.
+  await title.click();
+  await expect(picker).toHaveCSS('transform', 'none'); // opened
+  const scrolled = () => timeline.evaluate((el) => el.scrollLeft);
+  const before = await scrolled();
+  const handle = (await picker.getByTestId('period-scrollbar').locator('.pp-thumb').boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width / 2 + 60, handle.y + handle.height / 2, {
+    steps: 3,
+  });
+  await page.mouse.up();
+  expect(await scrolled()).toBeGreaterThan(before + 150);
+  await picker.getByRole('button', { name: 'Cancel' }).click();
 });
 
 test('hours chart: by day, week or month; hover or arrow keys read a column; a click drills in', async ({

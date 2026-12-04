@@ -2603,13 +2603,9 @@ body {
   flex-direction: column;
   gap: 16px;
 }
-/* Period picker: a year as quarters, months and weeks on one grid of days. */
-.pp {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg-panel);
-  padding: 8px 10px 10px;
-}
+/* Period picker: a timeline of years, each its quarters, months and weeks on one grid of its days.
+   No frames: the timeline runs to the dialog's sides and fades out there; lines only between years
+   and months. Its scrollbar is a slim line of its own below it. */
 .pp-head {
   display: flex;
   align-items: center;
@@ -2620,7 +2616,7 @@ body {
   flex: 1;
 }
 .pp-hint {
-  margin-left: 10px;
+  margin-left: 8px;
   font-size: 12px;
   color: var(--text-4);
 }
@@ -2640,26 +2636,36 @@ body {
   color: var(--accent-text);
 }
 .pp-scroll {
+  --fade: 48px;
   position: relative; /* offsetParent of the years */
   display: flex;
+  margin: 0 -18px; /* to the dialog's sides */
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
-  scrollbar-width: thin;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  scrollbar-width: none;
   touch-action: none;
+  mask-image: linear-gradient(
+    90deg,
+    transparent 6px,
+    #000 var(--fade),
+    #000 calc(100% - var(--fade)),
+    transparent calc(100% - 6px)
+  );
+}
+.pp-scroll::-webkit-scrollbar {
+  display: none;
 }
 .pp-scroll.dragging {
   cursor: ew-resize;
 }
 /* A year a little narrower than the view, so the years either side peek in. */
 .pp-track {
-  flex: 0 0 calc(100% - 56px);
+  flex: 0 0 calc(100% - 72px);
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--days), minmax(0, 1fr));
-  grid-template-rows: 24px 22px 56px 24px;
+  grid-template-rows: 24px 20px 54px 22px;
   border-left: 1px solid var(--border-strong);
 }
 .pp-track:first-child {
@@ -2700,7 +2706,6 @@ body {
   z-index: 1;
   min-width: 0;
   overflow: hidden;
-  border-left: 1px solid var(--grid-line);
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
   transition: background 60ms;
@@ -2720,13 +2725,12 @@ body {
   display: flex;
   align-items: center;
   overflow: clip; /* not a scroll container, so the label can stick */
-  border-bottom: 1px solid var(--border);
   text-align: left;
 }
 /* The year's name stays in view while its year is scrolled past. */
 .pp-year-label {
   position: sticky;
-  left: 0;
+  left: var(--fade, 0);
   display: inline-flex;
   align-items: baseline;
   gap: 8px;
@@ -2747,9 +2751,12 @@ body {
 }
 .pp-row.quarters .pp-cell {
   grid-row: 2;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 500;
-  border-bottom: 1px solid var(--border);
+  color: var(--text-4);
+}
+.pp-row.quarters .pp-cell.in {
+  color: var(--accent-text);
 }
 .pp-row.months .pp-cell {
   grid-row: 3;
@@ -2760,7 +2767,10 @@ body {
   gap: 1px;
   padding: 0 8px;
   text-align: left;
-  border-bottom: 1px solid var(--border);
+  box-shadow: inset 1px 0 0 var(--grid-line);
+}
+.pp-row.months .pp-cell:first-child {
+  box-shadow: none;
 }
 .pp-row.weeks .pp-cell {
   grid-row: 4;
@@ -2778,10 +2788,6 @@ body {
 .pp-row.weeks .pp-cell.in {
   color: var(--accent-text);
   font-weight: 600;
-}
-.pp-row .pp-cell:first-child,
-.pp-row.years .pp-cell {
-  border-left: 0;
 }
 .pp-cell .name {
   font-size: 11px;
@@ -2805,6 +2811,43 @@ body {
 .pp-cell .sub {
   font-size: 11px;
   color: var(--text-4);
+}
+/* Where the view is among the years: a slim line with a handle to drag (or click to jump). */
+.pp-scrollbar {
+  position: relative;
+  height: 14px;
+  margin-top: 4px;
+  cursor: default;
+  touch-action: none;
+}
+.pp-scrollbar::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--grid-line);
+}
+.pp-thumb {
+  position: absolute;
+  top: 5px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--text-4);
+  opacity: 0.6;
+  transition:
+    opacity 100ms,
+    top 100ms,
+    height 100ms;
+}
+.pp-scrollbar:hover .pp-thumb,
+.pp-scrollbar.dragging .pp-thumb {
+  top: 4px;
+  height: 6px;
+  border-radius: 3px;
+  opacity: 1;
 }
 .rv-period td:first-child .rv-name {
   font-weight: 500;

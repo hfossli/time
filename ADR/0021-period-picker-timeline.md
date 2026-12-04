@@ -23,6 +23,11 @@ inside the year on screen.
   started on when the pointer leaves the strip above or below.
 - A vertical mouse wheel scrolls sideways; ‹ › in the picker's head scroll a year. The picker opens on
   the period's year (or centred on a period spanning years); a preset out of sight is scrolled to.
+- No frames (2026-12-04): the dialog is the only box. The timeline runs to the dialog's sides and
+  fades out there (`mask-image`, which also softens a year's name cut off at the edge); the only lines
+  are between years and between months. The native scrollbar is hidden — it overlaid the frame's
+  border and the weeks — and a slim scrollbar of its own sits below the timeline: drag the handle, or
+  press beside it to jump there.
 - Each year is its own grid (not one grid of all the days): the selection band is drawn per year,
   open at a year's border when the period goes on.
 

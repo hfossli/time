@@ -137,6 +137,9 @@ export function PeriodPicker(p: PeriodPickerProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const anchor = useRef<DayRange | null>(null);
   const [dragging, setDragging] = useState(false);
+  /** The part of the timeline in view, as fractions of it (for the scrollbar). */
+  const [view, setView] = useState({ left: 0, width: 1 });
+  const [barDragging, setBarDragging] = useState(false);
   const placed = useRef(false);
   const today = new Date(p.now);
 
@@ -155,7 +158,7 @@ export function PeriodPicker(p: PeriodPickerProps) {
       reveal(el, range, true);
   }, [range]);
 
-  // A mouse wheel scrolls the timeline sideways.
+  // A mouse wheel scrolls the timeline sideways; the scrollbar follows the scrolling.
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -164,9 +167,44 @@ export function PeriodPicker(p: PeriodPickerProps) {
       e.preventDefault();
       el.scrollLeft += e.deltaY;
     };
+    const onScroll = () =>
+      setView({ left: el.scrollLeft / el.scrollWidth, width: el.clientWidth / el.scrollWidth });
+    const resize = new ResizeObserver(onScroll);
+    resize.observe(el);
     el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      resize.disconnect();
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('scroll', onScroll);
+    };
   }, []);
+
+  /** The scrollbar: drag the handle, or press beside it to jump there (and drag on from there). */
+  const onBarDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = scrollRef.current;
+    if (e.button !== 0 || !el) return;
+    e.preventDefault();
+    const bar = e.currentTarget.getBoundingClientRect();
+    const perPx = el.scrollWidth / bar.width;
+    if (!(e.target as HTMLElement).classList.contains('pp-thumb'))
+      el.scrollLeft = (e.clientX - bar.left) * perPx - el.clientWidth / 2;
+    const startX = e.clientX;
+    const start = el.scrollLeft;
+    setBarDragging(true);
+    const onMove = (m: PointerEvent) => {
+      el.scrollLeft = start + (m.clientX - startX) * perPx;
+    };
+    const stop = () => {
+      setBarDragging(false);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+  };
 
   const scrollYear = (n: number) => {
     const el = scrollRef.current;
@@ -286,6 +324,17 @@ export function PeriodPicker(p: PeriodPickerProps) {
         {p.years.map((y) => (
           <YearTrack key={y.year} timeline={y} range={range} today={today} onKeyPick={onKeyPick} />
         ))}
+      </div>
+      <div
+        className={`pp-scrollbar ${barDragging ? 'dragging' : ''}`}
+        data-testid="period-scrollbar"
+        onPointerDown={onBarDown}
+        aria-hidden
+      >
+        <div
+          className="pp-thumb"
+          style={{ left: `${view.left * 100}%`, width: `${view.width * 100}%` }}
+        />
       </div>
     </div>
   );

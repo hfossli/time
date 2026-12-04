@@ -239,7 +239,9 @@ Shared by all views:
   CSS grid with a column per day, so the year, quarters, months and weeks line up and the selection
   band spans all rows (open at a year's border when the period goes on). Click, Shift+click and drag
   (window pointer listeners + `elementFromPoint`, held inside the timeline) pick a period or a span;
-  past the edge a `requestAnimationFrame` loop scrolls along (`edgeSpeed`). The page: summary
+  past the edge a `requestAnimationFrame` loop scrolls along (`edgeSpeed`). No frames: the timeline
+  runs to the dialog's sides and fades out there; its scrollbar is its own slim line (`.pp-scrollbar`,
+  following `scroll` events), the native one hidden. The page: summary
   cards, notices (billable time without a rate, missing durations, running timer, hidden projects), the **hours
   chart** (`src/components/HoursChart.tsx`, data from `hoursChart` in `src/lib/chart.ts`: columns per
   day/week/month stacked by project in the projects' colors, plain HTML/CSS, tooltip on hover and arrow
