@@ -105,7 +105,7 @@ N (note) and C (track) act on it; elsewhere they use today / the visible period 
 
 **Week start** — First day of the week, taken from the browser locale (Monday in Norway).
 
-**Shown / hidden projects** (`ui.hiddenProjects`) — Every project (and "No project") has a checkbox in
+**Shown / hidden projects** (`ui.hiddenProjects`) — Every project, and "No project" (time without one, always listed last), has a checkbox in
 the sidebar, like calendars: click to switch it off or on, drag over the others to do the same, ⌥-click
 to show only that one (again: all). Hidden projects are left out of every view and Reports; the sidebar is where you see which are on. With only one
 project on, new time defaults to it.

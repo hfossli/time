@@ -58,13 +58,10 @@ export function Sidebar() {
     () => totalsByProject(entries.values(), range ?? -Infinity, rangeEnd ?? Infinity, now),
     [entries, range, rangeEnd, now],
   );
-  const unassigned = totals.get('') ?? 0;
-  // Every project with a checkbox to show or hide it; "No project" when there's time without one.
+  // Every project with a checkbox to show or hide it, and last "No project": time without one.
   const rows = [
     ...projects.map((p) => ({ key: p.id, name: p.name, color: p.color })),
-    ...(unassigned > 0 || hidden.includes('')
-      ? [{ key: '', name: 'No project', color: '#8a8f98' }]
-      : []),
+    { key: '', name: 'No project', color: '#8a8f98' },
   ];
   const keys = [...projects.map((p) => p.id), ''];
   const shownTotal = [...totals].reduce((sum, [k, ms]) => (hidden.includes(k) ? sum : sum + ms), 0);

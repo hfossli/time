@@ -349,6 +349,36 @@ test('projects are switched on and off in the sidebar; with only one on, new tim
   await expect(page.locator('.lane-chip', { hasText: 'review' })).toHaveCount(1);
 });
 
+test('"No project" is in the sidebar to switch on and off like a project, even with no such time', async ({
+  page,
+}) => {
+  await open(page, 'week');
+  const none = page.locator('[data-project-row=""]');
+  await expect(none).toHaveAccessibleName('No project');
+  await expect(none).toHaveAttribute('aria-checked', 'true');
+  await expect(none).toContainText('0:00');
+
+  // Time without a project goes away with it, and comes back.
+  await page.locator('.tg-dayhead[data-day="2026-12-03"]').click();
+  await page.keyboard.type('2 loose ends');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.lane-chip', { hasText: 'loose ends' })).toHaveCount(1);
+  await expect(none).toContainText('2:00');
+  await none.click();
+  await expect(none).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('.lane-chip', { hasText: 'loose ends' })).toHaveCount(0);
+  await page.reload();
+  await expect(none).toHaveAttribute('aria-checked', 'false');
+  await none.click();
+  await expect(page.locator('.lane-chip', { hasText: 'loose ends' })).toHaveCount(1);
+
+  // ⌥-click: only time without a project.
+  await none.click({ modifiers: ['Alt'] });
+  await expect(page.locator('[data-project-row="acme"]')).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('[data-project-row="huma"]')).toHaveAttribute('aria-checked', 'false');
+  await expect(none).toHaveAttribute('aria-checked', 'true');
+});
+
 test('editing an entry without a time keeps it untimed — or gives it times from its hours', async ({
   page,
   request,
