@@ -5,7 +5,7 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import { sampleData } from '../server/sample.ts';
 import { type FeedEvent, ics, serveFeed } from './calendarFeed.ts';
-import { NOW, open, resetDb, seed } from './helpers.ts';
+import { NOW, open, pickPeriod, pickPreset, resetDb, seed } from './helpers.ts';
 
 test.beforeEach(async ({ request }, testInfo) => {
   await resetDb(request);
@@ -292,11 +292,13 @@ test('hourly rate in the project dialog', async ({ page }) => {
 
 test('reports: a span of months picked with Shift+click, by week', async ({ page }) => {
   await open(page, 'reports');
-  const picker = page.getByTestId('period-picker');
-  await picker.locator('.pp-cell[data-month="2026-10"]').click();
-  await picker.locator('.pp-cell[data-month="2026-12"]').click({ modifiers: ['Shift'] });
+  await pickPeriod(page, async (picker) => {
+    await picker.locator('.pp-cell[data-month="2026-10"]').click();
+    await picker.locator('.pp-cell[data-month="2026-12"]').click({ modifiers: ['Shift'] });
+  });
   await page.getByTestId('report-breakdown').getByRole('button', { name: 'Weeks' }).click();
-  await picker.locator('.pp-cell[data-week="44"]').hover();
+  await page.getByTestId('range-title').click();
+  await page.getByRole('dialog').locator('.pp-cell[data-week="44"]').hover();
   await page.screenshot({ path: 'screenshots/reports-range-dark.png', animations: 'disabled' });
 });
 
@@ -407,7 +409,7 @@ test('calendar: subscribe dialog', async ({ page }) => {
 
 test('reports: hours chart by day, hovering a day', async ({ page }) => {
   await open(page, 'reports');
-  await page.getByRole('button', { name: 'Last month' }).click();
+  await pickPreset(page, 'Last month');
   const chart = page.getByTestId('hours-chart');
   await chart.locator('.hc-col[data-from="2026-11-18"]').hover();
   await expect(page.getByTestId('hours-tip')).toBeVisible();
@@ -416,14 +418,14 @@ test('reports: hours chart by day, hovering a day', async ({ page }) => {
 
 test('reports: hours chart by week (light)', async ({ page }) => {
   await open(page, 'reports', 'light');
-  await page.getByRole('button', { name: 'This year' }).click();
+  await pickPreset(page, 'This year');
   await page.getByTestId('hours-chart').getByRole('button', { name: 'Weeks' }).click();
   await page.screenshot({ path: 'screenshots/reports-chart-light.png', animations: 'disabled' });
 });
 
 test('reports: a week of the breakdown expanded into its projects', async ({ page }) => {
   await open(page, 'reports');
-  await page.getByRole('button', { name: 'Last month' }).click();
+  await pickPreset(page, 'Last month');
   const breakdown = page.getByTestId('report-breakdown');
   const row = breakdown.locator('.rv-period', { hasText: 'Week 47' });
   await row.click();
@@ -473,7 +475,7 @@ test('calendar: dropping an exported .ics file', async ({ page }) => {
 
 test('reports: accumulated hours against the month before, hovering a day', async ({ page }) => {
   await open(page, 'reports');
-  await page.getByRole('button', { name: 'Last month' }).click();
+  await pickPreset(page, 'Last month');
   const chart = page.getByTestId('accumulation-chart');
   await chart.scrollIntoViewIfNeeded();
   const plot = (await chart.locator('.ac-plot').boundingBox())!;

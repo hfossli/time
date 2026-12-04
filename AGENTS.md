@@ -20,7 +20,7 @@
 | `src/lib/track.ts`                                      | Turns days + optional time ranges + duration into entry times (auto-placement)                           |
 | `src/lib/table.ts`, `tsv.ts`                            | Spreadsheet semantics and the Excel/Sheets clipboard format                                              |
 | `src/lib/report.ts`, `money.ts`                         | Billing reports (project/task totals, amounts per currency), hourly rates and money formatting           |
-| `src/lib/period.ts`, `src/components/PeriodPicker.tsx`  | Periods (weeks, months, quarters, spans) and the timeline picker (Reports; `RangeDialog` for the table)  |
+| `src/lib/period.ts`, `src/components/PeriodPicker.tsx`  | Periods (weeks, months, quarters, spans) and the timeline picker (`RangeDialog`, from the title)         |
 | `src/lib/chart.ts`, `src/components/HoursChart.tsx`     | The Reports hours chart: hours per day/week/month stacked by project, axis ticks, tooltip, table view    |
 | `src/components/AccumulationChart.tsx`                  | Reports: hours added up through the period, against the previous period (`accumulation`)                 |
 | `server/journal.ts`, `server/backup.ts`                 | The change log (every change with rows before/after) and daily database backups                          |

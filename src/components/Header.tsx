@@ -50,6 +50,8 @@ export function Header() {
   const title = rangeTitle(s);
   const canNavigate = dayPeriod(s) !== null || navUnit(s) !== null;
   const changesOpen = useTimeMachine((t) => t.open);
+  // The table and Reports pick their period in the period picker.
+  const periodOf = s.view === 'table' || s.view === 'reports' ? s.view : null;
   const [picker, setPicker] = useState<HTMLElement | null>(null);
 
   return (
@@ -111,14 +113,14 @@ export function Header() {
             />
           )}
         </>
-      ) : s.view === 'table' ? (
+      ) : periodOf ? (
         <button
           className="header-title pick"
           data-testid="range-title"
           aria-haspopup="dialog"
-          aria-expanded={s.dialog?.kind === 'table-range'}
-          title="Pick a period: a week, month, quarter, year, any span — or all time"
-          onClick={() => openDialog({ kind: 'table-range' })}
+          aria-expanded={s.dialog?.kind === 'period'}
+          title={`Pick a period: a week, month, quarter, year${periodOf === 'table' ? ', any span — or all time' : ' or any span'}`}
+          onClick={() => openDialog({ kind: 'period', target: periodOf })}
         >
           <span className="title-text">
             {title.main}

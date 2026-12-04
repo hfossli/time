@@ -25,6 +25,9 @@ do the same thing, and Custom already opened the period picker, which can pick e
   Changes panel following a change, with a date outside the period moves the period to the one of the
   same kind around that date (`goToDate`).
 
+- Reports does the same (2026-12-04): its title opens the same dialog (`{ kind: 'period', target:
+  'reports' }`, "Show report", no All time), and the picker no longer sits at the top of the page.
+
 ## Consequences
 
 One way to pick a period across all views. The table can now show quarters with ‹ › stepping by

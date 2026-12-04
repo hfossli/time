@@ -11,7 +11,7 @@ import {
 import { Fragment, useMemo, useState } from 'react';
 import { AccumulationChart } from '../components/AccumulationChart.tsx';
 import { HoursChart } from '../components/HoursChart.tsx';
-import { PeriodPicker, useFilteredByDay, usePickerTimeline } from '../components/PeriodPicker.tsx';
+import { useFilteredByDay } from '../components/PeriodPicker.tsx';
 import { copyGrid, downloadCsv } from '../exportGrid.ts';
 import { useNow } from '../hooks.ts';
 import { formatHours, formatMoney } from '../lib/money.ts';
@@ -44,7 +44,7 @@ const lineKey = (l: ReportLine) => l.projectId ?? '';
 
 /**
  * Billing report for a period — a month by default, since clients are billed per calendar month, or
- * any week, quarter, year or span picked in the period picker. Totals, a chart of the hours by day,
+ * any week, quarter, year or span picked in the period picker (from the title). Totals, a chart of the hours by day,
  * week or month, a breakdown by month or week, and the time by project and task with billable
  * amounts from the projects' hourly rates.
  */
@@ -60,13 +60,6 @@ export function ReportsView() {
     () => rangeReport(entriesIn(byDay, range), projects, range, now),
     [byDay, projects, range, now],
   );
-
-  // The picker shows the period's year until you browse to another one.
-  const rangeYear = fromDayKey(range.from).getFullYear();
-  const [shown, setShown] = useState({ year: rangeYear, for: range.from });
-  if (shown.for !== range.from) setShown({ year: rangeYear, for: range.from });
-  const year = shown.year;
-  const timeline = usePickerTimeline(byDay, projects, year, weekStartsOn, now);
 
   // Breakdown by month or week, when the period has more than one.
   const kind = periodKind(range, weekStartsOn);
@@ -120,17 +113,6 @@ export function ReportsView() {
   return (
     <div className="rv" data-testid="reports">
       <div className="rv-inner">
-        <PeriodPicker
-          range={range}
-          onChange={setReportRange}
-          weekStartsOn={weekStartsOn}
-          year={year}
-          onYear={(y) => setShown({ year: y, for: range.from })}
-          months={timeline.months}
-          weeks={timeline.weeks}
-          now={now}
-        />
-
         <section className="rv-cards" aria-label={`${title} totals`}>
           <Stat label="Hours" value={hours(report.ms)} sub={entriesLabel(report)} />
           <Stat

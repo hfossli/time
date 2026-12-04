@@ -1,6 +1,15 @@
 import { expect, test } from '@playwright/test';
 import type { Entry } from '../shared/types.ts';
-import { open, readClipboard, resetDb, seed, settled, snapshot } from './helpers.ts';
+import {
+  open,
+  pickPeriod,
+  pickPreset,
+  readClipboard,
+  resetDb,
+  seed,
+  settled,
+  snapshot,
+} from './helpers.ts';
 
 const HOUR = 3_600_000;
 const entry = (id: string, day: string, hours: number, fields: Partial<Entry> = {}): Entry => ({
@@ -79,8 +88,8 @@ test('monthly report: set an hourly rate, see the billable amount, switch months
   );
   expect(tsv).toContain('2026-12\tAcme\tDesign review\t9.5\t9.5\t1200\tNOK\t11400');
 
-  // November, from the month strip.
-  await page.locator('.pp-cell[data-month="2026-11"]').click();
+  // November, from the period picker behind the title.
+  await pickPeriod(page, (p) => p.locator('.pp-cell[data-month="2026-11"]').click());
   await expect(page.getByTestId('range-title')).toContainText('November');
   await expect(amount).toHaveText(/NOK\s4,800/);
 });
@@ -94,13 +103,19 @@ test('pick a week, a span of months by Shift+click or drag, presets and drill-do
   await open(page, 'reports');
   const title = page.getByTestId('range-title');
   const amount = page.getByTestId('report-amount');
-  const picker = page.getByTestId('period-picker');
+  const picker = page.getByRole('dialog', { name: 'Period for the report' });
   const week = (n: number) => picker.locator(`.pp-cell[data-week="${n}"]`);
   const month = (m: string) => picker.locator(`.pp-cell[data-month="${m}"]`);
   await expect(amount).toHaveText(/NOK\s11,400/);
+  // The period picker is behind the title, not on the page.
+  await expect(page.getByTestId('period-picker')).toHaveCount(0);
+  await title.click();
+  await expect(picker).toBeVisible();
+  await expect(picker.getByRole('button', { name: 'All time' })).toHaveCount(0); // that's the table's
+  await picker.getByRole('button', { name: 'Cancel' }).click();
 
   // A week: 30 Nov – 6 Dec has 9.5 billable hours.
-  await week(49).click();
+  await pickPeriod(page, () => week(49).click());
   await expect(title).toContainText('Week 49');
   await expect(amount).toHaveText(/NOK\s11,400/);
   await page.getByRole('button', { name: 'Previous', exact: true }).click(); // steps by week
@@ -108,8 +123,11 @@ test('pick a week, a span of months by Shift+click or drag, presets and drill-do
   await expect(amount).toHaveText(/NOK\s4,800/);
 
   // Shift+click spans from the last pick to another: November through December.
-  await month('2026-11').click();
-  await month('2026-12').click({ modifiers: ['Shift'] });
+  await pickPeriod(page, async () => {
+    await month('2026-11').click();
+    await month('2026-12').click({ modifiers: ['Shift'] });
+    await expect(picker.getByTestId('range-summary')).toContainText('1 Nov – 31 Dec 2026');
+  });
   await expect(title).toContainText('1 Nov – 31 Dec 2026');
   await expect(amount).toHaveText(/NOK\s16,200/);
 
@@ -136,20 +154,21 @@ test('pick a week, a span of months by Shift+click or drag, presets and drill-do
     .click();
   await expect(title).toContainText('Week 48');
 
-  // Drag across weeks (the picker is back at the top of the page).
-  await week(45).scrollIntoViewIfNeeded();
-  const from = (await week(45).boundingBox())!;
-  const to = (await week(47).boundingBox())!;
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 5 });
-  await page.mouse.up();
+  // Drag across weeks.
+  await pickPeriod(page, async () => {
+    const from = (await week(45).boundingBox())!;
+    const to = (await week(47).boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 5 });
+    await page.mouse.up();
+  });
   await expect(title).toContainText('2–22 Nov 2026');
 
   // Presets.
-  await picker.getByRole('button', { name: 'Last month' }).click();
+  await pickPreset(page, 'Last month');
   await expect(title).toContainText('November');
-  await picker.getByRole('button', { name: 'This week' }).click();
+  await pickPreset(page, 'This week');
   await expect(title).toContainText('Week 49');
 });
 
@@ -197,10 +216,10 @@ test('hours chart: by day, week or month; hover or arrow keys read a column; a c
   await expect(chart.locator('.hc-col')).toHaveCount(7);
 
   // A year is shown by month; a day opens in the day view.
-  await page.getByRole('button', { name: 'This year' }).click();
+  await pickPreset(page, 'This year');
   await expect(heading).toHaveText('Hours by month');
   await expect(chart.locator('.hc-col')).toHaveCount(12);
-  await page.getByRole('button', { name: 'This month' }).click();
+  await pickPreset(page, 'This month');
   await chart.locator('.hc-col[data-from="2026-12-01"]').click();
   await expect(page.getByTestId('range-title')).toContainText('Tuesday 1 December');
 });
@@ -237,7 +256,7 @@ test('accumulated hours: the running total through the period, against the one b
   await expect(rows.nth(2)).toHaveText(/Thu 3 Dec\s*–\s*–\s*0/);
 
   // A month that's over is compared in total — and without anything to compare with, it isn't.
-  await page.getByRole('button', { name: 'Last month' }).click();
+  await pickPreset(page, 'Last month');
   await expect(chart.getByRole('list', { name: 'Lines' })).toHaveText('November');
   await expect(page.getByTestId('accumulation-pace')).toHaveCount(0);
 });

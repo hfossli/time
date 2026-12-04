@@ -125,7 +125,7 @@ export function App() {
       )}
       {dialog?.kind === 'project' && <ProjectDialog projectId={dialog.projectId} />}
       {dialog?.kind === 'calendar' && <CalendarDialog calendarId={dialog.calendarId} />}
-      {dialog?.kind === 'table-range' && <RangeDialog />}
+      {dialog?.kind === 'period' && <RangeDialog target={dialog.target} />}
       {dialog?.kind === 'palette' && <CommandPalette />}
       {dialog?.kind === 'shortcuts' && <ShortcutsDialog />}
       <ContextMenu />

@@ -1,4 +1,4 @@
-import { type APIRequestContext, expect, type Page } from '@playwright/test';
+import { type APIRequestContext, expect, type Locator, type Page } from '@playwright/test';
 import { sampleData } from '../server/sample.ts';
 import type { Change, Snapshot } from '../shared/types.ts';
 
@@ -47,6 +47,22 @@ export async function open(
   await expect(page.locator(`.view[data-view="${view}"]`)).toBeVisible();
   await expect(page.getByText('Loading…')).toHaveCount(0);
 }
+
+/**
+ * Picks the table's or the report's period: opens the period picker from the title, does `pick` in
+ * it, then shows what's picked.
+ */
+export async function pickPeriod(page: Page, pick: (picker: Locator) => Promise<unknown>) {
+  await page.getByTestId('range-title').click();
+  const dialog = page.getByRole('dialog', { name: /^Period for/ });
+  await pick(dialog);
+  await dialog.getByRole('button', { name: /^Show/ }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+/** A preset of the period picker ("This year", "Last month", …). */
+export const pickPreset = (page: Page, name: string) =>
+  pickPeriod(page, (p) => p.getByRole('button', { name, exact: true }).click());
 
 /** Puts text on the system clipboard and pastes it into the focused element with ⌘/Ctrl+V. */
 export async function pasteText(page: Page, text: string): Promise<void> {
