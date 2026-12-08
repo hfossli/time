@@ -289,3 +289,11 @@ entries are kept as they are).
 
 **Backup** — A copy of the database file: one per day (last 30) and one before each migration, in
 `data/backups/` or `TIME_BACKUP_DIR`.
+
+## Appearance
+
+**Theme** (`Theme`, `THEMES` in `src/lib/theme.ts`) — The app's colors: **Dark**, **Light** or **Green**
+(deep greens with a green accent, a dark theme). Picked with the **Theme picker** — the three swatches
+at the bottom of the sidebar — or "Switch to … theme" in the command palette. Saved with the other
+preferences; until one is picked it follows the system (light or dark). Set as `data-theme` on `<html>`,
+which selects the theme's design tokens in `app.css`.
