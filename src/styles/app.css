@@ -60,6 +60,141 @@
   --note-soft: rgb(242 180 40 / 14%);
 }
 
+/* Pink Mode: a dreamy pink light theme, with a pixel cat walking along the bottom. */
+[data-theme='pink'] {
+  color-scheme: light;
+  --bg-app: #ffe9f3;
+  --bg-panel: #fff5fa;
+  --bg-elev: #fffafc;
+  --bg-input: #ffeef6;
+  --bg-hover: rgb(214 51 132 / 6%);
+  --bg-active: rgb(214 51 132 / 11%);
+  --border: rgb(214 51 132 / 14%);
+  --border-strong: rgb(214 51 132 / 24%);
+  --grid-line: rgb(214 51 132 / 9%);
+  --text: #4a1735;
+  --text-2: #702a53;
+  --text-3: #94587a;
+  --text-4: #c590ac;
+  --accent: #ec5fa5;
+  --accent-hover: #e04a96;
+  --accent-soft: rgb(236 95 165 / 16%);
+  --accent-text: #b3206f;
+  --danger: #d6336c;
+  --now: #c2255c;
+  --overlay: rgb(120 30 80 / 25%);
+  --shadow-pop: 0 0 0 1px rgb(214 51 132 / 14%), 0 8px 24px rgb(214 51 132 / 18%);
+  --shadow-dialog: 0 0 0 1px rgb(214 51 132 / 14%), 0 24px 64px rgb(214 51 132 / 25%);
+  --event-mix: 18%;
+  --event-border-mix: 38%;
+  --today-tint: rgb(236 95 165 / 8%);
+  --note-text: #a4527a;
+  --note-soft: rgb(255 170 210 / 25%);
+  --cat-outline: #6b2150;
+  --cat-fur: #ff9fcb;
+  --cat-belly: #fff0f7;
+  --cat-nose: #e0457f;
+}
+
+[data-theme='pink'] body {
+  background: linear-gradient(160deg, #ffe3f1 0%, #f5defc 55%, #ffe9f3 100%) fixed;
+}
+
+.pink-cat {
+  position: fixed;
+  inset: auto 0 0 0;
+  height: 52px;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 40;
+}
+
+.pink-cat-walker {
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  animation: pink-cat-walk 28s linear infinite;
+}
+
+.pink-cat svg {
+  image-rendering: pixelated;
+}
+
+.pink-cat-rawr {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-text);
+  opacity: 0;
+  animation: pink-cat-rawr 28s linear infinite;
+}
+
+.cat-frame-a {
+  animation: pink-cat-step 0.5s steps(1) infinite;
+}
+
+.cat-frame-b {
+  animation: pink-cat-step-b 0.5s steps(1) infinite;
+}
+
+@keyframes pink-cat-step {
+  0% {
+    visibility: visible;
+  }
+  50% {
+    visibility: hidden;
+  }
+}
+
+@keyframes pink-cat-step-b {
+  0% {
+    visibility: hidden;
+  }
+  50% {
+    visibility: visible;
+  }
+}
+
+@keyframes pink-cat-walk {
+  0% {
+    transform: translateX(-90px);
+  }
+  100% {
+    transform: translateX(100vw);
+  }
+}
+
+@keyframes pink-cat-rawr {
+  0%,
+  30% {
+    opacity: 0;
+  }
+  35%,
+  45% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pink-cat-walker,
+  .pink-cat-rawr,
+  .cat-frame-a {
+    animation: none;
+  }
+  .pink-cat-walker {
+    left: 24px;
+  }
+  .cat-frame-b {
+    display: none;
+  }
+}
+
 /* ——— Base —————————————————————————————————————————————————————————— */
 
 * {
