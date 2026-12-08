@@ -7,11 +7,9 @@ import {
   TriangleAlert,
   Columns3,
   Keyboard,
-  Moon,
   MoreHorizontal,
   Plus,
   Search,
-  Sun,
   ReceiptText,
   Table2,
 } from 'lucide-react';
@@ -19,6 +17,7 @@ import { useMemo } from 'react';
 import { openNewEntry } from '../actions.ts';
 import { modKey, useNow, useProjectList } from '../hooks.ts';
 import { totalsByProject } from '../lib/stats.ts';
+import { THEME_LABELS, THEMES } from '../lib/theme.ts';
 import { formatDuration } from '../lib/time.ts';
 import { paintToggle } from '../paintToggle.ts';
 import { setCalendarShown, toggleCalendar, useCalendars } from '../store/calendars.ts';
@@ -29,7 +28,7 @@ import {
   setView,
   showOnlyProject,
   toggleProject,
-  toggleTheme,
+  setTheme,
   useUi,
   type ViewKind,
   visibleRange,
@@ -229,14 +228,20 @@ export function Sidebar() {
       ))}
 
       <div className="sidebar-footer">
-        <button
-          className="btn icon"
-          onClick={toggleTheme}
-          title="Toggle theme"
-          aria-label="Toggle theme"
-        >
-          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-        </button>
+        <div className="theme-picker" role="radiogroup" aria-label="Theme">
+          {THEMES.map((t) => (
+            <button
+              key={t}
+              role="radio"
+              aria-checked={theme === t}
+              aria-label={`${THEME_LABELS[t]} theme`}
+              title={`${THEME_LABELS[t]} theme`}
+              className="theme-swatch"
+              data-swatch={t}
+              onClick={() => setTheme(t)}
+            />
+          ))}
+        </div>
         <button
           className="btn icon"
           onClick={() => openDialog({ kind: 'shortcuts' })}

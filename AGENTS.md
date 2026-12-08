@@ -34,7 +34,7 @@
 | `src/lib/grid.ts`                                       | The hour grid's 15-minute snapping and what a click or drag tracks                                       |
 | `src/store/data.ts`                                     | TanStack Query client + snapshot query, `commit` (optimistic, ordered, undoable changes), domain actions |
 | `src/store/api.ts`                                      | Typed Hono RPC client (`hono/client`)                                                                    |
-| `src/store/ui.ts`                                       | View, date, dialogs, preferences (localStorage)                                                          |
+| `src/store/ui.ts`, `src/lib/theme.ts`                   | View, date, dialogs, preferences (localStorage); the Themes (dark, light, green)                         |
 | `src/store/memory.ts`                                   | What the track dialog remembers (last project, description, billable)                                    |
 | `src/store/draft.ts`                                    | The track dialog's draft (what saving would do), drawn behind it in the month/week/day views             |
 | `src/store/trail.ts`, `src/paintToggle.ts`              | The fading trail a zoom out leaves; click-and-drag toggles (calendars, columns)                          |

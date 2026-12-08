@@ -26,9 +26,11 @@ import type { Slot } from '../lib/track.ts';
 import { createStore } from './createStore.ts';
 import { blockedByPast } from './past.ts';
 import { leaveTrail } from './trail.ts';
+import { initialTheme, type Theme } from '../lib/theme.ts';
+
+export type { Theme };
 
 export type ViewKind = 'month' | 'week' | 'day' | 'table' | 'reports';
-export type Theme = 'dark' | 'light';
 
 /** What the track dialog opens with: new time on some days, an existing entry, or an existing note. */
 export type TrackInit =
@@ -118,7 +120,7 @@ export const ui = createStore<UiState>({
   tableSort: prefs.tableSort ?? DEFAULT_SORT,
   tableHidden: prefs.tableHidden ?? [],
   reportRange: thisMonth(),
-  theme: prefs.theme ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'),
+  theme: initialTheme(prefs.theme, matchMedia('(prefers-color-scheme: light)').matches),
   hiddenProjects: prefs.hiddenProjects ?? [],
   weekStartsOn: weekStart,
   dialog: null,
@@ -270,7 +272,7 @@ export function openDialog(dialog: Dialog): void {
   ui.set((s) => ({ dialog, dialogKey: s.dialogKey + 1 }));
 }
 export const closeDialog = () => ui.set({ dialog: null });
-export const toggleTheme = () => ui.set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' }));
+export const setTheme = (theme: Theme) => ui.set({ theme });
 
 /** Hides or shows a table column (at least one stays visible). */
 export const toggleTableColumn = (key: ColumnKey) =>

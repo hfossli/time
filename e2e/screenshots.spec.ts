@@ -38,7 +38,7 @@ async function openChangesAt(page: Page, back: number) {
   await page.waitForTimeout(700); // let the pops land
 }
 
-for (const theme of ['dark', 'light'] as const) {
+for (const theme of ['dark', 'light', 'green'] as const) {
   for (const view of ['month', 'week', 'day', 'table'] as const) {
     test(`${view} view (${theme})`, async ({ page }) => {
       await open(page, view, theme);
@@ -274,7 +274,7 @@ test('table opens at the end, with blank rows to type or paste into', async ({ p
   await page.screenshot({ path: 'screenshots/table-empty-rows-dark.png', animations: 'disabled' });
 });
 
-for (const theme of ['dark', 'light'] as const) {
+for (const theme of ['dark', 'light', 'green'] as const) {
   test(`reports view (${theme})`, async ({ page }) => {
     await open(page, 'reports', theme);
     await page.locator('.rv-line[data-project]').first().click();
