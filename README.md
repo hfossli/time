@@ -7,7 +7,7 @@ hours in a single SQLite file.
 
 ## Quick start
 
-Needs Node 24+ and pnpm.
+Needs Node 24+ and pnpm. With nvm or fnm, `nvm use` picks the right Node (see `.nvmrc`).
 
 ```sh
 pnpm install
