@@ -289,3 +289,7 @@ entries are kept as they are).
 
 **Backup** — A copy of the database file: one per day (last 30) and one before each migration, in
 `data/backups/` or `TIME_BACKUP_DIR`.
+
+## Pink Mode
+
+The third Theme (after Dark and Light): a dreamy pink palette with a pixelated Pink Cat walking along the bottom of the window (`src/components/PinkCat.tsx`). The theme button cycles Dark → Light → Pink; `nextTheme` lives in `src/lib/theme.ts`.

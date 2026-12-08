@@ -6,6 +6,7 @@ import {
   Clock,
   TriangleAlert,
   Columns3,
+  Heart,
   Keyboard,
   Moon,
   MoreHorizontal,
@@ -232,10 +233,16 @@ export function Sidebar() {
         <button
           className="btn icon"
           onClick={toggleTheme}
-          title="Toggle theme"
+          title="Switch theme"
           aria-label="Toggle theme"
         >
-          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+          {theme === 'dark' ? (
+            <Sun size={15} />
+          ) : theme === 'light' ? (
+            <Heart size={15} />
+          ) : (
+            <Moon size={15} />
+          )}
         </button>
         <button
           className="btn icon"

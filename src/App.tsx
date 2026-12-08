@@ -24,6 +24,7 @@ import { past } from './store/past.ts';
 import { closeChanges, timeMachine, toggleChanges, useTimeMachine } from './store/timeMachine.ts';
 import { goToday, openDialog, setView, step, ui, useUi } from './store/ui.ts';
 import { DayView, WeekView } from './views/CalendarViews.tsx';
+import { PinkCat } from './components/PinkCat.tsx';
 import { MonthView } from './views/MonthView.tsx';
 import { ReportsView } from './views/ReportsView.tsx';
 import { TableView } from './views/TableView.tsx';
@@ -120,6 +121,7 @@ export function App() {
         </div>
         {changesOpen && <ChangesPanel />}
       </main>
+      {theme === 'pink' && <PinkCat />}
       {dialog?.kind === 'track' && (
         <TrackDialog key={dialogKey} init={dialog.init} place={dialog.place} />
       )}

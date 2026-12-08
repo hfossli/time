@@ -592,3 +592,9 @@ test('sidebar: projects switched on and off', async ({ page }) => {
   await page.mouse.up();
   await page.screenshot({ path: 'screenshots/sidebar-projects-dark.png', animations: 'disabled' });
 });
+
+test('pink mode with the walking cat', async ({ page }) => {
+  await open(page, 'week', 'pink');
+  await expect(page.getByTestId('pink-cat')).toBeVisible();
+  await page.screenshot({ path: 'screenshots/week-pink.png', animations: 'disabled' });
+});
