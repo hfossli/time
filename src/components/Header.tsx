@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { dateFormat, dayKey, fromDayKey } from '../lib/time.ts';
 import { DatePicker } from './DatePicker.tsx';
 import { MonthPicker } from './MonthPicker.tsx';
-import { periodTitle, weekNumber } from '../lib/period.ts';
+import { periodTitle, weekNumber, weekYear } from '../lib/period.ts';
 import { toggleChanges, useTimeMachine } from '../store/timeMachine.ts';
 import {
   dayPeriod,
@@ -35,7 +35,7 @@ export function rangeTitle(s: ReturnType<typeof ui.get>): { main: string; sub?: 
       const main = sameMonth
         ? `${fmt({ month: 'long' })} ${range.from.getDate()}–${last.getDate()}`
         : `${fmt({ day: 'numeric', month: 'short' })} – ${fmt({ day: 'numeric', month: 'short' }, last)}`;
-      return { main, sub: `Week ${weekNumber(range.from)}, ${last.getFullYear()}` };
+      return { main, sub: `Week ${weekNumber(range.from)}, ${weekYear(range.from)}` };
     }
     case 'month':
       return { main: fmt({ month: 'long' }), sub: fmt({ year: 'numeric' }) };
