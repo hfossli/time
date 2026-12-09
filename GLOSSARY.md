@@ -256,6 +256,17 @@ month cell. Upcoming, free (marked free in the calendar) and all-day events are 
 **Track a meeting** (`trackEvent`) — The meeting's **+**, or **Track this meeting** in its card: opens the
 track dialog with the meeting's time, title and the project named in its title.
 
+## Language
+
+**Language** (`language`, `src/lib/i18n.ts`) — The UI's language: Japanese (default) or English, picked
+with the Language switch in the sidebar footer or the command palette; switching reloads the app
+(ADR 0022).
+
+**Dictionary** (`src/i18n/ja/*.ts`) — The Japanese for each English UI text, keyed by the English.
+`t('English text', vars)` looks it up. Japanese terms used throughout: Entry 記録, Track 記録する,
+Note メモ, Project プロジェクト, Billable 請求対象, Hourly rate 時間単価, Report レポート, Table 表,
+Period 期間, Meeting 予定, Changes 変更履歴, Locked ロック中.
+
 ## Data flow
 
 **Change** (`Change`) — An atomic set of project/entry/note upserts and deletes. The only way data

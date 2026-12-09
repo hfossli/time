@@ -1,70 +1,71 @@
 import { Keyboard, X } from 'lucide-react';
 import { Fragment } from 'react';
 import { modKey } from '../hooks.ts';
+import { t } from '../lib/i18n.ts';
 import { closeDialog } from '../store/ui.ts';
 import { Modal } from './Modal.tsx';
 
 const GROUPS: [string, [string, string[]][]][] = [
   [
-    'General',
+    t('General'),
     [
-      ['Command menu', [modKey, 'K']],
-      ['Track time (on the day under the pointer)', ['C']],
-      ['New private note (on the day under the pointer)', ['N']],
-      ['Save / new line in a private note', ['↵', '/', '⇧', '↵']],
-      ['Changes: scrub back through everything', ['H']],
-      ['Undo / redo', [modKey, 'Z', '/', modKey, '⇧', 'Z']],
-      ['Keyboard shortcuts', ['?']],
+      [t('Command menu'), [modKey, 'K']],
+      [t('Track time (on the day under the pointer)'), ['C']],
+      [t('New private note (on the day under the pointer)'), ['N']],
+      [t('Save / new line in a private note'), ['↵', '/', '⇧', '↵']],
+      [t('Changes: scrub back through everything'), ['H']],
+      [t('Undo / redo'), [modKey, 'Z', '/', modKey, '⇧', 'Z']],
+      [t('Keyboard shortcuts'), ['?']],
     ],
   ],
   [
-    'Navigation',
+    t('Navigation'),
     [
-      ['Month · Week · Day · Table · Reports', ['1', '2', '3', '4', '5']],
-      ['Today', ['T']],
-      ['Previous / next period', ['[', ']']],
-      ['Previous / next month (month view)', ['scroll']],
-      ['Previous / next week or day', ['⇧', '+ scroll']],
+      [t('Month · Week · Day · Table · Reports'), ['1', '2', '3', '4', '5']],
+      [t('Today'), ['T']],
+      [t('Previous / next period'), ['[', ']']],
+      [t('Previous / next month (month view)'), [t('scroll')]],
+      [t('Previous / next week or day'), ['⇧', t('+ scroll')]],
     ],
   ],
   [
-    'Table',
+    t('Table'),
     [
-      ['Move / extend selection', ['←↑↓→', '⇧']],
-      ['Edit cell', ['↵', '/', 'F2', '/', 'type']],
-      ['Copy · cut · paste (Excel / Sheets)', [modKey, 'C', 'X', 'V']],
-      ['Select all (copies with header row)', [modKey, 'A']],
-      ['Fill every selected cell', ['type', '+', '↵']],
-      ['Toggle Billable / Locked of selected rows', ['Space', '/', '↵']],
-      ['Fill down', [modKey, 'D']],
-      ['Clear selected cells', ['⌫']],
-      ['Delete selected rows', [modKey, '⌫']],
+      [t('Move / extend selection'), ['←↑↓→', '⇧']],
+      [t('Edit cell'), ['↵', '/', 'F2', '/', t('type')]],
+      [t('Copy · cut · paste (Excel / Sheets)'), [modKey, 'C', 'X', 'V']],
+      [t('Select all (copies with header row)'), [modKey, 'A']],
+      [t('Fill every selected cell'), [t('type'), '+', '↵']],
+      [t('Toggle Billable / Locked of selected rows'), [t('Space'), '/', '↵']],
+      [t('Fill down'), [modKey, 'D']],
+      [t('Clear selected cells'), ['⌫']],
+      [t('Delete selected rows'), [modKey, '⌫']],
     ],
   ],
   [
-    'Calendar',
+    t('Calendar'),
     [
-      ['Track a time range (also across days)', ['drag']],
-      ['Track hours on a day (week: header, month: cell)', ['click', '/', 'drag']],
-      ['Collect days in the month view, track on release', ['⇧', '+ drag']],
-      ['Move / resize entry', ['drag']],
-      ['Days in the track dialog: same keys as the table', ['←↑↓→', 'type', '⌫']],
-      ['Select several entries (then delete)', ['Ctrl', '/', modKey, '+ drag']],
-      ['Quick menu (delete)', ['right-click']],
+      [t('Track a time range (also across days)'), [t('drag')]],
+      [t('Track hours on a day (week: header, month: cell)'), [t('click'), '/', t('drag')]],
+      [t('Collect days in the month view, track on release'), ['⇧', t('+ drag')]],
+      [t('Move / resize entry'), [t('drag')]],
+      [t('Days in the track dialog: same keys as the table'), ['←↑↓→', t('type'), '⌫']],
+      [t('Select several entries (then delete)'), ['Ctrl', '/', modKey, t('+ drag')]],
+      [t('Quick menu (delete)'), [t('right-click')]],
     ],
   ],
 ];
 
 export function ShortcutsDialog() {
   return (
-    <Modal onClose={closeDialog} narrow label="Keyboard shortcuts">
+    <Modal onClose={closeDialog} narrow label={t('Keyboard shortcuts')}>
       <div className="dialog-head">
         <span className="crumb">
           <Keyboard size={12} />
-          Keyboard shortcuts
+          {t('Keyboard shortcuts')}
         </span>
         <span className="spacer" />
-        <button className="btn icon sm" onClick={closeDialog} aria-label="Close">
+        <button className="btn icon sm" onClick={closeDialog} aria-label={t('Close')}>
           <X size={15} />
         </button>
       </div>
@@ -80,7 +81,7 @@ export function ShortcutsDialog() {
                     {keys.map((k, i) =>
                       k === '/' ? (
                         <span key={i} style={{ color: 'var(--text-4)', margin: '0 4px' }}>
-                          or
+                          {t('or')}
                         </span>
                       ) : (
                         <span key={i} className="kbd">

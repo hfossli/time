@@ -99,3 +99,69 @@ describe('parseQuick ranges, billable, notes', () => {
     expect(tokensOnly(text, r.tokens)).toBe('Huma 8');
   });
 });
+
+describe('parseQuick in Japanese', () => {
+  it.each([
+    ['8時間', 8 * HOUR],
+    ['6.5時間', 6.5 * HOUR],
+    ['30分', 30 * MINUTE],
+    ['1時間30分', 90 * MINUTE],
+    ['1時間半', 90 * MINUTE],
+    ['８時間', 8 * HOUR],
+  ])('duration %s', (text, ms) => {
+    const r = q(text);
+    expect(r.duration).toBe(ms);
+    expect(r.tokens).toEqual([{ kind: 'duration', start: 0, end: text.length }]);
+  });
+
+  it('reads space-separated input, keeping the description as typed', () => {
+    const r = q('Huma 8時間 レビュー');
+    expect(r).toMatchObject({ projectId: 'huma', duration: 8 * HOUR, description: 'レビュー' });
+    expect(q('Huma ８ 設計')).toMatchObject({ duration: 8 * HOUR, description: '設計' });
+  });
+
+  it.each([
+    ['9時-17時', 540, 1020],
+    ['9:00〜17:00', 540, 1020],
+    ['9:00～17:00', 540, 1020],
+    ['9~17', 540, 1020],
+    ['9時から17時', 540, 1020],
+    ['9時から17時まで', 540, 1020],
+    ['9時半-12時', 570, 720],
+    ['9時30分-12時', 570, 720],
+    ['午後1時-午後3時', 780, 900],
+    ['９：００－１７：００', 540, 1020],
+  ])('range %s', (text, start, end) => {
+    const r = q(`${text} 研修`);
+    expect(r).toMatchObject({ range: { start, end }, description: '研修' });
+    expect(r.tokens).toEqual([{ kind: 'range', start: 0, end: text.length }]);
+  });
+
+  it('does not read "2-3時間" as a time range', () => {
+    expect(q('2-3時間 作業').range).toBeNull();
+  });
+
+  it('splits words written without spaces where numbers meet Japanese', () => {
+    expect(q('打ち合わせ1時間')).toMatchObject({ duration: HOUR, description: '打ち合わせ' });
+    expect(q('打ち合わせ9時-10時レビュー')).toMatchObject({
+      range: { start: 540, end: 600 },
+      description: '打ち合わせ レビュー',
+    });
+    expect(q('9時から17時まで研修')).toMatchObject({
+      range: { start: 540, end: 1020 },
+      description: '研修',
+    });
+    expect(q('同時開発').description).toBe('同時開発');
+  });
+
+  it('flags billable with 請求 / 請求対象', () => {
+    expect(q('Huma 8時間 請求')).toMatchObject({ billable: true, description: '' });
+    expect(q('請求対象 レビュー 2時間')).toMatchObject({ billable: true, description: 'レビュー' });
+  });
+
+  it('switches to a note with "メモ:" or "メモ："', () => {
+    expect(q('メモ：歯医者 15時').note).toBe('歯医者 15時');
+    expect(q('メモ: 歯医者').note).toBe('歯医者');
+    expect(q('メモ 8時間').note).toBeNull();
+  });
+});

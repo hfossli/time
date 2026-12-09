@@ -17,6 +17,7 @@ import { Toasts } from './components/Toasts.tsx';
 import { TrackDialog } from './components/TrackDialog.tsx';
 import { isTypingTarget } from './hooks.ts';
 import { hoveredDay } from './hoverDay.ts';
+import { t } from './lib/i18n.ts';
 import { fromDayKey } from './lib/time.ts';
 import { confirmStore } from './store/confirm.ts';
 import { snapshotQuery } from './store/data.ts';
@@ -103,9 +104,11 @@ export function App() {
         <Header />
         <div className={`view ${inPast ? 'past' : ''}`} data-view={view}>
           {snapshot.isError ? (
-            <div className="center-msg">Couldn't load your data: {snapshot.error.message}</div>
+            <div className="center-msg">
+              {t("Couldn't load your data: {message}", { message: snapshot.error.message })}
+            </div>
           ) : !snapshot.isSuccess ? (
-            <div className="center-msg">Loading…</div>
+            <div className="center-msg">{t('Loading…')}</div>
           ) : view === 'month' ? (
             <MonthView />
           ) : view === 'week' ? (

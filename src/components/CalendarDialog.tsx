@@ -2,6 +2,8 @@ import { CalendarDays, Check, FileUp, RefreshCw, ShieldCheck, Trash2, X } from '
 import { useRef, useState } from 'react';
 import { PROJECT_COLORS } from '../../shared/types.ts';
 import { useNow } from '../hooks.ts';
+import { t } from '../lib/i18n.ts';
+import { errorText, translateServerError } from '../lib/serverError.ts';
 import {
   importCalendarFiles,
   refreshCalendarFeeds,
@@ -13,16 +15,17 @@ import {
 import { toast } from '../store/toasts.ts';
 import { closeDialog } from '../store/ui.ts';
 import { Modal } from './Modal.tsx';
+import { withNodes } from './withNodes.tsx';
 
 const ago = (ms: number) => {
   const minutes = Math.round(ms / 60_000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return t('just now');
+  if (minutes < 60) return t('{minutes} min ago', { minutes });
   const hours = Math.round(minutes / 60);
-  return hours < 48 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`;
+  return hours < 48
+    ? t('{hours} h ago', { hours })
+    : t('{days} days ago', { days: Math.round(hours / 24) });
 };
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * Add a calendar — subscribe by its iCal address, or import an .ics file — or edit / remove one.
@@ -64,14 +67,18 @@ export function CalendarDialog({ calendarId }: { calendarId: string | null }) {
           name: name.trim() || existing.name,
           color,
         });
-        toast('Calendar saved');
+        toast(t('Calendar saved'));
       } else {
         const added = await subscribeCalendar({ url, name: name.trim() || undefined, color });
-        toast(`Subscribed to ${added.name} — its events show in the week and day views`);
+        toast(
+          t('Subscribed to {name} — its events show in the week and day views', {
+            name: added.name,
+          }),
+        );
       }
       closeDialog();
     } catch (e) {
-      setError(message(e));
+      setError(errorText(e));
       setBusy(false);
     }
   };
@@ -81,20 +88,20 @@ export function CalendarDialog({ calendarId }: { calendarId: string | null }) {
     try {
       await refreshCalendarFeeds();
     } catch (e) {
-      setError(message(e));
+      setError(errorText(e));
     }
     setBusy(false);
   };
 
   return (
-    <Modal onClose={closeDialog} label={existing ? 'Edit calendar' : 'Add a calendar'}>
+    <Modal onClose={closeDialog} label={existing ? t('Edit calendar') : t('Add a calendar')}>
       <div className="dialog-head">
         <span className="crumb">
           <CalendarDays size={12} />
-          {existing ? 'Edit calendar' : 'Add a calendar'}
+          {existing ? t('Edit calendar') : t('Add a calendar')}
         </span>
         <span className="spacer" />
-        <button className="btn icon sm" onClick={closeDialog} aria-label="Close">
+        <button className="btn icon sm" onClick={closeDialog} aria-label={t('Close')}>
           <X size={15} />
         </button>
       </div>
@@ -116,10 +123,19 @@ export function CalendarDialog({ calendarId }: { calendarId: string | null }) {
           {isFile ? (
             <div className="cal-file-info">
               <p>
-                Imported from <b>{existing.fileName}</b>
-                {existing.fetchedAt ? `, ${ago(now - existing.fetchedAt)}` : ''}. Export a newer
-                copy from your calendar and drop it anywhere in the app to update it — or choose it
-                here.
+                {withNodes(
+                  existing.fetchedAt
+                    ? t(
+                        'Imported from {file}, {ago}. Export a newer copy from your calendar and drop it anywhere in the app to update it — or choose it here.',
+                      )
+                    : t(
+                        'Imported from {file}. Export a newer copy from your calendar and drop it anywhere in the app to update it — or choose it here.',
+                      ),
+                  {
+                    file: <b>{existing.fileName}</b>,
+                    ago: existing.fetchedAt ? ago(now - existing.fetchedAt) : '',
+                  },
+                )}
               </p>
               <button
                 type="button"
@@ -128,13 +144,13 @@ export function CalendarDialog({ calendarId }: { calendarId: string | null }) {
                 onClick={() => fileInput.current?.click()}
               >
                 <FileUp size={14} />
-                Import a newer export…
+                {t('Import a newer export…')}
               </button>
             </div>
           ) : (
             <>
               <label className="cal-label" htmlFor="calendar-url">
-                {existing ? 'iCal address' : 'Paste the calendar’s iCal address'}
+                {existing ? t('iCal address') : t('Paste the calendar’s iCal address')}
               </label>
               <textarea
                 id="calendar-url"
@@ -144,7 +160,7 @@ export function CalendarDialog({ calendarId }: { calendarId: string | null }) {
                 spellCheck={false}
                 placeholder={
                   existing
-                    ? `From ${existing.host} — paste a new address to replace it`
+                    ? t('From {host} — paste a new address to replace it', { host: existing.host })
                     : 'https://calendar.google.com/calendar/ical/…/basic.ics'
                 }
                 value={url}
@@ -157,30 +173,51 @@ export function CalendarDialog({ calendarId }: { calendarId: string | null }) {
                 }}
               />
               <details className="cal-help" open={!existing}>
-                <summary>Where do I find it?</summary>
+                <summary>{t('Where do I find it?')}</summary>
                 <ul>
                   <li>
-                    <b>Google Calendar</b>: Settings → your calendar (under “Settings for my
-                    calendars”) → <i>Integrate calendar</i> → <i>Secret address in iCal format</i>.
+                    {withNodes(
+                      t(
+                        '{app}: Settings → your calendar (under “Settings for my calendars”) → {integrate} → {secret}.',
+                      ),
+                      {
+                        app: <b>{t('Google Calendar')}</b>,
+                        integrate: <i>{t('Integrate calendar')}</i>,
+                        secret: <i>{t('Secret address in iCal format')}</i>,
+                      },
+                    )}
                   </li>
                   <li>
-                    <b>Outlook / Microsoft 365</b>: Settings → Calendar → Shared calendars →{' '}
-                    <i>Publish a calendar</i> → the ICS link.
+                    {withNodes(
+                      t(
+                        '{app}: Settings → Calendar → Shared calendars → {publish} → the ICS link.',
+                      ),
+                      {
+                        app: <b>Outlook / Microsoft 365</b>,
+                        publish: <i>{t('Publish a calendar')}</i>,
+                      },
+                    )}
                   </li>
                   <li>
-                    <b>iCloud</b>: share the calendar as a <i>Public Calendar</i> and copy its
-                    webcal:// link.
+                    {withNodes(
+                      t('{app}: share the calendar as a {public} and copy its webcal:// link.'),
+                      {
+                        app: <b>iCloud</b>,
+                        public: <i>{t('Public Calendar')}</i>,
+                      },
+                    )}
                   </li>
                 </ul>
               </details>
               <p className="cal-secret">
                 <ShieldCheck size={13} />
-                The address works like a password. It’s kept only in your local database and only
-                sent to the calendar’s own server. Events you declined are left out.
+                {t(
+                  'The address works like a password. It’s kept only in your local database and only sent to the calendar’s own server. Events you declined are left out.',
+                )}
               </p>
               {!existing && (
                 <div className="cal-file-option">
-                  <span className="cal-or">Can only export your calendar?</span>
+                  <span className="cal-or">{t('Can only export your calendar?')}</span>
                   <button
                     type="button"
                     className="btn secondary sm"
@@ -188,10 +225,10 @@ export function CalendarDialog({ calendarId }: { calendarId: string | null }) {
                     onClick={() => fileInput.current?.click()}
                   >
                     <FileUp size={13} />
-                    Import an .ics file…
+                    {t('Import an .ics file…')}
                   </button>
                   <span className="field-hint">
-                    Or drop it anywhere in the app. Dropping a newer export later updates it.
+                    {t('Or drop it anywhere in the app. Dropping a newer export later updates it.')}
                   </span>
                 </div>
               )}
@@ -199,17 +236,17 @@ export function CalendarDialog({ calendarId }: { calendarId: string | null }) {
           )}
 
           <div className="field-row" style={{ marginTop: 14 }}>
-            <label htmlFor="calendar-name">Name</label>
+            <label htmlFor="calendar-name">{t('Name')}</label>
             <input
               id="calendar-name"
               className="input"
-              placeholder={existing ? '' : 'The calendar’s own name'}
+              placeholder={existing ? '' : t('The calendar’s own name')}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
           </div>
           <div className="field-row">
-            <label>Color</label>
+            <label>{t('Color')}</label>
             <div className="swatches">
               {PROJECT_COLORS.map((c) => (
                 <button
@@ -229,13 +266,16 @@ export function CalendarDialog({ calendarId }: { calendarId: string | null }) {
           {existing && !isFile && (
             <div className={`cal-status ${existing.error ? 'bad' : ''}`}>
               {existing.error
-                ? existing.error
+                ? translateServerError(existing.error)
                 : existing.fetchedAt
-                  ? `Updated ${ago(now - existing.fetchedAt)} from ${existing.host}`
-                  : `Not fetched yet`}
+                  ? t('Updated {ago} from {host}', {
+                      ago: ago(now - existing.fetchedAt),
+                      host: existing.host,
+                    })
+                  : t('Not fetched yet')}
               <button type="button" className="btn sm" onClick={refresh} disabled={busy}>
                 <RefreshCw size={12} />
-                Refresh now
+                {t('Refresh now')}
               </button>
             </div>
           )}
@@ -254,28 +294,30 @@ export function CalendarDialog({ calendarId }: { calendarId: string | null }) {
                 void unsubscribeCalendar(existing.id).then(
                   () => {
                     toast(
-                      isFile ? `Removed ${existing.name}` : `Unsubscribed from ${existing.name}`,
+                      isFile
+                        ? t('Removed {name}', { name: existing.name })
+                        : t('Unsubscribed from {name}', { name: existing.name }),
                     );
                     closeDialog();
                   },
-                  (e: unknown) => setError(message(e)),
+                  (e: unknown) => setError(errorText(e)),
                 );
               }}
             >
               <Trash2 size={14} />
-              {isFile ? 'Remove' : 'Unsubscribe'}
+              {isFile ? t('Remove') : t('Unsubscribe')}
             </button>
           )}
           <span className="spacer" />
           <button type="button" className="btn" onClick={closeDialog}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button
             type="submit"
             className="btn primary"
             disabled={busy || (!existing && !url.trim())}
           >
-            {busy ? 'Checking…' : existing ? 'Save' : 'Subscribe'}
+            {busy ? t('Checking…') : existing ? t('Save') : t('Subscribe')}
           </button>
         </div>
       </form>

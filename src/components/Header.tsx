@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronLeft, ChevronRight, History } from 'lucide-react';
 import { useState } from 'react';
+import { language, t } from '../lib/i18n.ts';
 import { dateFormat, dayKey, fromDayKey } from '../lib/time.ts';
 import { DatePicker } from './DatePicker.tsx';
 import { MonthPicker } from './MonthPicker.tsx';
@@ -21,7 +22,7 @@ export function rangeTitle(s: ReturnType<typeof ui.get>): { main: string; sub?: 
   if (period) return periodTitle(period, s.weekStartsOn);
   const range = visibleRange(s);
   const unit = navUnit(s);
-  if (!range || !unit) return { main: 'All time' };
+  if (!range || !unit) return { main: t('All time') };
   const fmt = (o: Intl.DateTimeFormatOptions, d = range.from) => dateFormat(o).format(d);
   switch (unit) {
     case 'day':
@@ -32,10 +33,16 @@ export function rangeTitle(s: ReturnType<typeof ui.get>): { main: string; sub?: 
     case 'week': {
       const last = new Date(range.to.getTime() - 1);
       const sameMonth = last.getMonth() === range.from.getMonth();
+      // Japanese: 12月2日–8日; English: December 2–8.
       const main = sameMonth
-        ? `${fmt({ month: 'long' })} ${range.from.getDate()}–${last.getDate()}`
+        ? language === 'ja'
+          ? `${fmt({ day: 'numeric', month: 'long' })}–${last.getDate()}日`
+          : `${fmt({ month: 'long' })} ${range.from.getDate()}–${last.getDate()}`
         : `${fmt({ day: 'numeric', month: 'short' })} – ${fmt({ day: 'numeric', month: 'short' }, last)}`;
-      return { main, sub: `Week ${weekNumber(range.from)}, ${last.getFullYear()}` };
+      return {
+        main,
+        sub: t('Week {week}, {year}', { week: weekNumber(range.from), year: last.getFullYear() }),
+      };
     }
     case 'month':
       return { main: fmt({ month: 'long' }), sub: fmt({ year: 'numeric' }) };
@@ -48,7 +55,7 @@ export function Header() {
   const s = useUi((st) => st);
   const title = rangeTitle(s);
   const canNavigate = dayPeriod(s) !== null || navUnit(s) !== null;
-  const changesOpen = useTimeMachine((t) => t.open);
+  const changesOpen = useTimeMachine((m) => m.open);
   // The table and Reports pick their period in the period picker.
   const periodOf = s.view === 'table' || s.view === 'reports' ? s.view : null;
   const [picker, setPicker] = useState<HTMLElement | null>(null);
@@ -57,22 +64,22 @@ export function Header() {
     <header className="header">
       {canNavigate && (
         <>
-          <button className="btn secondary sm" onClick={goToday} title="Today (T)">
-            Today
+          <button className="btn secondary sm" onClick={goToday} title={t('Today (T)')}>
+            {t('Today')}
           </button>
           <button
             className="btn icon sm"
             onClick={() => step(-1)}
-            title="Previous ([)"
-            aria-label="Previous"
+            title={t('Previous ([)')}
+            aria-label={t('Previous')}
           >
             <ChevronLeft size={16} />
           </button>
           <button
             className="btn icon sm"
             onClick={() => step(1)}
-            title="Next (])"
-            aria-label="Next"
+            title={t('Next (])')}
+            aria-label={t('Next')}
           >
             <ChevronRight size={16} />
           </button>
@@ -85,7 +92,13 @@ export function Header() {
             data-testid="range-title"
             aria-haspopup="dialog"
             aria-expanded={picker !== null}
-            title={`Pick a ${s.view}`}
+            title={
+              s.view === 'month'
+                ? t('Pick a month')
+                : s.view === 'week'
+                  ? t('Pick a week')
+                  : t('Pick a day')
+            }
             onClick={(e) => setPicker(picker ? null : e.currentTarget)}
           >
             <span className="title-text">
@@ -118,7 +131,11 @@ export function Header() {
           data-testid="range-title"
           aria-haspopup="dialog"
           aria-expanded={s.dialog?.kind === 'period'}
-          title={`Pick a period: a week, month, quarter, year${periodOf === 'table' ? ', any span — or all time' : ' or any span'}`}
+          title={
+            periodOf === 'table'
+              ? t('Pick a period: a week, month, quarter, year, any span — or all time')
+              : t('Pick a period: a week, month, quarter, year or any span')
+          }
           onClick={() => openDialog({ kind: 'period', target: periodOf })}
         >
           <span className="title-text">
@@ -138,8 +155,8 @@ export function Header() {
         className="btn secondary sm icon changes-btn"
         aria-pressed={changesOpen}
         onClick={toggleChanges}
-        title="Changes: scrub back through everything you’ve done (H)"
-        aria-label="Changes"
+        title={t('Changes: scrub back through everything you’ve done (H)')}
+        aria-label={t('Changes')}
       >
         <History size={15} />
       </button>

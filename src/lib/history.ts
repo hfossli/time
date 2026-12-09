@@ -13,6 +13,7 @@ import type {
   Project,
 } from '../../shared/types.ts';
 import { isRunning } from './entry.ts';
+import { language, t } from './i18n.ts';
 
 /** Projects, entries and notes by id (the shape of the client's `DataState`). */
 export interface Records {
@@ -131,11 +132,12 @@ export function eventTone(event: HistoryEvent): 'add' | 'edit' | 'delete' {
   return 'edit';
 }
 
-const NOUNS: Record<Kind, [string, string]> = {
-  entry: ['an entry', 'entries'],
-  note: ['a note', 'notes'],
-  project: ['a project', 'projects'],
-};
+/** "an entry" / "3 entries", … (in Japanese 1件の記録 / 3件の記録). */
+function things(kind: Kind, n: number): string {
+  if (kind === 'entry') return n === 1 ? t('an entry') : t('{count} entries', { count: n });
+  if (kind === 'note') return n === 1 ? t('a note') : t('{count} notes', { count: n });
+  return n === 1 ? t('a project') : t('{count} projects', { count: n });
+}
 
 /** "Added 3 entries", "Edited an entry and deleted a note", "Added project Acme". */
 export function describeEvent(event: HistoryEvent): string {
@@ -143,29 +145,37 @@ export function describeEvent(event: HistoryEvent): string {
   const only = event.records.length === 1 ? event.records[0] : null;
   if (only?.kind === 'project') {
     const name = (only.after ?? only.before)!.name;
-    const verb = !only.before ? 'Added' : !only.after ? 'Deleted' : 'Edited';
-    return `${verb} project ${name}`;
+    return !only.before
+      ? t('Added project {name}', { name })
+      : !only.after
+        ? t('Deleted project {name}', { name })
+        : t('Edited project {name}', { name });
   }
   const parts: string[] = [];
-  for (const [verb, key] of [
-    ['added', 'added'],
-    ['edited', 'changed'],
-    ['deleted', 'removed'],
-  ] as const) {
-    const things = (['entry', 'note', 'project'] as const)
+  for (const key of ['added', 'changed', 'removed'] as const) {
+    const list = (['entry', 'note', 'project'] as const)
       .filter((kind) => counts[kind][key] > 0)
-      .map((kind) => {
-        const n = counts[kind][key];
-        return n === 1 ? NOUNS[kind][0] : `${n} ${NOUNS[kind][1]}`;
-      });
-    if (things.length) parts.push(`${verb} ${joinAnd(things)}`);
+      .map((kind) => things(kind, counts[kind][key]));
+    if (!list.length) continue;
+    const what = joinAnd(list);
+    parts.push(
+      key === 'added'
+        ? t('added {what}', { what })
+        : key === 'changed'
+          ? t('edited {what}', { what })
+          : t('deleted {what}', { what }),
+    );
   }
-  const text = joinAnd(parts) || 'No changes';
+  // Japanese lists the verb phrases with 、 (3件の記録を追加、1件のメモを削除).
+  const text = (language === 'ja' ? parts.join('、') : joinAnd(parts)) || t('No changes');
   return text[0].toUpperCase() + text.slice(1);
 }
 
+/** "a, b and c" (in Japanese a、bとc). */
 const joinAnd = (items: string[]) =>
-  items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+  items.length <= 1
+    ? (items[0] ?? '')
+    : t('{list} and {last}', { list: items.slice(0, -1).join(t(', ')), last: items.at(-1)! });
 
 /** The calendar days an event touched (entries and notes, before and after), sorted. */
 export function eventDays(event: HistoryEvent): string[] {

@@ -5,6 +5,7 @@
 
 import type { Entry, Project } from '../../shared/types.ts';
 import { entryDuration } from './entry.ts';
+import { t } from './i18n.ts';
 import { type DayRange, periodsIn, rangeDays, shiftRange } from './period.ts';
 import { entriesIn } from './report.ts';
 import { addDays, dayKey, fromDayKey, HOUR } from './time.ts';
@@ -103,7 +104,7 @@ export function hoursChart(
     const project = key ? projects.get(key) : undefined;
     return {
       key,
-      name: key ? (project?.name ?? 'Deleted project') : 'No project',
+      name: key ? (project?.name ?? t('Deleted project')) : t('No project'),
       color: project?.color ?? null,
       ms,
     };
@@ -111,7 +112,7 @@ export function hoursChart(
   if (folded.length)
     series.push({
       key: OTHER,
-      name: `${folded.length} other projects`,
+      name: t('{count} other projects', { count: folded.length }),
       color: null,
       ms: folded.reduce((sum, [, ms]) => sum + ms, 0),
     });
@@ -136,7 +137,8 @@ export function hourTicks(maxHours: number): number[] {
     [0.5, 1, 2, 4, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find((s) => top / s <= 5) ??
     10 ** Math.ceil(Math.log10(top / 5));
   const ticks: number[] = [];
-  for (let t = 0; t < top + step - 1e-9; t += step) ticks.push(Math.round(t * 100) / 100);
+  for (let tick = 0; tick < top + step - 1e-9; tick += step)
+    ticks.push(Math.round(tick * 100) / 100);
   return ticks;
 }
 

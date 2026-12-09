@@ -6,6 +6,7 @@ import { type CalendarStatus, coveringEntry, guessProject } from './lib/calendar
 import { dayKey, minutesOfDay, startOfDay } from './lib/time.ts';
 import type { Slot } from './lib/track.ts';
 import { isRunning } from './lib/entry.ts';
+import { t } from './lib/i18n.ts';
 import { confirmAction } from './store/confirm.ts';
 import { commit, deleteItems, describeItems, getData, redo, undo } from './store/data.ts';
 import { type MenuItem, openMenu } from './store/menu.ts';
@@ -122,12 +123,12 @@ export const editNote = (note: Note) =>
 
 export function doUndo(): void {
   const label = undo();
-  toast(label ? `Undid: ${label}` : 'Nothing to undo');
+  toast(label ? t('Undid: {label}', { label }) : t('Nothing to undo'));
 }
 
 export function doRedo(): void {
   const label = redo();
-  toast(label ? `Redid: ${label}` : 'Nothing to redo');
+  toast(label ? t('Redid: {label}', { label }) : t('Nothing to redo'));
 }
 
 type MenuEvent = Parameters<typeof openMenu>[0];
@@ -142,16 +143,16 @@ export async function setLocked(ids: string[], locked: boolean): Promise<boolean
   const what = describeItems(entries.length, 0);
   if (!locked && entries.length > 1) {
     const ok = await confirmAction({
-      title: `Unlock ${what}?`,
-      message: 'Unlocked entries can be changed and deleted again.',
-      confirmLabel: `Unlock ${what}`,
+      title: t('Unlock {what}?', { what }),
+      message: t('Unlocked entries can be changed and deleted again.'),
+      confirmLabel: t('Unlock {what}', { what }),
     });
     if (!ok) return false;
   }
   const now = Date.now();
   commit(
     { upsertEntries: entries.map((e) => ({ ...e, locked, updatedAt: now })) },
-    `${locked ? 'Lock' : 'Unlock'} ${what}`,
+    locked ? t('Lock {what}', { what }) : t('Unlock {what}', { what }),
   );
   return true;
 }
@@ -170,7 +171,9 @@ export function selectionMenu(event: MenuEvent, picked: Picked): void {
   const deletable = entries.filter((e) => !e.locked).map((e) => e.id);
   const none = deletable.length + notes.length === 0;
   items.push({
-    label: none ? 'Delete — locked' : `Delete ${describeItems(deletable.length, notes.length)}`,
+    label: none
+      ? t('Delete — locked')
+      : t('Delete {what}', { what: describeItems(deletable.length, notes.length) }),
     icon: Trash2,
     danger: true,
     disabled: none,
@@ -180,7 +183,7 @@ export function selectionMenu(event: MenuEvent, picked: Picked): void {
   const locked = entries.filter((e) => e.locked);
   if (lockable.length > 0)
     items.push({
-      label: `Lock ${describeItems(lockable.length, 0)}`,
+      label: t('Lock {what}', { what: describeItems(lockable.length, 0) }),
       icon: Lock,
       run: () =>
         void setLocked(
@@ -190,7 +193,7 @@ export function selectionMenu(event: MenuEvent, picked: Picked): void {
     });
   else if (locked.length > 0)
     items.push({
-      label: `Unlock ${describeItems(locked.length, 0)}`,
+      label: t('Unlock {what}', { what: describeItems(locked.length, 0) }),
       icon: LockOpen,
       run: () =>
         void setLocked(

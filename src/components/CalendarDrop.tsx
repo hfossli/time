@@ -1,5 +1,6 @@
 import { CalendarPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { t } from '../lib/i18n.ts';
 import { importCalendarFiles } from '../store/calendars.ts';
 
 const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false;
@@ -53,10 +54,11 @@ export function CalendarDrop() {
     <div className="drop-overlay" data-testid="calendar-drop" aria-hidden>
       <div className="drop-card">
         <CalendarPlus size={26} />
-        <b>Drop a calendar file (.ics)</b>
+        <b>{t('Drop a calendar file (.ics)')}</b>
         <span>
-          Its events show next to your tracked time. A newer export of the same calendar replaces
-          the old one.
+          {t(
+            'Its events show next to your tracked time. A newer export of the same calendar replaces the old one.',
+          )}
         </span>
       </div>
     </div>

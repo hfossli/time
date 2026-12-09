@@ -12,6 +12,7 @@ import {
   normalizeEntry,
   sortTime,
 } from './entry.ts';
+import { t } from './i18n.ts';
 import { defaultCurrency, hoursOf, sheetNumber } from './money.ts';
 import {
   type DateOrder,
@@ -56,19 +57,31 @@ export interface Column {
 export const COLUMNS: Column[] = [
   {
     key: 'date',
-    title: 'Date',
+    title: t('Date'),
     width: 164,
-    aliases: ['date', 'day', 'dato', 'dag', 'datum', 'when'],
+    aliases: ['date', 'day', 'dato', 'dag', 'datum', 'when', '日付', '日にち', '日'],
   },
   {
     key: 'start',
-    title: 'Start',
+    title: t('Start'),
     width: 76,
-    aliases: ['start', 'starttime', 'startat', 'started', 'from', 'fra', 'begin', 'begins'],
+    aliases: [
+      'start',
+      'starttime',
+      'startat',
+      'started',
+      'from',
+      'fra',
+      'begin',
+      'begins',
+      '開始',
+      '開始時刻',
+      '開始時間',
+    ],
   },
   {
     key: 'end',
-    title: 'End',
+    title: t('End'),
     width: 76,
     aliases: [
       'end',
@@ -82,11 +95,14 @@ export const COLUMNS: Column[] = [
       'finish',
       'slutt',
       'until',
+      '終了',
+      '終了時刻',
+      '終了時間',
     ],
   },
   {
     key: 'duration',
-    title: 'Duration',
+    title: t('Duration'),
     width: 104,
     align: 'right',
     aliases: [
@@ -102,11 +118,15 @@ export const COLUMNS: Column[] = [
       'tid',
       'length',
       'total',
+      '時間',
+      '作業時間',
+      '所要時間',
+      '工数',
     ],
   },
   {
     key: 'project',
-    title: 'Project',
+    title: t('Project'),
     width: 180,
     aliases: [
       'project',
@@ -117,11 +137,14 @@ export const COLUMNS: Column[] = [
       'customer',
       'category',
       'kategori',
+      'プロジェクト',
+      '案件',
+      '顧客',
     ],
   },
   {
     key: 'description',
-    title: 'Description',
+    title: t('Description'),
     width: 0,
     aliases: [
       'description',
@@ -143,11 +166,16 @@ export const COLUMNS: Column[] = [
       'summary',
       'text',
       'tekst',
+      '内容',
+      '作業内容',
+      '説明',
+      'タスク',
+      '備考',
     ],
   },
   {
     key: 'billable',
-    title: 'Billable',
+    title: t('Billable'),
     width: 96,
     align: 'center',
     aliases: [
@@ -158,14 +186,16 @@ export const COLUMNS: Column[] = [
       'invoice',
       'fakturer',
       'faktura',
+      '請求対象',
+      '請求',
     ],
   },
   {
     key: 'locked',
-    title: 'Locked',
+    title: t('Locked'),
     width: 92,
     align: 'center',
-    aliases: ['locked', 'lock', 'låst', 'last'],
+    aliases: ['locked', 'lock', 'låst', 'last', 'ロック', 'ロック中'],
   },
 ];
 
@@ -210,9 +240,9 @@ export function formatCell(
     case 'description':
       return entry.description;
     case 'billable':
-      return entry.billable ? 'Yes' : 'No';
+      return entry.billable ? t('Yes') : t('No');
     case 'locked':
-      return entry.locked ? 'Yes' : 'No';
+      return entry.locked ? t('Yes') : t('No');
   }
 }
 
@@ -245,8 +275,8 @@ export function rangeToGrid(
 const normalizeHeader = (s: string) =>
   s
     .toLowerCase()
-    .replace(/\(.*?\)|\[.*?\]/g, '')
-    .replace(/[^a-zæøåäöü]/g, '');
+    .replace(/\(.*?\)|\[.*?\]|（.*?）|【.*?】/g, '')
+    .replace(/[^a-zæøåäöü\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー]/gu, '');
 
 /** Column keys for a header row, or null when the row looks like data. */
 export function detectHeader(row: string[], totalRows: number): (ColumnKey | null)[] | null {
@@ -359,7 +389,12 @@ export function planWrites(
     const existing = write.row < rows.length ? planned[write.row] : null;
     const fail = (key: ColumnKey, value: string, what: string) =>
       plan.errors.push(
-        `Row ${write.row + 1}, ${titleOf(key)}: couldn't read “${value}” as ${what}`,
+        t("Row {row}, {column}: couldn't read “{value}” as {what}", {
+          row: write.row + 1,
+          column: titleOf(key),
+          value,
+          what,
+        }),
       );
     if (!existing && Object.values(write.cells).every((v) => !v?.trim())) continue;
     let entry = existing ?? newEntry(planned[write.row - 1] ?? null, ctx);
@@ -459,7 +494,7 @@ export function applyCell(
     case 'date': {
       if (!text) return { entry }; // a row always has a day
       const day = parseDate(text, ctx.dateOrder, new Date(ctx.now));
-      if (!day) return { error: 'a date' };
+      if (!day) return { error: t('a date') };
       if (entry.start === null) return done({ ...entry, day: dayKey(day) });
       const start = atMinutes(day, minutesOfDay(entry.start));
       const delta = start - entry.start;
@@ -471,25 +506,25 @@ export function applyCell(
         if (!clear || entry.start === null || running) return { entry };
         return done({ ...entry, start: null, end: null, duration: entryDuration(entry, ctx.now) });
       }
-      const t = readTime(text, ctx);
-      if (!t) return { error: 'a time' };
+      const read = readTime(text, ctx);
+      if (!read) return { error: t('a time') };
       const length = entryDuration(entry, ctx.now);
       if (key === 'start') {
-        const start = atMinutes(t.date ?? entry.start ?? fromDayKey(entry.day), t.minutes);
+        const start = atMinutes(read.date ?? entry.start ?? fromDayKey(entry.day), read.minutes);
         if (running) {
           if (start > ctx.now)
-            return { error: 'a time (a running timer can’t start in the future)' };
+            return { error: t('a time (a running timer can’t start in the future)') };
           return done({ ...entry, start });
         }
         const end = entry.end !== null && entry.end > start ? entry.end : start + length;
         return done({ ...entry, start, end });
       }
-      const base = t.date ?? entry.start ?? fromDayKey(entry.day);
-      let end = atMinutes(base, t.minutes);
+      const base = read.date ?? entry.start ?? fromDayKey(entry.day);
+      let end = atMinutes(base, read.minutes);
       if (entry.start === null) return done({ ...entry, start: end - length, end });
       if (end < entry.start) {
-        if (t.date) return { error: 'a time after the start' };
-        end = atMinutes(addDays(startOfDay(entry.start), 1), t.minutes);
+        if (read.date) return { error: t('a time after the start') };
+        end = atMinutes(addDays(startOfDay(entry.start), 1), read.minutes);
       }
       return done({ ...entry, end });
     }
@@ -500,7 +535,7 @@ export function applyCell(
         return done({ ...entry, duration: 0 });
       }
       const ms = parseDuration(text);
-      if (ms === null) return { error: 'a duration' };
+      if (ms === null) return { error: t('a duration') };
       if (entry.start === null) return done({ ...entry, duration: ms });
       return done({ ...entry, end: entry.start + ms });
     }
@@ -512,14 +547,14 @@ export function applyCell(
       // Never cleared by ⌫ or blank paste cells — unlocking has to be deliberate.
       if (!text) return { entry };
       const value = parseBool(text);
-      if (value === null) return { error: 'yes/no' };
+      if (value === null) return { error: t('yes/no') };
       if (value && isRunning(entry)) return { entry }; // a running timer can't be locked
       return { entry: { ...entry, locked: value } };
     }
     case 'billable': {
       if (!text && clear) return { entry: { ...entry, billable: false } };
       const value = parseBool(text);
-      if (value === null) return { error: 'yes/no' };
+      if (value === null) return { error: t('yes/no') };
       return { entry: { ...entry, billable: value } };
     }
   }

@@ -29,8 +29,11 @@ describe('i18n', () => {
 
   it('has Japanese with the same placeholders as the English', () => {
     for (const [en, jp] of Object.entries(ja)) {
-      expect(placeholders(jp), `${en} → ${jp}`).toEqual(placeholders(en));
-      expect(jp.trim(), en).not.toBe('');
+      expect({ en, placeholders: placeholders(jp) }).toEqual({
+        en,
+        placeholders: placeholders(en),
+      });
+      expect({ en, empty: jp.trim() === '' }).toEqual({ en, empty: false });
     }
   });
 });

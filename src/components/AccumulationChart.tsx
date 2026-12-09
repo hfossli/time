@@ -1,4 +1,4 @@
-import { locale } from '../lib/i18n.ts';
+import { locale, t } from '../lib/i18n.ts';
 import { BarChart3, Table2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Entry } from '../../shared/types.ts';
@@ -12,7 +12,7 @@ const PLOT_PX = 170;
 /** Room right of the plot for the end labels. */
 const LABEL_PX = 92;
 
-const h = (ms: number) => `${formatHours(ms)} h`;
+const h = (ms: number) => t('{hours} h', { hours: formatHours(ms) });
 const dayTitle = new Intl.DateTimeFormat(locale, {
   weekday: 'short',
   day: 'numeric',
@@ -22,9 +22,22 @@ const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
 const monthShort = new Intl.DateTimeFormat(locale, { month: 'short' });
 
 /** "November" for a month, "Week 48", "Q3", "2025"; "the 75 days before" for a custom span. */
+/** How the period compares with the previous one, e.g. "3.5 h ahead of October at this point". */
+function paceText(diffMs: number, over: boolean, previous: string): string {
+  const vars = { hours: h(Math.abs(diffMs)), period: previous };
+  if (diffMs === 0) return t('Same as {period}', { period: previous });
+  if (over)
+    return diffMs > 0
+      ? t('{hours} more than {period}', vars)
+      : t('{hours} less than {period}', vars);
+  return diffMs > 0
+    ? t('{hours} ahead of {period} at this point', vars)
+    : t('{hours} behind {period} at this point', vars);
+}
+
 function nameOf(r: DayRange, weekStartsOn: number, isPrevious: boolean) {
   if (periodKind(r, weekStartsOn) === 'custom')
-    return isPrevious ? `the ${rangeDays(r)} days before` : 'This period';
+    return isPrevious ? t('the {days} days before', { days: rangeDays(r) }) : t('This period');
   return periodTitle(r, weekStartsOn).main;
 }
 
@@ -120,8 +133,8 @@ export function AccumulationChart(p: AccumulationChartProps) {
   return (
     <section className="rv-section rv-chart" data-testid="accumulation-chart">
       <div className="rv-toolbar">
-        <h2>Accumulated hours</h2>
-        <ul className="hc-legend" aria-label="Lines">
+        <h2>{t('Accumulated hours')}</h2>
+        <ul className="hc-legend" aria-label={t('Lines')}>
           <li>
             <i className="ac-key current" />
             {name}
@@ -135,34 +148,24 @@ export function AccumulationChart(p: AccumulationChartProps) {
         </ul>
         {compared && (
           <span className="ac-pace" data-testid="accumulation-pace">
-            {compared.diffMs === 0
-              ? `Same as ${previousName}`
-              : `${h(Math.abs(compared.diffMs))} ${
-                  compared.over
-                    ? compared.diffMs > 0
-                      ? 'more than'
-                      : 'less than'
-                    : compared.diffMs > 0
-                      ? 'ahead of'
-                      : 'behind'
-                } ${previousName}${compared.over ? '' : ' at this point'}`}
+            {paceText(compared.diffMs, compared.over, previousName)}
           </span>
         )}
         <span className="spacer" />
-        <div className="seg" role="group" aria-label="Show as">
+        <div className="seg" role="group" aria-label={t('Show as')}>
           <button
             aria-pressed={view === 'chart'}
             onClick={() => setView('chart')}
-            aria-label="Chart"
-            title="Chart"
+            aria-label={t('Chart')}
+            title={t('Chart')}
           >
             <BarChart3 size={14} />
           </button>
           <button
             aria-pressed={view === 'table'}
             onClick={() => setView('table')}
-            aria-label="Table"
-            title="Table"
+            aria-label={t('Table')}
+            title={t('Table')}
           >
             <Table2 size={14} />
           </button>
@@ -173,9 +176,9 @@ export function AccumulationChart(p: AccumulationChartProps) {
         <table className="rv-table hc-table" data-testid="accumulation-table">
           <thead>
             <tr>
-              <th>Day</th>
+              <th>{t('Day')}</th>
               <th className="num">{name}</th>
-              <th className="num">Billable</th>
+              <th className="num">{t('Billable')}</th>
               {showPrevious && <th className="num">{previousName}</th>}
             </tr>
           </thead>
@@ -197,9 +200,9 @@ export function AccumulationChart(p: AccumulationChartProps) {
       ) : (
         <div className="hc ac">
           <div className="hc-y" aria-hidden style={{ height: PLOT_PX }}>
-            {ticks.map((t) => (
-              <span key={t} style={{ bottom: `${(t / top) * 100}%` }}>
-                {formatHours(t * 3_600_000)}
+            {ticks.map((tick) => (
+              <span key={tick} style={{ bottom: `${(tick / top) * 100}%` }}>
+                {formatHours(tick * 3_600_000)}
               </span>
             ))}
           </div>
@@ -209,17 +212,26 @@ export function AccumulationChart(p: AccumulationChartProps) {
             style={{ height: PLOT_PX }}
             tabIndex={0}
             role="group"
-            aria-label={`Accumulated hours, ${name}${showPrevious ? ` against ${previousName}` : ''}. Use the arrow keys to read each day.`}
+            aria-label={
+              showPrevious
+                ? t(
+                    'Accumulated hours, {period} against {previous}. Use the arrow keys to read each day.',
+                    { period: name, previous: previousName },
+                  )
+                : t('Accumulated hours, {period}. Use the arrow keys to read each day.', {
+                    period: name,
+                  })
+            }
             onKeyDown={onKey}
             onPointerMove={(e) => setActive(indexAt(e.clientX))}
             onPointerLeave={() => setActive(null)}
             onBlur={() => setActive(null)}
           >
-            {ticks.map((t) => (
+            {ticks.map((tick) => (
               <div
-                key={t}
-                className={`hc-grid ${t === 0 ? 'base' : ''}`}
-                style={{ bottom: `${(t / top) * 100}%`, right: LABEL_PX }}
+                key={tick}
+                className={`hc-grid ${tick === 0 ? 'base' : ''}`}
+                style={{ bottom: `${(tick / top) * 100}%`, right: LABEL_PX }}
               />
             ))}
             {width > 0 && (
@@ -277,11 +289,11 @@ export function AccumulationChart(p: AccumulationChartProps) {
                 {active <= last ? (
                   <div className="hc-tip-total">
                     <strong>{h(shown.ms)}</strong>
-                    <span>{h(shown.billableMs)} billable</span>
+                    <span>{t('{hours} billable', { hours: h(shown.billableMs) })}</span>
                   </div>
                 ) : (
                   <div className="hc-tip-total">
-                    <span>Not yet</span>
+                    <span>{t('Not yet')}</span>
                   </div>
                 )}
                 {showPrevious && shown.previousMs !== null && (
@@ -289,7 +301,7 @@ export function AccumulationChart(p: AccumulationChartProps) {
                     <i className="ac-key previous" />
                     <strong>{formatHours(shown.previousMs)}</strong>
                     <span>
-                      {previousName}, day {active + 1}
+                      {t('{period}, day {day}', { period: previousName, day: active + 1 })}
                     </span>
                   </div>
                 )}

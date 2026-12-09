@@ -68,3 +68,19 @@ test('the month title opens a month picker; every title lines up with the button
   await page.keyboard.press('Enter');
   await expect(title).toContainText('January');
 });
+
+test('the language switch turns the app Japanese and back, and remembers it', async ({ page }) => {
+  await open(page, 'week');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('button', { name: 'Changes' })).toBeVisible();
+
+  await page.getByTestId('language-toggle').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  await expect(page.getByRole('button', { name: '変更履歴' })).toBeVisible();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+
+  await page.getByTestId('language-toggle').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('button', { name: 'Changes' })).toBeVisible();
+});

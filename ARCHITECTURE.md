@@ -256,6 +256,13 @@ Shared by all views:
   Entries are grouped by day once (`groupByDay`) so each month/week/period report only reads its own
   days. Copy / CSV export one row per month, project and task (`reportGrid`; ADR 0010).
 
+## Language (Japanese / English)
+
+The UI text is English in the source, wrapped in `t('…')` (`src/lib/i18n.ts`); `src/i18n/ja/*.ts` is
+the Japanese, keyed by the English. The Language (default Japanese) is read from `localStorage` once at
+load and switching reloads, so module-level labels and `Intl` formatters (all given `locale`) need no
+reactivity. A unit test checks every `t()` literal has Japanese with the same placeholders (ADR 0022).
+
 ## Spreadsheet interop (Excel / Google Sheets)
 
 The clipboard grid format is TSV with Excel-style quoting (`src/lib/tsv.ts`). Copy writes both

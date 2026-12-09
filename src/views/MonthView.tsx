@@ -1,4 +1,4 @@
-import { locale } from '../lib/i18n.ts';
+import { locale, t } from '../lib/i18n.ts';
 import { CalendarClock, Lock, Plus, StickyNote } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Entry } from '../../shared/types.ts';
@@ -27,6 +27,7 @@ import { Marquee, useMarquee } from './marquee.tsx';
 import { usePageTransition } from './pageTransition.ts';
 import { step, ui, useUi } from '../store/ui.ts';
 import { useCalendarLayer, useNotesByDay } from './TimeGrid.tsx';
+import { withNodes } from '../components/withNodes.tsx';
 
 const CELL_HEAD = 30;
 const CHIP = 23;
@@ -108,11 +109,11 @@ export function MonthView() {
   const moveToDay = (id: string, day: Date) => {
     const entry = entries.find((e) => e.id === id);
     if (!entry || entry.day === dayKey(day)) return;
-    if (entry.start === null) return saveEntry({ ...entry, day: dayKey(day) }, 'Move entry');
+    if (entry.start === null) return saveEntry({ ...entry, day: dayKey(day) }, t('Move entry'));
     const start = atMinutes(day, minutesOfDay(entry.start));
     saveEntry(
       { ...entry, start, end: entry.end === null ? null : entry.end + (start - entry.start) },
-      'Move entry',
+      t('Move entry'),
     );
   };
 
@@ -218,7 +219,7 @@ export function MonthView() {
         {weeks[0].map((d) => (
           <div key={d.getDay()}>{d.toLocaleDateString(locale, { weekday: 'short' })}</div>
         ))}
-        <div>Week</div>
+        <div>{t('Week')}</div>
       </div>
       <div className="page-stage">
         <div
@@ -281,7 +282,7 @@ export function MonthView() {
                       <div className="mv-cell-head">
                         <button
                           className="mv-daynum"
-                          title="Open day"
+                          title={t('Open day')}
                           onClick={() => ui.set({ view: 'day', date: d })}
                         >
                           {d.getDate()}
@@ -293,10 +294,12 @@ export function MonthView() {
                           <button
                             className="mv-untracked"
                             data-testid="untracked-meetings"
-                            title={`Not tracked: ${(calendar.byDay.get(key) ?? [])
-                              .filter((m) => calendar.status.get(m.id) === 'untracked')
-                              .map((m) => `${formatTime(m.start!)} ${m.title || 'Busy'}`)
-                              .join(', ')} — open the day`}
+                            title={t('Not tracked: {meetings} — open the day', {
+                              meetings: (calendar.byDay.get(key) ?? [])
+                                .filter((m) => calendar.status.get(m.id) === 'untracked')
+                                .map((m) => `${formatTime(m.start!)} ${m.title || t('Busy')}`)
+                                .join(t(', ')),
+                            })}
                             onClick={() => ui.set({ view: 'day', date: d })}
                           >
                             <CalendarClock size={11} />
@@ -360,7 +363,7 @@ export function MonthView() {
                             }}
                             onDragEnd={() => setDropKey(null)}
                             onClick={() => editEntry(e)}
-                            title={`${e.description || 'No description'}${p ? ` · ${p.name}` : ''}`}
+                            title={`${e.description || t('No description')}${p ? ` · ${p.name}` : ''}`}
                           >
                             <span
                               className={`dot ${p ? '' : 'none'}`}
@@ -369,7 +372,7 @@ export function MonthView() {
                             <span className={`grow ${e.description || p ? '' : 'empty'}`}>
                               {e.locked && <Lock size={10} className="lock-icon" />}
                               {e.note && <StickyNote size={10} className="note-icon" />}
-                              {e.description || p?.name || 'No description'}
+                              {e.description || p?.name || t('No description')}
                             </span>
                             <span className="d">
                               {isMissingDuration(e) ? '–' : formatDuration(entryDuration(e, now))}
@@ -382,7 +385,7 @@ export function MonthView() {
                           className="mv-more"
                           onClick={() => ui.set({ view: 'day', date: d })}
                         >
-                          +{list.length - visible.length} more
+                          {t('+{count} more', { count: list.length - visible.length })}
                         </button>
                       )}
                     </div>
@@ -390,7 +393,7 @@ export function MonthView() {
                 })}
                 <div className="mv-weektotal">
                   <span className="v">{weekTotal ? formatDuration(weekTotal) : '–'}</span>
-                  <span className="l">total</span>
+                  <span className="l">{t('total')}</span>
                 </div>
               </div>
             );
@@ -401,9 +404,12 @@ export function MonthView() {
       <Marquee box={marquee.box} />
       {(collected.size > 0 || select?.remove) && (
         <div className="pick-hint" data-testid="pick-hint">
-          <strong>{collected.size}</strong> {collected.size === 1 ? 'day' : 'days'} selected ·
-          release <span className="kbd">⇧</span> to track · <span className="kbd">Esc</span> to
-          cancel
+          {withNodes(
+            collected.size === 1 ? t('{count} day selected') : t('{count} days selected'),
+            { count: <strong>{collected.size}</strong> },
+          )}{' '}
+          · {withNodes(t('release {key} to track'), { key: <span className="kbd">⇧</span> })} ·{' '}
+          {withNodes(t('{key} to cancel'), { key: <span className="kbd">Esc</span> })}
         </div>
       )}
     </div>

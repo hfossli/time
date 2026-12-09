@@ -12,6 +12,7 @@ import {
   fromDayKey,
   startOfWeek,
 } from './time.ts';
+import { locale as appLocale, t } from './i18n.ts';
 
 /** Whole local days, both ends inclusive (`YYYY-MM-DD`). */
 export interface DayRange {
@@ -190,8 +191,23 @@ export function periodsIn(r: DayRange, unit: 'month' | 'week', weekStartsOn: num
 
 const fmt = dateFormat;
 
-/** `1–7 Dec`, `29 Dec – 4 Jan 2027`. */
+const isJapanese = (locale: string | undefined) => (locale ?? appLocale)?.startsWith('ja') ?? false;
+
+/** `12月1日～7日`, `2026年12月29日～2027年1月4日`: Japanese puts the year and month first. */
+function japaneseDays(r: DayRange, withYear: boolean): string {
+  const from = fromDayKey(r.from);
+  const to = fromDayKey(r.to);
+  const sameYear = from.getFullYear() === to.getFullYear();
+  const year = (d: Date) => (withYear ? `${d.getFullYear()}年` : '');
+  const left = `${year(from)}${from.getMonth() + 1}月${from.getDate()}日`;
+  if (r.from === r.to) return left;
+  if (sameYear && from.getMonth() === to.getMonth()) return `${left}～${to.getDate()}日`;
+  return `${left}～${sameYear ? '' : year(to)}${to.getMonth() + 1}月${to.getDate()}日`;
+}
+
+/** `1–7 Dec`, `29 Dec – 4 Jan 2027` (in Japanese `12月1日～7日`). */
 export function formatDays(r: DayRange, withYear = false, locale?: string): string {
+  if (isJapanese(locale)) return japaneseDays(r, withYear);
   const dayMonth = fmt({ day: 'numeric', month: 'short' }, locale);
   const dayMonthYear = fmt({ day: 'numeric', month: 'short', year: 'numeric' }, locale);
   const from = fromDayKey(r.from);
@@ -207,32 +223,34 @@ export function formatDays(r: DayRange, withYear = false, locale?: string): stri
   return `${left} – ${(withYear ? dayMonthYear : dayMonth).format(to)}`;
 }
 
-/** A title for a period: `December 2026`, `Week 49, 2026`, `Q4 2026`, `2026`, `1 Oct – 14 Dec 2026`. */
+/**
+ * A title for a period: `December 2026`, `Week 49, 2026`, `Q4 2026`, `2026`, `1 Oct – 14 Dec 2026`
+ * (in Japanese `12月` `2026年`, `第49週` `2026年11月30日～12月6日`, `第4四半期` `2026年`, …).
+ */
 export function periodTitle(
   r: DayRange,
   weekStartsOn: number,
   locale?: string,
 ): { main: string; sub?: string } {
   const from = fromDayKey(r.from);
+  const ja = isJapanese(locale);
+  const year = ja ? `${from.getFullYear()}年` : String(from.getFullYear());
   switch (periodKind(r, weekStartsOn)) {
     case 'year':
-      return { main: String(from.getFullYear()) };
+      return { main: year };
     case 'quarter':
-      return { main: `Q${Math.floor(from.getMonth() / 3) + 1}`, sub: String(from.getFullYear()) };
-    case 'month': {
-      const [month, year] = [
-        fmt({ month: 'long' }, locale).format(from),
-        String(from.getFullYear()),
-      ];
-      return { main: month, sub: year };
-    }
+      return { main: t('Q{quarter}', { quarter: Math.floor(from.getMonth() / 3) + 1 }), sub: year };
+    case 'month':
+      return { main: fmt({ month: 'long' }, locale).format(from), sub: year };
     case 'week':
       return {
-        main: `Week ${weekNumber(from)}`,
-        sub: `${formatDays(r, false, locale)} ${fromDayKey(r.to).getFullYear()}`,
+        main: t('Week {number}', { number: weekNumber(from) }),
+        sub: ja
+          ? formatDays(r, true, locale)
+          : `${formatDays(r, false, locale)} ${fromDayKey(r.to).getFullYear()}`,
       };
     case 'custom':
-      return { main: formatDays(r, true, locale), sub: `${rangeDays(r)} days` };
+      return { main: formatDays(r, true, locale), sub: t('{count} days', { count: rangeDays(r) }) };
   }
 }
 
@@ -248,5 +266,8 @@ export function periodLabel(
     return sameRange(r, monthRange(from.getFullYear(), from.getMonth()))
       ? fmt({ month: 'long', year: 'numeric' }, locale).format(from)
       : formatDays(r, true, locale);
-  return `Week ${weekNumber(startOfWeek(from, weekStartsOn))} · ${formatDays(r, false, locale)}`;
+  return t('Week {number} · {days}', {
+    number: weekNumber(startOfWeek(from, weekStartsOn)),
+    days: formatDays(r, false, locale),
+  });
 }

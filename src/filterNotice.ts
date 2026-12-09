@@ -5,6 +5,7 @@
 
 import { entryDuration, isMissingDuration } from './lib/entry.ts';
 import { hiddenByFilter, projectKey } from './lib/filter.ts';
+import { t } from './lib/i18n.ts';
 import { formatDuration } from './lib/time.ts';
 import { onCommit } from './store/data.ts';
 import { launch } from './store/flights.ts';
@@ -32,7 +33,7 @@ export function watchFilter(): () => void {
     if (hidden.length === 0) return;
     const projects = before.projects;
     const nameOf = (id: string | null) =>
-      id ? (projects.get(id)?.name ?? 'a new project') : 'No project';
+      id ? (projects.get(id)?.name ?? t('a new project')) : t('No project');
     const now = Date.now();
 
     launch(
@@ -46,14 +47,25 @@ export function watchFilter(): () => void {
     );
 
     const targets = [...new Set(hidden.map(projectKey))];
-    const what = hidden.length === 1 ? 'Entry' : `${hidden.length} entries`;
+    const count = hidden.length;
     const names = targets.map((k) => nameOf(k || null));
-    const where = targets.length === 1 ? ` in ${names[0]}` : '';
-    const off = targets.length === 1 ? `${names[0]} is` : `${names.join(' and ')} are`;
-    toast(`${what}${where} — hidden: ${off} switched off in the sidebar`, {
+    const one = targets.length === 1;
+    const vars = { count, project: names[0], projects: names.join(t(' and ')) };
+    const message =
+      count === 1
+        ? one
+          ? t('Entry in {project} — hidden: {project} is switched off in the sidebar', vars)
+          : t('Entry — hidden: {projects} are switched off in the sidebar', vars)
+        : one
+          ? t(
+              '{count} entries in {project} — hidden: {project} is switched off in the sidebar',
+              vars,
+            )
+          : t('{count} entries — hidden: {projects} are switched off in the sidebar', vars);
+    toast(message, {
       tone: 'notice',
       action: {
-        label: targets.length === 1 ? `Show ${names[0]}` : 'Show them',
+        label: one ? t('Show {project}', vars) : t('Show them'),
         run: () => targets.forEach((k) => setProjectShown(k, true)),
       },
     });

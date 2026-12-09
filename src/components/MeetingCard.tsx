@@ -1,4 +1,4 @@
-import { locale } from '../lib/i18n.ts';
+import { locale, t } from '../lib/i18n.ts';
 import { ArrowRight, Check, Clock, MapPin, Plus, X } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -14,10 +14,10 @@ const dayTitle = new Intl.DateTimeFormat(locale, {
 });
 
 const STATUS: Record<CalendarStatus, string> = {
-  tracked: 'Tracked — your entries cover it',
-  untracked: 'Not tracked yet',
-  upcoming: 'Coming up',
-  free: 'Nothing to track',
+  tracked: t('Tracked — your entries cover it'),
+  untracked: t('Not tracked yet'),
+  upcoming: t('Coming up'),
+  free: t('Nothing to track'),
 };
 
 export interface MeetingCardProps {
@@ -79,7 +79,7 @@ export function MeetingCard(p: MeetingCardProps) {
 
   const when = event.allDay
     ? event.firstDay === event.lastDay
-      ? `${dayTitle.format(fromDayKey(event.firstDay!))} · all day`
+      ? t('{day} · all day', { day: dayTitle.format(fromDayKey(event.firstDay!)) })
       : `${dayTitle.format(fromDayKey(event.firstDay!))} – ${dayTitle.format(fromDayKey(event.lastDay!))}`
     : `${dayTitle.format(event.start!)} · ${formatTime(event.start!)} – ${formatTime(event.end!)} · ${formatDuration(event.end! - event.start!)}`;
   const trackable = !event.allDay && (status === 'untracked' || status === 'upcoming');
@@ -89,7 +89,7 @@ export function MeetingCard(p: MeetingCardProps) {
       ref={ref}
       className={`meeting-card ${pinned ? 'pinned' : ''}`}
       role="dialog"
-      aria-label={event.title || 'Busy'}
+      aria-label={event.title || t('Busy')}
       data-testid="meeting-card"
       style={
         { left: pos?.left ?? -9999, top: pos?.top ?? 0, '--c': p.color } as React.CSSProperties
@@ -103,12 +103,12 @@ export function MeetingCard(p: MeetingCardProps) {
           {p.calendarName}
         </span>
         {pinned && (
-          <button className="btn icon sm" aria-label="Close" onClick={onClose}>
+          <button className="btn icon sm" aria-label={t('Close')} onClick={onClose}>
             <X size={14} />
           </button>
         )}
       </div>
-      <div className="mc-title">{event.title || 'Busy'}</div>
+      <div className="mc-title">{event.title || t('Busy')}</div>
       <div className="mc-line">
         <Clock size={13} />
         {when}
@@ -121,7 +121,7 @@ export function MeetingCard(p: MeetingCardProps) {
       )}
       <div className={`mc-status ${status}`}>
         {status === 'tracked' && <Check size={13} strokeWidth={2.5} />}
-        {event.allDay ? 'All day — nothing to track' : STATUS[status]}
+        {event.allDay ? t('All day — nothing to track') : STATUS[status]}
       </div>
       {trackable && (
         <button
@@ -132,7 +132,7 @@ export function MeetingCard(p: MeetingCardProps) {
           }}
         >
           <Plus size={13} />
-          Track this meeting
+          {t('Track this meeting')}
         </button>
       )}
       {status === 'tracked' && !event.allDay && (
@@ -143,13 +143,15 @@ export function MeetingCard(p: MeetingCardProps) {
             actOnMeeting(event, status);
           }}
         >
-          Open entry
+          {t('Open entry')}
           <ArrowRight size={13} />
         </button>
       )}
       {!pinned && (trackable || status === 'tracked') && !event.allDay && (
         <div className="mc-hint">
-          Click the meeting to {trackable ? 'track it' : 'open its entry'}
+          {trackable
+            ? t('Click the meeting to track it')
+            : t('Click the meeting to open its entry')}
         </div>
       )}
     </div>,

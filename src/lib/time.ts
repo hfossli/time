@@ -1,6 +1,6 @@
 /** Local-time calendar helpers. Dates are plain `Date`s at local midnight unless noted. */
 
-import { locale as appLocale } from './i18n.ts';
+import { locale as appLocale, t } from './i18n.ts';
 
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
@@ -8,8 +8,8 @@ export const DAY = 24 * HOUR;
 
 export type CalendarUnit = 'day' | 'week' | 'month' | 'year';
 
-export function startOfDay(t: number | Date): Date {
-  const d = new Date(t);
+export function startOfDay(time: number | Date): Date {
+  const d = new Date(time);
   d.setHours(0, 0, 0, 0);
   return d;
 }
@@ -109,8 +109,8 @@ export function eachDay(range: Range): Date[] {
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** `YYYY-MM-DD` in local time. */
-export function dayKey(t: number | Date): string {
-  const d = new Date(t);
+export function dayKey(time: number | Date): string {
+  const d = new Date(time);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
@@ -139,8 +139,8 @@ export function dateFormat(
   return format;
 }
 
-export function formatTime(t: number): string {
-  const d = new Date(t);
+export function formatTime(time: number): string {
+  const d = new Date(time);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
@@ -148,9 +148,9 @@ export function formatClock(minutes: number): string {
   return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 }
 
-/** Minutes since local midnight of the day containing `t`. */
-export function minutesOfDay(t: number): number {
-  const d = new Date(t);
+/** Minutes since local midnight of the day containing `time`. */
+export function minutesOfDay(time: number): number {
+  const d = new Date(time);
   return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
 }
 
@@ -165,7 +165,7 @@ export function atMinutes(day: Date | number, minutes: number): number {
  * Durations.
  *  - `clock`: `1:05` (h:mm) — what spreadsheets understand as a duration.
  *  - `clockSeconds`: `1:05:09` for running timers.
- *  - `short`: `1h 5m`.
+ *  - `short`: `1h 5m` (in Japanese `1時間5分`).
  */
 export function formatDuration(
   ms: number,
@@ -178,8 +178,8 @@ export function formatDuration(
   const m = totalMinutes % 60;
   if (style === 'clockSeconds') return `${h}:${pad(m)}:${pad(totalSeconds % 60)}`;
   if (style === 'clock') return `${h}:${pad(m)}`;
-  if (h === 0) return `${m}m`;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+  if (h === 0) return t('{m}m', { m });
+  return m === 0 ? t('{h}h', { h }) : t('{h}h {m}m', { h, m });
 }
 
 /** First day of week for the user's locale (0 = Sunday). Falls back to Monday. */

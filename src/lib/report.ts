@@ -6,6 +6,7 @@
 
 import type { Entry, Project } from '../../shared/types.ts';
 import { entryDuration, isMissingDuration, isRunning } from './entry.ts';
+import { t } from './i18n.ts';
 import { amountFor, hoursOf, sheetNumber } from './money.ts';
 import { type DayRange, monthRange, periodsIn } from './period.ts';
 import { addDays, dayKey, fromDayKey } from './time.ts';
@@ -56,7 +57,7 @@ export interface Report {
   running: number;
 }
 
-export const NO_PROJECT = 'No project';
+export const NO_PROJECT = t('No project');
 
 /** Entries by their day, so a period's entries can be picked out without scanning them all. */
 export function groupByDay(entries: Iterable<Entry>): Map<string, Entry[]> {
@@ -134,7 +135,7 @@ export function rangeReport(
       ...line,
       amount: priced(line.billableMs),
       tasks: [...byTask.values()]
-        .map((t) => ({ ...t, amount: priced(t.billableMs) }))
+        .map((task) => ({ ...task, amount: priced(task.billableMs) }))
         .sort((a, b) => b.ms - a.ms || a.description.localeCompare(b.description)),
     };
   });
@@ -188,14 +189,14 @@ export function periodReports(
 }
 
 export const REPORT_COLUMNS = [
-  'Month',
-  'Project',
-  'Task',
-  'Hours',
-  'Billable hours',
-  'Rate',
-  'Currency',
-  'Amount',
+  t('Month'),
+  t('Project'),
+  t('Task'),
+  t('Hours'),
+  t('Billable hours'),
+  t('Rate'),
+  t('Currency'),
+  t('Amount'),
 ];
 
 /**

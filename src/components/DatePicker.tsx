@@ -1,10 +1,11 @@
-import { locale } from '../lib/i18n.ts';
+import { language, t } from '../lib/i18n.ts';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { weekNumber } from '../lib/period.ts';
 import {
   addDays,
   addMonths,
+  dateFormat,
   dayKey,
   fromDayKey,
   monthGridDays,
@@ -59,29 +60,36 @@ export function DatePicker({ anchor, value, onSelect, onClose, mode = 'day' }: P
   return (
     <Popover anchor={anchor} onClose={onClose} className="date-picker">
       <div className="dp-head">
-        <span className="dp-title">
-          {month.toLocaleDateString(locale, { month: 'long' })}{' '}
-          <span className="dp-year">{month.getFullYear()}</span>
-        </span>
+        {language === 'ja' ? (
+          <span className="dp-title">
+            <span className="dp-year">{month.getFullYear()}年</span>{' '}
+            {dateFormat({ month: 'long' }).format(month)}
+          </span>
+        ) : (
+          <span className="dp-title">
+            {dateFormat({ month: 'long' }).format(month)}{' '}
+            <span className="dp-year">{month.getFullYear()}</span>
+          </span>
+        )}
         <button
           className="btn icon sm"
-          aria-label="Previous month"
+          aria-label={t('Previous month')}
           onClick={() => setMonth(addMonths(month, -1))}
         >
           <ChevronLeft size={15} />
         </button>
         <button
           className="btn icon sm"
-          aria-label="Next month"
+          aria-label={t('Next month')}
           onClick={() => setMonth(addMonths(month, 1))}
         >
           <ChevronRight size={15} />
         </button>
       </div>
       <div className={`dp-weekdays ${weeks ? 'weeks' : ''}`}>
-        {weeks && <span className="dp-wk">Wk</span>}
+        {weeks && <span className="dp-wk">{t('Wk')}</span>}
         {days.slice(0, 7).map((d) => (
-          <span key={d.getDay()}>{d.toLocaleDateString(locale, { weekday: 'narrow' })}</span>
+          <span key={d.getDay()}>{dateFormat({ weekday: 'narrow' }).format(d)}</span>
         ))}
       </div>
       <div
@@ -133,7 +141,7 @@ export function DatePicker({ anchor, value, onSelect, onClose, mode = 'day' }: P
       </div>
       <div className="dp-foot">
         <button className="btn sm" onClick={() => pick(today)}>
-          Today
+          {t('Today')}
         </button>
       </div>
     </Popover>

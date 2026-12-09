@@ -2,10 +2,14 @@
  * Quick entry: understands what people type in the track dialog, e.g.
  *   "8" · "8h" · "8 hours" · "6.5" · "1h 30m" · "Huma 8" · "9-17 workshop" · "#acme 2h review $"
  *   "Note: dentist at 15" (switches to a private note)
+ * and the same in Japanese, in either Language:
+ *   "Huma 8時間 レビュー" · "1時間30分" · "9時-17時" · "9:00〜17:00" · "9時から17時" · "請求" · "メモ：歯医者"
+ * Full-width digits and punctuation count as their ASCII twins. Japanese written without spaces is
+ * split where digits meet kana/kanji ("打ち合わせ1時間" → "打ち合わせ" + "1時間").
  * Recognized parts become tokens (with spans, for highlighting); the rest is the description.
  */
 
-import { parseDuration, parseTime } from './parse.ts';
+import { halfWidth, parseDuration, parseTime } from './parse.ts';
 import { HOUR } from './time.ts';
 
 export type TokenKind = 'project' | 'duration' | 'range' | 'billable';
@@ -35,12 +39,31 @@ export interface QuickResult {
   tokens: Token[];
 }
 
-export const NOTE_PREFIX = /^\s*(?:private\s+)?(?:note|notat)\s*:\s?/i;
+export const NOTE_PREFIX =
+  /^[\s\u3000]*(?:(?:private\s+)?(?:note|notat)|メモ)[\s\u3000]*[:：][\s\u3000]?/i;
 
-const RANGE =
-  /(?<![\p{L}\p{N}.,:/-])(\d{1,2}(?:[:.]\d{2})?)\s*(am|pm|a|p)?\s*(?:[-–—]|\bto\b|\btil\b)\s*(\d{1,2}(?:[:.]\d{2})?)\s*(am|pm|a|p)?(?![\p{L}\p{N}.,:/-])/giu;
+/** Kanji, kana and the long vowel mark: Japanese letters, which may sit right next to numbers. */
+const CJK = String.raw`\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー々`;
 
-const BILLABLE = new Set(['$', 'billable', 'fakturerbar', 'fakturerbart']);
+/** A time in a range: `9`, `9:30`, `9.30`, `9時`, `9時30分`, `9時半`, `午後3時` (not `3時間`). */
+const TIME = String.raw`((?:午前|午後)?\d{1,2}(?:[:.]\d{2}|時(?!間)(?:\d{1,2}分|半)?)?)`;
+
+// Not inside a Latin word or a number: Japanese letters may come right before or after.
+const RANGE = new RegExp(
+  String.raw`(?<![\p{N}.,:/-]|[^\P{L}${CJK}])${TIME}(?:\s*(am|pm|a|p))?\s*(?:[-–—~]|\bto\b|\btil\b|から)\s*${TIME}(?:\s*(am|pm|a|p))?(?:まで)?(?![\p{N}.,:/-]|[^\P{L}${CJK}]|[時分間半])`,
+  'giu',
+);
+
+/**
+ * Where a word of Japanese written without spaces splits: between kana/kanji and a number, and after
+ * a number with a Japanese unit (`1時間`, `9時`, `30分`, `17時まで`) when more text follows.
+ */
+const SPLIT = new RegExp(
+  String.raw`(?<=[${CJK}])(?=\d)|(?<=\d(?:時間半?|時半?|分間?)(?:まで)?)(?=[${CJK}])(?![間半分]|まで|から)`,
+  'u',
+);
+
+const BILLABLE = new Set(['$', 'billable', 'fakturerbar', 'fakturerbart', '請求', '請求対象']);
 const BARE_NUMBER = /^\d+(?:[.,]\d+)?$|^[.,]\d+$/;
 
 interface Word {
@@ -50,7 +73,7 @@ interface Word {
   end: number;
 }
 
-export function parseQuick(text: string, projects: QuickProject[]): QuickResult {
+export function parseQuick(input: string, projects: QuickProject[]): QuickResult {
   const result: QuickResult = {
     note: null,
     projectId: null,
@@ -60,16 +83,23 @@ export function parseQuick(text: string, projects: QuickProject[]): QuickResult 
     description: '',
     tokens: [],
   };
-  const notePrefix = NOTE_PREFIX.exec(text);
+  const notePrefix = NOTE_PREFIX.exec(input);
   if (notePrefix) {
-    result.note = text.slice(notePrefix[0].length);
+    result.note = input.slice(notePrefix[0].length);
     return result;
   }
+  // Read in half width (same positions); the description keeps what was typed.
+  const text = halfWidth(input);
 
-  const words: Word[] = [...text.matchAll(/\S+/g)].map((m) => {
-    const raw = m[0];
-    const trimmed = raw.replace(/[,;!?]+$|(?<=\D)\.$/u, '');
-    return { norm: trimmed.toLowerCase(), start: m.index, end: m.index + trimmed.length };
+  const words: Word[] = [...text.matchAll(/\S+/g)].flatMap((m) => {
+    const pieces: Word[] = [];
+    let at = m.index;
+    for (const piece of m[0].split(SPLIT)) {
+      const trimmed = piece.replace(/[,;!?、。]+$|(?<=\D)\.$/u, '');
+      pieces.push({ norm: trimmed.toLowerCase(), start: at, end: at + trimmed.length });
+      at += piece.length;
+    }
+    return pieces.filter((w) => w.norm);
   });
   const taken = new Set<number>(); // word indexes
   const take = (kind: TokenKind, from: number, to: number) => {
@@ -137,10 +167,16 @@ export function parseQuick(text: string, projects: QuickProject[]): QuickResult 
     take('project', from, to);
   });
 
+  // Words that were written together (Japanese without spaces) stay together.
+  let previous = -1;
   result.description = words
     .filter((_, i) => !taken.has(i))
-    .map((w) => text.slice(w.start, w.end))
-    .join(' ')
+    .map((w) => {
+      const glued = w.start === previous;
+      previous = w.end;
+      return (glued ? '' : ' ') + input.slice(w.start, w.end);
+    })
+    .join('')
     .replace(/^[\s\-–—:,;·]+|[\s\-–—:,;·]+$/g, '');
   result.tokens.sort((a, b) => a.start - b.start);
   return result;
