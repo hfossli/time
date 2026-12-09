@@ -34,3 +34,19 @@ describe('i18n', () => {
     }
   });
 });
+
+describe('the Japanese dictionary', () => {
+  it('has every text the app passes to t()', async () => {
+    const { readFileSync, globSync } = await import('node:fs');
+    const files = globSync('src/**/*.{ts,tsx}').filter((f) => !f.endsWith('.test.ts'));
+    const missing: string[] = [];
+    for (const file of files) {
+      const source = readFileSync(file, 'utf8');
+      for (const m of source.matchAll(/\bt\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/g)) {
+        const text = (m[1] ?? m[2]).replace(/\\(.)/g, '$1');
+        if (!(text in ja)) missing.push(`${file}: ${text}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+});
