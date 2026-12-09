@@ -129,3 +129,53 @@ describe('parseBool', () => {
 
   it('rejects other text', () => expect(parseBool('maybe')).toBeNull());
 });
+
+describe('Japanese input', () => {
+  it.each([
+    ['9時', 540],
+    ['9時30分', 570],
+    ['9時半', 570],
+    ['午前9時', 540],
+    ['午後3時', 900],
+    ['午後12時', 720],
+    ['９：３０', 570],
+  ])('time %s → %i', (input, minutes) => expect(parseTime(input)).toBe(minutes));
+
+  it.each(['25時', '午後13時', '9時60分'])('rejects time %j', (input) =>
+    expect(parseTime(input)).toBeNull(),
+  );
+
+  it.each([
+    ['8時間', 8 * HOUR],
+    ['6.5時間', 6.5 * HOUR],
+    ['30分', 30 * MINUTE],
+    ['90分間', 90 * MINUTE],
+    ['1時間30分', 90 * MINUTE],
+    ['1時間 30分', 90 * MINUTE],
+    ['1時間半', 90 * MINUTE],
+    ['８時間', 8 * HOUR],
+    ['１：３０', 90 * MINUTE],
+  ])('duration %s', (input, ms) => expect(parseDuration(input)).toBe(ms));
+
+  it('reads dates', () => {
+    expect(date('12月2日')).toBe('2026-12-02');
+    expect(date('12月2日(水)')).toBe('2026-12-02');
+    expect(date('12月2日（水曜日）')).toBe('2026-12-02');
+    expect(date('2027年1月5日')).toBe('2027-01-05');
+    expect(date('１２月２日')).toBe('2026-12-02');
+    expect(date('今日')).toBe('2026-12-01');
+    expect(date('昨日')).toBe('2026-11-30');
+    expect(date('明日')).toBe('2026-12-02');
+    expect(date('2月30日')).toBeNull();
+  });
+
+  it('reads 12/2 month first where the year comes first (ja-JP)', () => {
+    expect(date('12/2', 'YMD')).toBe('2026-12-02');
+    expect(date('12/2', 'DMY')).toBe('2026-02-12');
+  });
+
+  it('reads yes/no', () => {
+    expect(parseBool('はい')).toBe(true);
+    expect(parseBool('いいえ')).toBe(false);
+  });
+});

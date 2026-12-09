@@ -1,5 +1,6 @@
 import { Lock, Plus, StickyNote } from 'lucide-react';
 import { useMemo } from 'react';
+import { t } from '../lib/i18n.ts';
 import { editEntry, editNote, entryMenu, noteMenu, openNewNote } from '../actions.ts';
 import { useEntriesIn, useNow } from '../hooks.ts';
 import { entryDuration, isMissingDuration } from '../lib/entry.ts';
@@ -8,6 +9,7 @@ import { dayKey, eachDay, formatDuration, formatTime, rangeOf } from '../lib/tim
 import { useData } from '../store/data.ts';
 import { useUi } from '../store/ui.ts';
 import { TimeGrid, useNotesByDay } from './TimeGrid.tsx';
+import { withNodes } from '../components/withNodes.tsx';
 
 export function WeekView() {
   const date = useUi((s) => s.date);
@@ -50,12 +52,12 @@ function DaySummary({ date }: { date: Date }) {
     <aside className="day-side">
       <div className="day-notes">
         <h3>
-          Private notes
+          {t('Private notes')}
           <button
             className="btn icon sm"
             onClick={() => openNewNote(date)}
-            aria-label="Add private note"
-            title="Add private note (N)"
+            aria-label={t('Add private note')}
+            title={t('Add private note (N)')}
           >
             <Plus size={14} />
           </button>
@@ -72,7 +74,7 @@ function DaySummary({ date }: { date: Date }) {
           </button>
         ))}
       </div>
-      <h3>Tracked</h3>
+      <h3>{t('Tracked')}</h3>
       <div className="day-total" data-testid="day-total">
         {formatDuration(total)}
       </div>
@@ -95,24 +97,25 @@ function DaySummary({ date }: { date: Date }) {
                   className={`dot ${id ? '' : 'none'}`}
                   style={{ '--c': colorOf(id) } as React.CSSProperties}
                 />
-                <span className="grow">{id ? projects.get(id)?.name : 'No project'}</span>
+                <span className="grow">{id ? projects.get(id)?.name : t('No project')}</span>
                 <span className="num">{formatDuration(ms)}</span>
               </div>
             ))}
             {billable > 0 && (
               <div className="breakdown-row" style={{ color: 'var(--text-3)' }}>
-                <span className="grow">Billable</span>
+                <span className="grow">{t('Billable')}</span>
                 <span className="num">{formatDuration(billable)}</span>
               </div>
             )}
           </div>
-          <h3>Entries</h3>
+          <h3>{t('Entries')}</h3>
         </>
       )}
       {entries.length === 0 && (
         <p style={{ color: 'var(--text-3)', lineHeight: 1.6 }}>
-          Nothing tracked yet. Drag in the calendar to add time, or press{' '}
-          <span className="kbd">C</span>.
+          {withNodes(t('Nothing tracked yet. Drag in the calendar to add time, or press {key}.'), {
+            key: <span className="kbd">C</span>,
+          })}
         </p>
       )}
       {entries.map((e) => {
@@ -126,14 +129,16 @@ function DaySummary({ date }: { date: Date }) {
           >
             <span className="time">
               {e.start === null
-                ? 'No time'
-                : `${formatTime(e.start)} – ${e.end === null ? 'now' : formatTime(e.end)}`}
+                ? t('No time')
+                : `${formatTime(e.start)} – ${e.end === null ? t('now') : formatTime(e.end)}`}
             </span>
             <span className="what">
               <div className="desc">
                 {e.locked && <Lock size={10} className="lock-icon" />}
                 {e.note && <StickyNote size={10} className="note-icon" />}
-                {e.description || <span style={{ color: 'var(--text-3)' }}>No description</span>}
+                {e.description || (
+                  <span style={{ color: 'var(--text-3)' }}>{t('No description')}</span>
+                )}
               </div>
               {e.note && <div className="entry-note">{e.note}</div>}
               <div className="proj">
@@ -141,8 +146,10 @@ function DaySummary({ date }: { date: Date }) {
                   className={`dot ${p ? '' : 'none'}`}
                   style={{ '--c': p?.color } as React.CSSProperties}
                 />
-                {p?.name ?? 'No project'} ·{' '}
-                {isMissingDuration(e) ? 'duration missing' : formatDuration(entryDuration(e, now))}
+                {p?.name ?? t('No project')} ·{' '}
+                {isMissingDuration(e)
+                  ? t('duration missing')
+                  : formatDuration(entryDuration(e, now))}
               </div>
             </span>
           </button>

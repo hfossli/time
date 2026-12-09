@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { useProjectList } from '../hooks.ts';
 import { createProject } from '../store/data.ts';
 import { Popover } from './Popover.tsx';
+import { language, t } from '../lib/i18n.ts';
 
 interface Props {
   anchor: HTMLElement;
@@ -44,7 +45,7 @@ export function ProjectPicker({ anchor, value, onSelect, onClose }: Props) {
       <input
         className="search"
         autoFocus
-        placeholder="Set project…"
+        placeholder={t('Set project…')}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -78,7 +79,7 @@ export function ProjectPicker({ anchor, value, onSelect, onClose }: Props) {
             {item.kind === 'none' && (
               <>
                 <span className="dot none" />
-                <span className="grow">No project</span>
+                <span className="grow">{t('No project')}</span>
                 {value === null && <Check size={14} />}
               </>
             )}
@@ -93,7 +94,15 @@ export function ProjectPicker({ anchor, value, onSelect, onClose }: Props) {
               <>
                 <Plus size={14} />
                 <span className="grow">
-                  Create project “<strong>{item.name}</strong>”
+                  {language === 'ja' ? (
+                    <>
+                      プロジェクト「<strong>{item.name}</strong>」を作成
+                    </>
+                  ) : (
+                    <>
+                      Create project “<strong>{item.name}</strong>”
+                    </>
+                  )}
                 </span>
               </>
             )}

@@ -1,3 +1,4 @@
+import { locale, t } from '../lib/i18n.ts';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Entry, Project } from '../../shared/types.ts';
@@ -23,7 +24,8 @@ import { dayKey, daysBetween, fromDayKey } from '../lib/time.ts';
 import { useData } from '../store/data.ts';
 import { useUi } from '../store/ui.ts';
 
-const monthName = new Intl.DateTimeFormat(undefined, { month: 'short' });
+const monthName = new Intl.DateTimeFormat(locale, { month: 'short' });
+const hours = (ms: number) => t('{hours} h', { hours: formatHours(ms) });
 
 /** Entries grouped by day, of the projects switched on in the sidebar (what reports and the picker count). */
 export function useFilteredByDay(): Map<string, Entry[]> {
@@ -285,30 +287,32 @@ export function PeriodPicker(p: PeriodPickerProps) {
   };
 
   const presets: { label: string; range: DayRange }[] = [
-    { label: 'This week', range: currentPeriod('week', today, weekStartsOn) },
+    { label: t('This week'), range: currentPeriod('week', today, weekStartsOn) },
     {
-      label: 'Last week',
+      label: t('Last week'),
       range: shiftRange(currentPeriod('week', today, weekStartsOn), -1, weekStartsOn),
     },
-    { label: 'This month', range: currentPeriod('month', today, weekStartsOn) },
+    { label: t('This month'), range: currentPeriod('month', today, weekStartsOn) },
     {
-      label: 'Last month',
+      label: t('Last month'),
       range: shiftRange(currentPeriod('month', today, weekStartsOn), -1, weekStartsOn),
     },
-    { label: 'This year', range: yearRange(today.getFullYear()) },
+    { label: t('This year'), range: yearRange(today.getFullYear()) },
   ];
 
   return (
     <div className="pp" data-testid="period-picker">
       <div className="pp-head">
-        <button className="btn icon sm" aria-label="Earlier" onClick={() => scrollYear(-1)}>
+        <button className="btn icon sm" aria-label={t('Earlier')} onClick={() => scrollYear(-1)}>
           <ChevronLeft size={15} />
         </button>
-        <button className="btn icon sm" aria-label="Later" onClick={() => scrollYear(1)}>
+        <button className="btn icon sm" aria-label={t('Later')} onClick={() => scrollYear(1)}>
           <ChevronRight size={15} />
         </button>
         <span className="pp-hint">
-          Click a year, month or week · Shift+click or drag for a range · scroll for other years
+          {t(
+            'Click a year, month or week · Shift+click or drag for a range · scroll for other years',
+          )}
         </span>
         <span className="spacer" />
         {presets.map((preset) => (
@@ -362,10 +366,10 @@ const touches = (r: DayRange, year: number) => r.from <= `${year}-12-31` && r.to
 
 type RowKey = 'years' | 'quarters' | 'months' | 'weeks';
 const ROWS: { key: RowKey; label: (year: number) => string }[] = [
-  { key: 'years', label: (y) => `Year ${y}` },
-  { key: 'quarters', label: (y) => `Quarters of ${y}` },
-  { key: 'months', label: (y) => `Months of ${y}` },
-  { key: 'weeks', label: (y) => `Weeks of ${y}` },
+  { key: 'years', label: (year) => t('Year {year}', { year }) },
+  { key: 'quarters', label: (year) => t('Quarters of {year}', { year }) },
+  { key: 'months', label: (year) => t('Months of {year}', { year }) },
+  { key: 'weeks', label: (year) => t('Weeks of {year}', { year }) },
 ];
 
 /** A cell of a year: what doesn't change while picking (where it sits, its label and tooltip). */
@@ -379,11 +383,9 @@ interface Cell {
 }
 
 const reportTitle = (head: string, report: Report) =>
-  [
-    head,
-    `${formatHours(report.ms)} h`,
-    ...report.amounts.map((a) => formatMoney(a.amount, a.currency)),
-  ].join(' · ');
+  [head, hours(report.ms), ...report.amounts.map((a) => formatMoney(a.amount, a.currency))].join(
+    ' · ',
+  );
 
 /**
  * A year's cells and where they sit. Cells are placed by percentages of the year's days (not on a
@@ -410,7 +412,7 @@ function yearCells(timeline: YearTimeline, now: number) {
       {
         r: whole,
         className: 'pp-cell',
-        title: reportTitle(`All of ${year}`, timeline.total),
+        title: reportTitle(t('All of {year}', { year }), timeline.total),
         style: place(whole)!,
         content: (
           <span className="pp-year-label">
@@ -418,7 +420,8 @@ function yearCells(timeline: YearTimeline, now: number) {
             {timeline.total.ms > 0 && (
               <span>
                 {first && `${formatMoneyCompact(first.amount, first.currency)} · `}
-                {formatHours(timeline.total.ms)} h{more.length > 0 && ` +${more.length}`}
+                {hours(timeline.total.ms)}
+                {more.length > 0 && ` +${more.length}`}
               </span>
             )}
           </span>
@@ -452,11 +455,11 @@ function yearCells(timeline: YearTimeline, now: number) {
               {amount
                 ? formatMoneyCompact(amount.amount, amount.currency)
                 : m.ms
-                  ? `${formatHours(m.ms)} h`
+                  ? hours(m.ms)
                   : '—'}
               {others.length > 0 && <span className="more"> +{others.length}</span>}
             </span>
-            <span className="sub">{amount ? `${formatHours(m.ms)} h` : ' '}</span>
+            <span className="sub">{amount ? hours(m.ms) : ' '}</span>
           </>
         ),
       };
@@ -470,7 +473,10 @@ function yearCells(timeline: YearTimeline, now: number) {
           r: week,
           className: `pp-cell ${report.ms ? 'has-time' : ''} ${partial ? 'partial' : ''}`,
           data: { 'data-week': week.number },
-          title: reportTitle(`Week ${week.number} · ${formatDays(week)}`, report),
+          title: reportTitle(
+            t('Week {week} · {days}', { week: week.number, days: formatDays(week) }),
+            report,
+          ),
           style,
           content: week.number,
         },

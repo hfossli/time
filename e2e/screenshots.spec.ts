@@ -592,3 +592,22 @@ test('sidebar: projects switched on and off', async ({ page }) => {
   await page.mouse.up();
   await page.screenshot({ path: 'screenshots/sidebar-projects-dark.png', animations: 'disabled' });
 });
+
+for (const view of ['month', 'week', 'day', 'table', 'reports'] as const) {
+  test(`japanese: ${view} view`, async ({ page }) => {
+    await open(page, view, 'dark', 'ja');
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `screenshots/ja-${view}-dark.png`, animations: 'disabled' });
+  });
+}
+
+test('japanese: track dialog with quick entry, command palette, light', async ({ page }) => {
+  await open(page, 'week', 'light', 'ja');
+  await page.locator('.tg-dayhead[data-day="2026-12-03"]').click();
+  await page.keyboard.type('Northwind API 6.5時間 レート制限 請求');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'screenshots/ja-track-dialog-light.png', animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+K');
+  await page.screenshot({ path: 'screenshots/ja-command-menu-light.png', animations: 'disabled' });
+});

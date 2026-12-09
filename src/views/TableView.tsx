@@ -1,3 +1,4 @@
+import { language, locale, t } from '../lib/i18n.ts';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowDown,
@@ -14,11 +15,20 @@ import {
   StickyNote,
   Trash2,
 } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { Entry, Project } from '../../shared/types.ts';
 import { entryMenu, setLocked } from '../actions.ts';
 import { DatePicker } from '../components/DatePicker.tsx';
 import { Popover } from '../components/Popover.tsx';
+import { withNodes } from '../components/withNodes.tsx';
 import { modKey, useElementSize, useEntriesIn, useNow } from '../hooks.ts';
 import { soleProject } from '../lib/filter.ts';
 import { localeDateOrder } from '../lib/parse.ts';
@@ -282,8 +292,10 @@ export function TableView() {
       if (plan.lockedSkipped > 0)
         toast(
           plan.lockedSkipped === 1
-            ? 'A locked entry was left unchanged — unlock it to edit'
-            : `${plan.lockedSkipped} locked entries were left unchanged — unlock them to edit`,
+            ? t('A locked entry was left unchanged — unlock it to edit')
+            : t('{count} locked entries were left unchanged — unlock them to edit', {
+                count: plan.lockedSkipped,
+              }),
         );
       if (plan.entries.length || plan.projects.length) {
         commit({ upsertProjects: plan.projects, upsertEntries: plan.entries }, label);
@@ -295,17 +307,28 @@ export function TableView() {
           : 0;
         if (!quiet || outside) {
           const parts = [];
-          if (plan.created) parts.push(`${plan.created} created`);
-          if (plan.updated) parts.push(`${plan.updated} updated`);
-          if (plan.projects.length)
-            parts.push(`${plan.projects.length} new project${plan.projects.length > 1 ? 's' : ''}`);
-          if (outside) parts.push(`${outside} outside this period`);
-          toast(`${label}: ${parts.join(', ')}`, { undo: true });
+          if (plan.created) parts.push(t('{count} created', { count: plan.created }));
+          if (plan.updated) parts.push(t('{count} updated', { count: plan.updated }));
+          const newProjects = plan.projects.length;
+          if (newProjects)
+            parts.push(
+              newProjects > 1
+                ? t('{count} new projects', { count: newProjects })
+                : t('{count} new project', { count: newProjects }),
+            );
+          if (outside) parts.push(t('{count} outside this period', { count: outside }));
+          const changes = parts.join(language === 'ja' ? '、' : ', ');
+          toast(t('{label}: {changes}', { label, changes }), { undo: true });
         }
       }
       if (plan.errors.length) {
-        const more = plan.errors.length > 2 ? ` (+${plan.errors.length - 2} more)` : '';
-        toast(plan.errors.slice(0, 2).join(' · ') + more, { tone: 'error' });
+        const errors = plan.errors.slice(0, 2).join(' · ');
+        toast(
+          plan.errors.length > 2
+            ? t('{errors} (+{count} more)', { errors, count: plan.errors.length - 2 })
+            : errors,
+          { tone: 'error' },
+        );
       }
     },
     [range],
@@ -316,9 +339,9 @@ export function TableView() {
     (plan: Plan, label: string, quiet = false) => {
       if (plan.unlocked <= 1) return commitPlan(plan, label, quiet);
       void confirmAction({
-        title: `Unlock ${plan.unlocked} entries?`,
-        message: 'Unlocked entries can be changed and deleted again.',
-        confirmLabel: `Unlock ${plan.unlocked} entries`,
+        title: t('Unlock {count} entries?', { count: plan.unlocked }),
+        message: t('Unlocked entries can be changed and deleted again.'),
+        confirmLabel: t('Unlock {count} entries', { count: plan.unlocked }),
       }).then((ok) => ok && commitPlan(plan, label, quiet));
     },
     [commitPlan],
@@ -369,14 +392,16 @@ export function TableView() {
       write(
         targets.map((_, i) => ({ row: first + i, cells: { billable: on ? 'yes' : 'no' } })),
         targets.length === 1
-          ? 'Toggle billable'
-          : `Mark ${targets.length} ${on ? 'billable' : 'not billable'}`,
+          ? t('Toggle billable')
+          : on
+            ? t('Mark {count} billable', { count: targets.length })
+            : t('Mark {count} not billable', { count: targets.length }),
         true,
       );
       return;
     }
     if (p.r < rows.length && rows[p.r].locked && key !== 'locked') {
-      toast('This entry is locked — unlock it to edit');
+      toast(t('This entry is locked — unlock it to edit'));
       return;
     }
     if (key === 'locked') return; // toggled, never typed
@@ -401,7 +426,7 @@ export function TableView() {
       for (let row = f.r0; row <= Math.min(f.r1, rows.length - 1); row++)
         writes.push({ row, cells });
       setEditing(null);
-      write(writes, `Fill ${fillCells(f)} cells`, true, { blanks: 'clear' });
+      write(writes, t('Fill {count} cells', { count: fillCells(f) }), true, { blanks: 'clear' });
       return true;
     }
     if (current.value !== cellText(current.r, current.c)) {
@@ -415,7 +440,9 @@ export function TableView() {
       setEditing(null);
       applyPlan(
         plan,
-        current.r < rows.length ? `Edit ${cols[current.c].title.toLowerCase()}` : 'Add entry',
+        current.r < rows.length
+          ? t('Edit {column}', { column: cols[current.c].title.toLowerCase() })
+          : t('Add entry'),
         true,
       );
       return true;
@@ -476,9 +503,9 @@ export function TableView() {
       const writes: RowWrite[] = [];
       for (let row = r.r0; row <= Math.min(r.r1, rows.length - 1); row++)
         writes.push({ row, cells });
-      const plan = write(writes, 'Clear cells', true, { blanks: 'clear' });
+      const plan = write(writes, t('Clear cells'), true, { blanks: 'clear' });
       if (plan.entries.length === 0 && writes.length > 0 && r.c0 === 0 && r.c1 === 0)
-        toast('Every entry needs a date — it can be changed, not cleared');
+        toast(t('Every entry needs a date — it can be changed, not cleared'));
     },
     [rows, write, cols],
   );
@@ -500,7 +527,7 @@ export function TableView() {
       if (!inTable() || !e.clipboardData) return;
       e.preventDefault();
       const n = copySelection(e.clipboardData, sel);
-      if (n > 0) toast(n === 1 ? 'Copied 1 row' : `Copied ${n} rows`);
+      if (n > 0) toast(n === 1 ? t('Copied 1 row') : t('Copied {count} rows', { count: n }));
     };
     const onCut = (e: ClipboardEvent) => {
       if (!inTable() || !e.clipboardData || !sel) return;
@@ -518,7 +545,7 @@ export function TableView() {
         ? { row: r.r0, col: r.c0, rowCount: r.r1 - r.r0 + 1, colCount: r.c1 - r.c0 + 1 }
         : { row: rows.length, col: 0, rowCount: 1, colCount: 1 };
       const writes = pasteToWrites(grid, target, rows.length, cols);
-      write(writes, 'Paste');
+      write(writes, t('Paste'));
       if (writes.length > 0) {
         const width = Math.max(...grid.map((g) => g.length));
         // Pasted below the data, the rows land right after the last entry; the selection follows.
@@ -629,7 +656,7 @@ export function TableView() {
         const writes: RowWrite[] = [];
         for (let row = Math.max(r.r0, sourceRow + 1); row <= r.r1; row++)
           writes.push({ row, cells });
-        write(writes, 'Fill down');
+        write(writes, t('Fill down'));
         return;
       }
       case key.length === 1 && !mod: // typing replaces the cell, like a spreadsheet
@@ -693,7 +720,9 @@ export function TableView() {
     }
     write(
       targets.map((e) => ({ row: rows.indexOf(e), cells: { billable: d.value ? 'yes' : 'no' } })),
-      targets.length === 1 ? 'Billable' : `Billable on ${targets.length} rows`,
+      targets.length === 1
+        ? t('Billable')
+        : t('Billable on {count} rows', { count: targets.length }),
     );
   };
   const applyPaintRef = useRef(applyPaint);
@@ -742,7 +771,11 @@ export function TableView() {
       cols,
     );
     await copyGrid(grid);
-    toast(`Copied ${rows.length} rows with headers — paste into Excel or Google Sheets`);
+    toast(
+      t('Copied {count} rows with headers — paste into Excel or Google Sheets', {
+        count: rows.length,
+      }),
+    );
   };
 
   const downloadCsv = () => {
@@ -797,31 +830,34 @@ export function TableView() {
     >
       <div className="tv-toolbar">
         <span className="hint">
-          <span className="kbd">{modKey}</span>
-          <span className="kbd">V</span> paste from Excel / Google Sheets ·
-          <span className="kbd">{modKey}</span>
-          <span className="kbd">A</span> then <span className="kbd">{modKey}</span>
-          <span className="kbd">C</span> copies with headers
+          {withKeys(
+            t(
+              '{paste} paste from Excel / Google Sheets · {selectAll} then {copy} copies with headers',
+            ),
+            { paste: shortcut('V'), selectAll: shortcut('A'), copy: shortcut('C') },
+          )}
         </span>
         <span className="spacer" />
         {sel?.rows && selRange && selRange.r0 < rows.length && (
           <button className="btn sm danger" onClick={() => deleteSelectedRows(sel)}>
-            <Trash2 size={14} /> Delete {Math.min(selRange.r1, rows.length - 1) - selRange.r0 + 1}{' '}
-            rows
+            <Trash2 size={14} />{' '}
+            {t('Delete {count} rows', {
+              count: Math.min(selRange.r1, rows.length - 1) - selRange.r0 + 1,
+            })}
           </button>
         )}
         <button
           className="btn sm"
           aria-expanded={columnsMenu !== null}
           onClick={(e) => setColumnsMenu(columnsMenu ? null : e.currentTarget)}
-          title="Show or hide columns"
+          title={t('Show or hide columns')}
         >
           <Columns3 size={14} />
-          {hidden.length ? `Columns · ${hidden.length} hidden` : 'Columns'}
+          {hidden.length ? t('Columns · {count} hidden', { count: hidden.length }) : t('Columns')}
         </button>
         {columnsMenu && (
           <Popover anchor={columnsMenu} onClose={() => setColumnsMenu(null)} width={200}>
-            <div className="tv-columns" role="group" aria-label="Columns">
+            <div className="tv-columns" role="group" aria-label={t('Columns')}>
               {COLUMN_LIST.map((col) => {
                 const shown = !hidden.includes(col.key);
                 return (
@@ -848,7 +884,7 @@ export function TableView() {
               })}
               {hidden.length > 0 && (
                 <button className="btn sm" onClick={() => ui.set({ tableHidden: [] })}>
-                  Show all
+                  {t('Show all')}
                 </button>
               )}
             </div>
@@ -860,7 +896,7 @@ export function TableView() {
           disabled={rows.length === 0}
           data-testid="copy-all"
         >
-          <Copy size={14} /> Copy all
+          <Copy size={14} /> {t('Copy all')}
         </button>
         <button className="btn sm" onClick={downloadCsv} disabled={rows.length === 0}>
           <Download size={14} /> CSV
@@ -881,7 +917,7 @@ export function TableView() {
         <div className="tv-row tv-head" role="row">
           <div
             className="tv-cell rownum"
-            title="Select all"
+            title={t('Select all')}
             onMouseDown={(e) => {
               e.preventDefault();
               scrollRef.current?.focus({ preventScroll: true });
@@ -906,7 +942,7 @@ export function TableView() {
               onContextMenu={(e) =>
                 openMenu(e, [
                   {
-                    label: `Hide ${col.title}`,
+                    label: t('Hide {column}', { column: col.title }),
                     icon: EyeOff,
                     disabled: cols.length === 1,
                     run: () => toggleTableColumn(col.key),
@@ -914,7 +950,7 @@ export function TableView() {
                   ...(hidden.length
                     ? [
                         {
-                          label: 'Show all columns',
+                          label: t('Show all columns'),
                           icon: Eye,
                           run: () => ui.set({ tableHidden: [] }),
                         },
@@ -926,11 +962,13 @@ export function TableView() {
               <span className="text">{col.title}</span>
               <button
                 className="sort-btn"
-                aria-label={`Sort by ${col.title}`}
+                aria-label={t('Sort by {column}', { column: col.title })}
                 title={
                   sort.key === col.key
-                    ? `Sorted ${sort.dir === 'asc' ? 'ascending' : 'descending'} — click to reverse`
-                    : `Sort by ${col.title}`
+                    ? sort.dir === 'asc'
+                      ? t('Sorted ascending — click to reverse')
+                      : t('Sorted descending — click to reverse')
+                    : t('Sort by {column}', { column: col.title })
                 }
                 onMouseDown={(e) => {
                   e.preventDefault();
@@ -1013,7 +1051,8 @@ export function TableView() {
                           }
                         />
                       ) : (
-                        c === 0 && r === rows.length && <span className="text">New entry…</span>
+                        c === 0 &&
+                        r === rows.length && <span className="text">{t('New entry…')}</span>
                       )}
                     </div>
                   );
@@ -1026,15 +1065,19 @@ export function TableView() {
         {rows.length === 0 && (
           <div className="tv-empty">
             <ClipboardPaste size={22} />
-            <h3>No entries in this period</h3>
+            <h3>{t('No entries in this period')}</h3>
             <p>
-              Type in the first row, or copy rows in Excel or Google Sheets and press{' '}
-              <span className="kbd">{modKey}</span>
-              <span className="kbd">V</span> here.
+              {withKeys(
+                t(
+                  'Type in the first row, or copy rows in Excel or Google Sheets and press {paste} here.',
+                ),
+                { paste: shortcut('V') },
+              )}
             </p>
             <p>
-              Headers like Date, Start, End, Duration, Project and Description are matched
-              automatically.
+              {t(
+                'Headers like Date, Start, End, Duration, Project and Description are matched automatically.',
+              )}
             </p>
           </div>
         )}
@@ -1042,28 +1085,40 @@ export function TableView() {
 
       <div className="tv-footer">
         <span>
-          <strong>{rows.length}</strong> {rows.length === 1 ? 'entry' : 'entries'}
+          {withNodes(rows.length === 1 ? t('{count} entry') : t('{count} entries'), {
+            count: <strong>{rows.length}</strong>,
+          })}
         </span>
         <span>
-          Total <strong>{formatDuration(totalMs)}</strong>
+          {withNodes(t('Total {duration}'), {
+            duration: <strong>{formatDuration(totalMs)}</strong>,
+          })}
         </span>
         {missingDurations > 0 && (
           <span className="tv-warn" data-testid="missing-durations">
-            {missingDurations} without a duration
+            {t('{count} without a duration', { count: missingDurations })}
           </span>
         )}
         <span className="spacer" />
         {editing?.fill && (
           <span className="tv-fill-hint">
-            <span className="kbd">↵</span> fills {fillCells(editing.fill)} cells
+            {withNodes(t('{enter} fills {count} cells'), {
+              enter: <span className="kbd">↵</span>,
+              count: fillCells(editing.fill),
+            })}
           </span>
         )}
         {!editing && selectedStats && selectedStats.count > 1 && (
           <span data-testid="selection-stats">
-            {selectedStats.rows} rows selected
+            {selectedStats.rows === 1
+              ? t('{count} row selected', { count: selectedStats.rows })
+              : t('{count} rows selected', { count: selectedStats.rows })}
             {selectedStats.sum !== null && (
               <>
-                {' · '}Sum <strong>{formatDuration(selectedStats.sum)}</strong>
+                {' · '}
+                {withNodes(t('Sum {duration}'), {
+                  duration: <strong>{formatDuration(selectedStats.sum)}</strong>,
+                })}
               </>
             )}
           </span>
@@ -1074,7 +1129,7 @@ export function TableView() {
           anchor={datePicker.anchor}
           value={rows[datePicker.r]?.day ?? dayKey(ctx().defaultDay)}
           onSelect={(day) =>
-            write([{ row: datePicker.r, cells: { date: day } }], 'Edit date', true, {
+            write([{ row: datePicker.r, cells: { date: day } }], t('Edit date'), true, {
               blanks: 'clear',
             })
           }
@@ -1116,15 +1171,15 @@ function CellContent({
         <>
           <span className="text">{entry.day}</span>
           <span style={{ color: 'var(--text-4)', fontSize: 11 }}>
-            {fromDayKey(entry.day).toLocaleDateString(undefined, { weekday: 'short' })}
+            {fromDayKey(entry.day).toLocaleDateString(locale, { weekday: 'short' })}
           </span>
         </>
       );
     case 'duration':
-      if (isMissingDuration(entry)) return <span className="required">required</span>;
+      if (isMissingDuration(entry)) return <span className="required">{t('required')}</span>;
       return <span className="text">{formatCell(entry, col, projects, now)}</span>;
     case 'end':
-      if (isRunning(entry)) return <span className="running">running</span>;
+      if (isRunning(entry)) return <span className="running">{t('running')}</span>;
       if (entry.start === null || entry.end === null) return null;
       return (
         <>
@@ -1156,8 +1211,8 @@ function CellContent({
           className={`tv-check lock ${on ? 'on' : ''} ${painted !== null ? 'painting' : ''}`}
           role="checkbox"
           aria-checked={on}
-          aria-label="Locked"
-          title="Click to lock — drag up or down to do the same to other rows"
+          aria-label={t('Locked')}
+          title={t('Click to lock — drag up or down to do the same to other rows')}
           onMouseDown={onPaintDown}
         >
           {on && <Lock size={10} strokeWidth={2.75} />}
@@ -1171,8 +1226,8 @@ function CellContent({
           className={`tv-check ${on ? 'on' : ''} ${painted !== null ? 'painting' : ''}`}
           role="checkbox"
           aria-checked={on}
-          aria-label="Billable"
-          title="Click to toggle — drag up or down to do the same to other rows"
+          aria-label={t('Billable')}
+          title={t('Click to toggle — drag up or down to do the same to other rows')}
           onMouseDown={onPaintDown}
         >
           {on && <Check size={11} strokeWidth={3} />}
@@ -1183,7 +1238,10 @@ function CellContent({
       return (
         <>
           {entry.note && (
-            <span title={`Private note: ${entry.note}`} style={{ display: 'flex' }}>
+            <span
+              title={t('Private note: {note}', { note: entry.note })}
+              style={{ display: 'flex' }}
+            >
               <StickyNote size={11} className="note-icon" />
             </span>
           )}
@@ -1193,6 +1251,23 @@ function CellContent({
     default:
       return <span className="text">{formatCell(entry, col, projects, now)}</span>;
   }
+}
+
+/** ⌘ + `key` as keycaps. */
+function shortcut(key: string) {
+  return (
+    <>
+      <span className="kbd">{modKey}</span>
+      <span className="kbd">{key}</span>
+    </>
+  );
+}
+
+/** A translated sentence with `{name}` placeholders replaced by elements (keycaps). */
+function withKeys(text: string, parts: Record<string, React.ReactNode>) {
+  return text
+    .split(/\{(\w+)\}/)
+    .map((piece, i) => (i % 2 ? <Fragment key={i}>{parts[piece]}</Fragment> : piece));
 }
 
 function CellEditor({

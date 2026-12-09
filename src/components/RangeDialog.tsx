@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNow } from '../hooks.ts';
+import { t } from '../lib/i18n.ts';
 import { type DayRange, periodTitle, pickerYears } from '../lib/period.ts';
 import { useData } from '../store/data.ts';
 import { closeDialog, setReportRange, setTableRange, tableDays, ui, useUi } from '../store/ui.ts';
@@ -7,8 +8,8 @@ import { Modal } from './Modal.tsx';
 import { PeriodPicker, useFilteredByDay, usePickerTimeline } from './PeriodPicker.tsx';
 
 const TEXT = {
-  table: { label: 'Period for the table', apply: 'Show in table' },
-  reports: { label: 'Period for the report', apply: 'Show report' },
+  table: { label: t('Period for the table'), apply: t('Show in table') },
+  reports: { label: t('Period for the report'), apply: t('Show report') },
 };
 
 /**
@@ -60,13 +61,13 @@ export function RangeDialog({ target }: { target: 'table' | 'reports' }) {
             className="btn"
             aria-pressed={allTime}
             onClick={() => apply(null)}
-            title="Every entry, from the first to the last"
+            title={t('Every entry, from the first to the last')}
           >
-            All time
+            {t('All time')}
           </button>
         )}
         <button className="btn" onClick={closeDialog}>
-          Cancel
+          {t('Cancel')}
         </button>
         <button className="btn primary" onClick={() => apply(draft)} autoFocus>
           {text.apply}

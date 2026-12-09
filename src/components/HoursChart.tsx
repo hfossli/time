@@ -1,3 +1,4 @@
+import { locale, t } from '../lib/i18n.ts';
 import { BarChart3, Table2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useWidth } from '../hooks.ts';
@@ -18,37 +19,59 @@ import { type DayRange, periodLabel, weekNumber } from '../lib/period.ts';
 import { dayKey, fromDayKey, startOfWeek } from '../lib/time.ts';
 
 const PLOT_PX = 190;
-const UNIT_LABEL: Record<ChartUnit, string> = { day: 'Days', week: 'Weeks', month: 'Months' };
+const UNIT_LABEL: Record<ChartUnit, string> = {
+  day: t('Days'),
+  week: t('Weeks'),
+  month: t('Months'),
+};
+const UNIT_NAME: Record<ChartUnit, string> = { day: t('Day'), week: t('Week'), month: t('Month') };
+const HEADING: Record<ChartUnit, string> = {
+  day: t('Hours by day'),
+  week: t('Hours by week'),
+  month: t('Hours by month'),
+};
+const PLOT_LABEL: Record<ChartUnit, string> = {
+  day: t('Hours by day. Use the arrow keys to read each day, Enter to open it.'),
+  week: t('Hours by week. Use the arrow keys to read each week, Enter to open it.'),
+  month: t('Hours by month. Use the arrow keys to read each month, Enter to open it.'),
+};
+const HINT: Record<ChartUnit, string> = {
+  day: t('Click to open the day'),
+  week: t('Click to report on this week'),
+  month: t('Click to report on this month'),
+};
 
 /** Neutral fills for time without a project and for the folded small projects. */
 const colorOf = (s: ChartSeries) =>
   s.color ?? (s.key === OTHER ? 'var(--chart-other)' : 'var(--chart-none)');
 
-const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
-const dayTitle = new Intl.DateTimeFormat(undefined, {
+const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+const dayTitle = new Intl.DateTimeFormat(locale, {
   weekday: 'short',
   day: 'numeric',
   month: 'short',
 });
-const monthShort = new Intl.DateTimeFormat(undefined, { month: 'short' });
+const monthShort = new Intl.DateTimeFormat(locale, { month: 'short' });
 
 /** The column's label under the axis, and its full name in the tooltip and table. */
 function names(r: DayRange, unit: ChartUnit, weekStartsOn: number, wide: boolean) {
   const d = fromDayKey(r.from);
   if (unit === 'day')
     return {
-      short: wide ? `${weekday.format(d)} ${d.getDate()}` : String(d.getDate()),
+      short: wide
+        ? t('{weekday} {day}', { weekday: weekday.format(d), day: d.getDate() })
+        : String(d.getDate()),
       full: dayTitle.format(d),
     };
   if (unit === 'week')
     return {
-      short: `W${weekNumber(startOfWeek(d, weekStartsOn))}`,
+      short: t('W{week}', { week: weekNumber(startOfWeek(d, weekStartsOn)) }),
       full: periodLabel(r, 'week', weekStartsOn),
     };
   return { short: monthShort.format(d), full: periodLabel(r, 'month', weekStartsOn) };
 }
 
-const h = (ms: number) => `${formatHours(ms)} h`;
+const h = (ms: number) => t('{hours} h', { hours: formatHours(ms) });
 
 export interface HoursChartProps {
   byDay: Map<string, Entry[]>;
@@ -115,9 +138,9 @@ export function HoursChart(p: HoursChartProps) {
   return (
     <section className="rv-section rv-chart" data-testid="hours-chart">
       <div className="rv-toolbar">
-        <h2>Hours by {unit}</h2>
+        <h2>{HEADING[unit]}</h2>
         {series.length > 1 && (
-          <ul className="hc-legend" aria-label="Projects">
+          <ul className="hc-legend" aria-label={t('Projects')}>
             {series.map((s) => (
               <li key={s.key}>
                 <i style={{ background: colorOf(s) }} />
@@ -128,7 +151,7 @@ export function HoursChart(p: HoursChartProps) {
         )}
         <span className="spacer" />
         {units.length > 1 && (
-          <div className="seg" role="group" aria-label="Columns">
+          <div className="seg" role="group" aria-label={t('Columns')}>
             {units.map((u) => (
               <button
                 key={u}
@@ -140,20 +163,20 @@ export function HoursChart(p: HoursChartProps) {
             ))}
           </div>
         )}
-        <div className="seg" role="group" aria-label="Show as">
+        <div className="seg" role="group" aria-label={t('Show as')}>
           <button
             aria-pressed={view === 'chart'}
             onClick={() => setView('chart')}
-            aria-label="Chart"
-            title="Chart"
+            aria-label={t('Chart')}
+            title={t('Chart')}
           >
             <BarChart3 size={14} />
           </button>
           <button
             aria-pressed={view === 'table'}
             onClick={() => setView('table')}
-            aria-label="Table"
-            title="Table"
+            aria-label={t('Table')}
+            title={t('Table')}
           >
             <Table2 size={14} />
           </button>
@@ -164,7 +187,7 @@ export function HoursChart(p: HoursChartProps) {
         <table className="rv-table hc-table" data-testid="hours-table">
           <thead>
             <tr>
-              <th>{unit === 'day' ? 'Day' : unit === 'week' ? 'Week' : 'Month'}</th>
+              <th>{UNIT_NAME[unit]}</th>
               {series.map((s) => (
                 <th key={s.key} className="num">
                   <span className="hc-th">
@@ -173,8 +196,8 @@ export function HoursChart(p: HoursChartProps) {
                   </span>
                 </th>
               ))}
-              <th className="num">Billable</th>
-              <th className="num">Total</th>
+              <th className="num">{t('Billable')}</th>
+              <th className="num">{t('Total')}</th>
             </tr>
           </thead>
           <tbody>
@@ -195,9 +218,9 @@ export function HoursChart(p: HoursChartProps) {
       ) : (
         <div className="hc" style={{ '--cols': cols } as React.CSSProperties}>
           <div className="hc-y" aria-hidden style={{ height: PLOT_PX }}>
-            {ticks.map((t) => (
-              <span key={t} style={{ bottom: `${(t / top) * 100}%` }}>
-                {formatHours(t * 3_600_000)}
+            {ticks.map((tick) => (
+              <span key={tick} style={{ bottom: `${(tick / top) * 100}%` }}>
+                {formatHours(tick * 3_600_000)}
               </span>
             ))}
           </div>
@@ -207,16 +230,16 @@ export function HoursChart(p: HoursChartProps) {
             style={{ height: PLOT_PX }}
             tabIndex={0}
             role="group"
-            aria-label={`Hours by ${unit}. Use the arrow keys to read each ${unit}, Enter to open it.`}
+            aria-label={PLOT_LABEL[unit]}
             onKeyDown={onKey}
             onPointerLeave={() => setActive(null)}
             onBlur={() => setActive(null)}
           >
-            {ticks.map((t) => (
+            {ticks.map((tick) => (
               <div
-                key={t}
-                className={`hc-grid ${t === 0 ? 'base' : ''}`}
-                style={{ bottom: `${(t / top) * 100}%` }}
+                key={tick}
+                className={`hc-grid ${tick === 0 ? 'base' : ''}`}
+                style={{ bottom: `${(tick / top) * 100}%` }}
               />
             ))}
             <div className="hc-cols">
@@ -253,17 +276,22 @@ export function HoursChart(p: HoursChartProps) {
                 bucket={shown}
                 series={series}
                 title={label(shown).full}
-                hint={unit === 'day' ? 'Click to open the day' : `Click to report on this ${unit}`}
+                hint={HINT[unit]}
                 left={((active + 0.5) / cols) * 100}
                 flip={active + 0.5 > cols / 2}
               />
             )}
             <div className="sr-only" aria-live="polite">
               {shown
-                ? `${label(shown).full}: ${h(shown.ms)}, ${h(shown.billableMs)} billable. ${series
-                    .map((s, i) => (shown.values[i] ? `${s.name} ${h(shown.values[i])}` : ''))
-                    .filter(Boolean)
-                    .join(', ')}`
+                ? t('{period}: {hours}, {billable} billable. {projects}', {
+                    period: label(shown).full,
+                    hours: h(shown.ms),
+                    billable: h(shown.billableMs),
+                    projects: series
+                      .map((s, i) => (shown.values[i] ? `${s.name} ${h(shown.values[i])}` : ''))
+                      .filter(Boolean)
+                      .join(', '),
+                  })
                 : ''}
             </div>
           </div>
@@ -302,7 +330,7 @@ function Tooltip(p: {
       <div className="hc-tip-title">{p.title}</div>
       <div className="hc-tip-total">
         <strong>{h(bucket.ms)}</strong>
-        {bucket.ms > 0 && <span>{h(bucket.billableMs)} billable</span>}
+        {bucket.ms > 0 && <span>{t('{hours} billable', { hours: h(bucket.billableMs) })}</span>}
       </div>
       {p.series.map((s, i) =>
         bucket.values[i] > 0 ? (

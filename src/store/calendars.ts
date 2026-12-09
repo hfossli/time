@@ -7,6 +7,8 @@
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { Calendar, CalendarEvent } from '../../shared/types.ts';
+import { t } from '../lib/i18n.ts';
+import { errorText } from '../lib/serverError.ts';
 import { dayKey } from '../lib/time.ts';
 import { api } from './api.ts';
 import { queryClient } from './data.ts';
@@ -87,9 +89,7 @@ export function setCalendarShown(calendar: Calendar, shown: boolean): void {
   api
     .updateCalendar(calendar.id, { hidden })
     .catch((error: unknown) =>
-      toast(`Couldn't save: ${error instanceof Error ? error.message : String(error)}`, {
-        tone: 'error',
-      }),
+      toast(t("Couldn't save: {error}", { error: errorText(error) }), { tone: 'error' }),
     )
     .finally(reload);
 }
@@ -111,13 +111,13 @@ export async function importCalendarFiles(
 ): Promise<number> {
   const calendars = files.filter(isCalendarFile);
   if (calendars.length === 0) {
-    toast('Only calendar files (.ics) can be imported', { tone: 'error' });
+    toast(t('Only calendar files (.ics) can be imported'), { tone: 'error' });
     return 0;
   }
   let imported = 0;
   for (const file of calendars) {
     if (file.size > MAX_FILE_BYTES) {
-      toast(`${file.name} is too large to import`, { tone: 'error' });
+      toast(t('{file} is too large to import', { file: file.name }), { tone: 'error' });
       continue;
     }
     try {
@@ -126,15 +126,25 @@ export async function importCalendarFiles(
         fileName: file.name,
         ...options,
       });
-      const events = result.events === 1 ? '1 event' : `${result.events} events`;
+      const vars = { name: result.calendar.name, file: file.name, count: result.events };
       toast(
         result.created
-          ? `Added ${result.calendar.name} from ${file.name} (${events}) — drop a newer export any time to update it`
-          : `Updated ${result.calendar.name} from ${file.name} (${events})`,
+          ? result.events === 1
+            ? t(
+                'Added {name} from {file} ({count} event) — drop a newer export any time to update it',
+                vars,
+              )
+            : t(
+                'Added {name} from {file} ({count} events) — drop a newer export any time to update it',
+                vars,
+              )
+          : result.events === 1
+            ? t('Updated {name} from {file} ({count} event)', vars)
+            : t('Updated {name} from {file} ({count} events)', vars),
       );
       imported++;
     } catch (error) {
-      toast(error instanceof Error ? error.message : String(error), { tone: 'error' });
+      toast(errorText(error), { tone: 'error' });
     }
   }
   reload();

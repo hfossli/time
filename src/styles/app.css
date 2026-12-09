@@ -76,7 +76,20 @@ body,
 body {
   background: var(--bg-app);
   color: var(--text);
-  font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family:
+    'Inter Variable',
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    /* Japanese (ADR 0022): Inter has no kana or kanji, so they come from the system. */
+    'Hiragino Sans',
+    'Hiragino Kaku Gothic ProN',
+    'Yu Gothic UI',
+    Meiryo,
+    'Noto Sans JP',
+    'Noto Sans CJK JP',
+    sans-serif;
   font-size: 13px;
   line-height: 1.4;
   font-feature-settings: 'cv11', 'ss01';
@@ -378,6 +391,17 @@ button {
   padding-top: 12px;
   display: flex;
   gap: 2px;
+}
+/* The Language switch: the icon and the Language it switches to. */
+.sidebar-footer .btn.icon.language-toggle {
+  width: auto;
+  padding: 0 7px;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.sidebar-footer .btn.icon.language-toggle:hover {
+  color: var(--text);
 }
 
 .main {

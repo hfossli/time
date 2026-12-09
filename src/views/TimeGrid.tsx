@@ -1,3 +1,4 @@
+import { locale, t } from '../lib/i18n.ts';
 import { CalendarDays, Check, Lock, Plus, StickyNote } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CalendarEvent, Entry, Note } from '../../shared/types.ts';
@@ -470,7 +471,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
       return;
     }
     if (d.preview.start !== d.entry.start || d.preview.end !== d.entry.end)
-      saveEntry(d.preview, d.kind === 'move' ? 'Move entry' : 'Resize entry');
+      saveEntry(d.preview, d.kind === 'move' ? t('Move entry') : t('Resize entry'));
   };
 
   const create = drag?.kind === 'create' ? drag : null;
@@ -511,15 +512,13 @@ export function TimeGrid({ days }: { days: Date[] }) {
                 <div
                   key={i}
                   className={`tg-dayhead ${i === todayIndex ? 'today' : ''} ${headSelected(i) || drafts.has(dayKey(d)) ? 'selected' : ''}`}
-                  title="Track time on this day — drag across days to track several"
+                  title={t('Track time on this day — drag across days to track several')}
                   data-day={dayKey(d)}
                 >
-                  <span className="wd">
-                    {d.toLocaleDateString(undefined, { weekday: 'short' })}
-                  </span>
+                  <span className="wd">{d.toLocaleDateString(locale, { weekday: 'short' })}</span>
                   <span className="tg-daynum">{d.getDate()}</span>
                   <span className="total">
-                    {total ? formatDuration(total) : <span className="add">+ Track</span>}
+                    {total ? formatDuration(total) : <span className="add">{t('+ Track')}</span>}
                   </span>
                   <UntrackedBadge count={calendar.untracked.get(dayKey(d)) ?? 0} />
                 </div>
@@ -529,7 +528,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
         </div>
         {hasLane && (
           <div className="tg-lane" data-testid="day-lane">
-            <div className="corner">no time</div>
+            <div className="corner">{t('no time')}</div>
             {days.map((d, i) => {
               const key = dayKey(d);
               return (
@@ -547,7 +546,8 @@ export function TimeGrid({ days }: { days: Date[] }) {
                     e.preventDefault();
                     setLaneDrop(null);
                     const entry = entries.find((x) => x.id === e.dataTransfer.getData(LANE_DRAG));
-                    if (entry && entry.day !== key) saveEntry({ ...entry, day: key }, 'Move entry');
+                    if (entry && entry.day !== key)
+                      saveEntry({ ...entry, day: key }, t('Move entry'));
                   }}
                 >
                   {(allDayByDay.get(key) ?? []).map((ev) => (
@@ -561,7 +561,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
                       onClick={(e) => cards.open(ev, e.currentTarget)}
                     >
                       <CalendarDays size={10} />
-                      <span>{ev.title || 'Busy'}</span>
+                      <span>{ev.title || t('Busy')}</span>
                     </button>
                   ))}
                   {drafts.get(key)?.note && (
@@ -578,7 +578,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
                       style={{ '--c': pending!.color ?? 'var(--accent)' } as React.CSSProperties}
                     >
                       <span className="grow">{pending!.label}</span>
-                      <span className="d">{ms ? formatDuration(ms, 'short') : 'how long?'}</span>
+                      <span className="d">{ms ? formatDuration(ms, 'short') : t('how long?')}</span>
                     </span>
                   ))}
                   {(notesByDay.get(key) ?? [])
@@ -611,15 +611,19 @@ export function TimeGrid({ days }: { days: Date[] }) {
                         }}
                         onClick={() => editEntry(e)}
                         onContextMenu={(ev) => entryMenu(ev, [e])}
-                        title={`${e.description || p?.name || 'No description'} · no time of day`}
+                        title={t('{entry} · no time of day', {
+                          entry: e.description || p?.name || t('No description'),
+                        })}
                       >
                         <span className="grow">
                           {e.locked && <Lock size={10} className="lock-icon" />}
                           {e.note && <StickyNote size={10} className="note-icon" />}
-                          {e.description || p?.name || 'No description'}
+                          {e.description || p?.name || t('No description')}
                         </span>
                         <span className="d">
-                          {isMissingDuration(e) ? 'how long?' : formatDuration(e.duration, 'short')}
+                          {isMissingDuration(e)
+                            ? t('how long?')
+                            : formatDuration(e.duration, 'short')}
                         </span>
                       </button>
                     );
@@ -690,7 +694,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
                         className={`tg-cal strip ${calendar.status.get(event.id) ?? 'free'}`}
                         data-cal-event={event.id}
                         data-status={calendar.status.get(event.id) ?? 'free'}
-                        aria-label={`${event.title || 'Busy'} (${calendar.name(event)})`}
+                        aria-label={`${event.title || t('Busy')} (${calendar.name(event)})`}
                         style={
                           {
                             '--c': calendar.color(event),
@@ -703,7 +707,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
                         onPointerLeave={cards.leave}
                         onKeyDown={(e) => openOnKey(e, () => cards.open(event, e.currentTarget))}
                       >
-                        <span className="sr-only">{event.title || 'Busy'}</span>
+                        <span className="sr-only">{event.title || t('Busy')}</span>
                       </button>
                     ))}
                     {segments.map(({ entry, start, end }) => {
@@ -734,11 +738,11 @@ export function TimeGrid({ days }: { days: Date[] }) {
                           <div className={`title ${entry.description ? '' : 'empty'}`}>
                             {entry.locked && <Lock size={10} className="lock-icon" />}
                             {entry.note && <StickyNote size={10} className="note-icon" />}
-                            {entry.description || project?.name || 'No description'}
+                            {entry.description || project?.name || t('No description')}
                           </div>
                           <div className="time">
                             {formatTime(entry.start)} –{' '}
-                            {entry.end === null ? 'now' : formatTime(realEnd)}
+                            {entry.end === null ? t('now') : formatTime(realEnd)}
                             {!compact && ` · ${formatDuration(realEnd - entry.start)}`}
                           </div>
                           {!compact && height > 60 && project && entry.description && (
@@ -948,7 +952,7 @@ export function useCalendarLayer(range: { from: Date; to: Date }, now: number) {
       status,
       untracked,
       color: (e: CalendarEvent) => byId.get(e.calendarId)?.color ?? '#8a8f98',
-      name: (e: CalendarEvent) => byId.get(e.calendarId)?.name ?? 'Calendar',
+      name: (e: CalendarEvent) => byId.get(e.calendarId)?.name ?? t('Calendar'),
     };
   }, [events, calendars, entries, range, now]);
 }
@@ -958,7 +962,11 @@ function UntrackedBadge({ count }: { count: number }) {
   return (
     <span
       className="untracked-badge"
-      title={`${count} ${count === 1 ? 'meeting' : 'meetings'} in your calendar not tracked`}
+      title={
+        count === 1
+          ? t('{count} meeting in your calendar not tracked', { count })
+          : t('{count} meetings in your calendar not tracked', { count })
+      }
     >
       {count}
     </span>
@@ -998,7 +1006,7 @@ function MeetingBlock(p: {
   cards: CardControl;
 }) {
   const { event, status } = p;
-  const title = event.title || 'Busy';
+  const title = event.title || t('Busy');
   const compact = p.height < 30;
   const lines = Math.max(1, Math.floor((p.height - 6 - (compact ? 0 : 14)) / 15));
   const time = `${formatTime(event.start!)} – ${formatTime(event.end!)}`;
@@ -1030,8 +1038,8 @@ function MeetingBlock(p: {
         <button
           className="tg-cal-track"
           data-cal-track
-          aria-label={`Track ${title}`}
-          title={`Track “${title}” ${time}`}
+          aria-label={t('Track {title}', { title })}
+          title={t('Track “{title}” {time}', { title, time })}
           onClick={() => trackEvent(event)}
         >
           <Plus size={12} strokeWidth={2.75} />

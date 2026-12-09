@@ -1,5 +1,6 @@
 /** Hourly rates, billable amounts and how they're shown. */
 
+import { locale } from './i18n.ts';
 import type { Project } from '../../shared/types.ts';
 
 /** Offered in the project dialog; any ISO 4217 code works. */
@@ -62,14 +63,14 @@ export function formatMoney(amount: number, currency: string): string {
   const cents = Math.round(amount * 100) % 100 !== 0;
   return numberFormat(`${currency}|${cents}`, () => {
     try {
-      return new Intl.NumberFormat(undefined, {
+      return new Intl.NumberFormat(locale, {
         style: 'currency',
         currency,
         minimumFractionDigits: cents ? 2 : 0,
         maximumFractionDigits: cents ? 2 : 0,
       });
     } catch {
-      return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+      return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
     }
   }).format(amount);
 }
@@ -78,7 +79,7 @@ export function formatMoney(amount: number, currency: string): string {
 export function formatMoneyCompact(amount: number, currency: string): string {
   return numberFormat(`compact|${currency}`, () => {
     try {
-      return new Intl.NumberFormat(undefined, {
+      return new Intl.NumberFormat(locale, {
         style: 'currency',
         currency,
         currencyDisplay: 'narrowSymbol',
@@ -86,7 +87,7 @@ export function formatMoneyCompact(amount: number, currency: string): string {
         maximumSignificantDigits: 3,
       });
     } catch {
-      return new Intl.NumberFormat(undefined, { notation: 'compact', maximumSignificantDigits: 3 });
+      return new Intl.NumberFormat(locale, { notation: 'compact', maximumSignificantDigits: 3 });
     }
   }).format(amount);
 }
@@ -95,7 +96,7 @@ export function formatMoneyCompact(amount: number, currency: string): string {
 export function formatHours(ms: number): string {
   return numberFormat(
     'hours',
-    () => new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }),
+    () => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }),
   ).format(Math.round(hoursOf(ms) * 100) / 100);
 }
 
@@ -103,6 +104,6 @@ export function formatHours(ms: number): string {
 export function sheetNumber(value: number): string {
   return numberFormat(
     'sheet',
-    () => new Intl.NumberFormat(undefined, { useGrouping: false, maximumFractionDigits: 2 }),
+    () => new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 2 }),
   ).format(Math.round(value * 100) / 100);
 }

@@ -7,6 +7,7 @@ import {
   TriangleAlert,
   Columns3,
   Keyboard,
+  Languages,
   Moon,
   MoreHorizontal,
   Plus,
@@ -18,8 +19,10 @@ import {
 import { useMemo } from 'react';
 import { openNewEntry } from '../actions.ts';
 import { modKey, useNow, useProjectList } from '../hooks.ts';
+import { LANGUAGES, language, setLanguage, t } from '../lib/i18n.ts';
 import { totalsByProject } from '../lib/stats.ts';
 import { formatDuration } from '../lib/time.ts';
+import { translateServerError } from '../lib/serverError.ts';
 import { paintToggle } from '../paintToggle.ts';
 import { setCalendarShown, toggleCalendar, useCalendars } from '../store/calendars.ts';
 import { useData } from '../store/data.ts';
@@ -36,12 +39,15 @@ import {
 } from '../store/ui.ts';
 
 const NAV: { kind: ViewKind; label: string; icon: typeof Clock; key: string }[] = [
-  { kind: 'month', label: 'Month', icon: CalendarDays, key: '1' },
-  { kind: 'week', label: 'Week', icon: Columns3, key: '2' },
-  { kind: 'day', label: 'Day', icon: CalendarRange, key: '3' },
-  { kind: 'table', label: 'Table', icon: Table2, key: '4' },
-  { kind: 'reports', label: 'Reports', icon: ReceiptText, key: '5' },
+  { kind: 'month', label: t('Month'), icon: CalendarDays, key: '1' },
+  { kind: 'week', label: t('Week'), icon: Columns3, key: '2' },
+  { kind: 'day', label: t('Day'), icon: CalendarRange, key: '3' },
+  { kind: 'table', label: t('Table'), icon: Table2, key: '4' },
+  { kind: 'reports', label: t('Reports'), icon: ReceiptText, key: '5' },
 ];
+
+const currentLanguage = LANGUAGES.find((l) => l.id === language) ?? LANGUAGES[0];
+const otherLanguage = LANGUAGES.find((l) => l.id !== language) ?? LANGUAGES[0];
 
 export function Sidebar() {
   const view = useUi((s) => s.view);
@@ -61,13 +67,13 @@ export function Sidebar() {
   // Every project with a checkbox to show or hide it, and last "No project": time without one.
   const rows = [
     ...projects.map((p) => ({ key: p.id, name: p.name, color: p.color })),
-    { key: '', name: 'No project', color: '#8a8f98' },
+    { key: '', name: t('No project'), color: '#8a8f98' },
   ];
   const keys = [...projects.map((p) => p.id), ''];
   const shownTotal = [...totals].reduce((sum, [k, ms]) => (hidden.includes(k) ? sum : sum + ms), 0);
 
   return (
-    <nav className="sidebar" aria-label="Sidebar">
+    <nav className="sidebar" aria-label={t('Sidebar')}>
       <div className="ws">
         <span className="ws-logo">
           <Clock size={13} strokeWidth={2.5} />
@@ -76,17 +82,17 @@ export function Sidebar() {
         <span className="ws-spacer" />
         <button
           className="btn icon sm"
-          title={`Command menu (${modKey}K)`}
+          title={t('Command menu ({key})', { key: `${modKey}K` })}
           onClick={() => openDialog({ kind: 'palette' })}
-          aria-label="Command menu"
+          aria-label={t('Command menu')}
         >
           <Search size={15} />
         </button>
         <button
           className="btn icon sm"
-          title="New entry (C)"
+          title={t('New entry (C)')}
           onClick={() => openNewEntry()}
-          aria-label="New entry"
+          aria-label={t('New entry')}
         >
           <Plus size={16} />
         </button>
@@ -106,14 +112,14 @@ export function Sidebar() {
       ))}
 
       <div className="nav-title" data-project-row="all">
-        <span>Projects</span>
-        <span className="nav-total num" title="Hours of the projects shown, in this period">
+        <span>{t('Projects')}</span>
+        <span className="nav-total num" title={t('Hours of the projects shown, in this period')}>
           {formatDuration(shownTotal)}
         </span>
         <button
           className="btn icon sm"
-          title="New project"
-          aria-label="New project"
+          title={t('New project')}
+          aria-label={t('New project')}
           onClick={() => openDialog({ kind: 'project', projectId: null })}
         >
           <Plus size={14} />
@@ -131,7 +137,17 @@ export function Sidebar() {
             aria-checked={shown}
             aria-label={name}
             tabIndex={0}
-            title={`${shown ? 'Hide' : 'Show'} ${name} — drag over the others to do the same · ⌥-click to show only ${name}`}
+            title={
+              shown
+                ? t(
+                    'Hide {name} — drag over the others to do the same · ⌥-click to show only {name}',
+                    { name },
+                  )
+                : t(
+                    'Show {name} — drag over the others to do the same · ⌥-click to show only {name}',
+                    { name },
+                  )
+            }
             {...paint}
             onPointerDown={(e) => {
               if (e.altKey && e.button === 0) {
@@ -154,7 +170,7 @@ export function Sidebar() {
               <button
                 className="btn icon sm more"
                 style={{ width: 20, height: 20 }}
-                aria-label={`Edit ${name}`}
+                aria-label={t('Edit {name}', { name })}
                 onClick={(e) => {
                   e.stopPropagation();
                   openDialog({ kind: 'project', projectId: key });
@@ -169,11 +185,11 @@ export function Sidebar() {
       })}
 
       <div className="nav-title">
-        <span>Calendars</span>
+        <span>{t('Calendars')}</span>
         <button
           className="btn icon sm"
-          title="Add a calendar: subscribe, or import an .ics file"
-          aria-label="Add a calendar"
+          title={t('Add a calendar: subscribe, or import an .ics file')}
+          aria-label={t('Add a calendar')}
           onClick={() => openDialog({ kind: 'calendar', calendarId: null })}
         >
           <Plus size={14} />
@@ -185,7 +201,7 @@ export function Sidebar() {
           onClick={() => openDialog({ kind: 'calendar', calendarId: null })}
         >
           <CalendarPlus size={14} />
-          <span className="grow">Add your calendar to see what isn’t tracked</span>
+          <span className="grow">{t('Add your calendar to see what isn’t tracked')}</span>
         </button>
       )}
       {calendars.map((c) => (
@@ -197,7 +213,11 @@ export function Sidebar() {
           aria-checked={!c.hidden}
           tabIndex={0}
           aria-label={c.name}
-          title={`${c.hidden ? 'Show' : 'Hide'} ${c.name} — drag over the others to do the same to them`}
+          title={
+            c.hidden
+              ? t('Show {name} — drag over the others to do the same to them', { name: c.name })
+              : t('Hide {name} — drag over the others to do the same to them', { name: c.name })
+          }
           {...paintToggle('calendars', !c.hidden, (shown) => setCalendarShown(c, shown))}
           onKeyDown={(e) => {
             if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -210,14 +230,18 @@ export function Sidebar() {
           </span>
           <span className="grow">{c.name}</span>
           {c.error && (
-            <span className="cal-error" title={c.error} aria-label={c.error}>
+            <span
+              className="cal-error"
+              title={translateServerError(c.error)}
+              aria-label={translateServerError(c.error)}
+            >
               <TriangleAlert size={13} />
             </span>
           )}
           <button
             className="btn icon sm more"
             style={{ width: 20, height: 20 }}
-            aria-label={`Edit ${c.name}`}
+            aria-label={t('Edit {name}', { name: c.name })}
             onClick={(e) => {
               e.stopPropagation();
               openDialog({ kind: 'calendar', calendarId: c.id });
@@ -232,16 +256,29 @@ export function Sidebar() {
         <button
           className="btn icon"
           onClick={toggleTheme}
-          title="Toggle theme"
-          aria-label="Toggle theme"
+          title={t('Toggle theme')}
+          aria-label={t('Toggle theme')}
         >
           {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
         </button>
         <button
+          className="btn icon language-toggle"
+          data-testid="language-toggle"
+          onClick={() => setLanguage(otherLanguage.id)}
+          title={t('Language: {name} — switch to {other}', {
+            name: currentLanguage.name,
+            other: otherLanguage.name,
+          })}
+          aria-label={t('Language: {name}', { name: currentLanguage.name })}
+        >
+          <Languages size={15} />
+          <span>{otherLanguage.id === 'ja' ? '日本語' : 'EN'}</span>
+        </button>
+        <button
           className="btn icon"
           onClick={() => openDialog({ kind: 'shortcuts' })}
-          title="Keyboard shortcuts (?)"
-          aria-label="Keyboard shortcuts"
+          title={t('Keyboard shortcuts (?)')}
+          aria-label={t('Keyboard shortcuts')}
         >
           <Keyboard size={15} />
         </button>

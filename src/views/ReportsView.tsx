@@ -11,9 +11,11 @@ import {
 import { Fragment, useMemo, useState } from 'react';
 import { AccumulationChart } from '../components/AccumulationChart.tsx';
 import { HoursChart } from '../components/HoursChart.tsx';
+import { withNodes } from '../components/withNodes.tsx';
 import { useFilteredByDay } from '../components/PeriodPicker.tsx';
 import { copyGrid, downloadCsv } from '../exportGrid.ts';
 import { useNow } from '../hooks.ts';
+import { language, t } from '../lib/i18n.ts';
 import { formatHours, formatMoney } from '../lib/money.ts';
 import {
   monthRange,
@@ -39,7 +41,7 @@ import { openDialog, setReportRange, showAllProjects, ui, useUi } from '../store
 
 const money = (amounts: Money[]) =>
   amounts.length ? amounts.map((a) => formatMoney(a.amount, a.currency)).join(' + ') : '—';
-const hours = (ms: number) => `${formatHours(ms)} h`;
+const hours = (ms: number) => t('{hours} h', { hours: formatHours(ms) });
 const lineKey = (l: ReportLine) => l.projectId ?? '';
 
 /**
@@ -101,11 +103,11 @@ export function ReportsView() {
   const allExpanded =
     report.lines.length > 0 && report.lines.every((l) => expanded.has(lineKey(l)));
 
-  const t = periodTitle(range, weekStartsOn);
-  const title = kind === 'custom' ? t.main : [t.main, t.sub].filter(Boolean).join(' ');
+  const pt = periodTitle(range, weekStartsOn);
+  const title = kind === 'custom' ? pt.main : [pt.main, pt.sub].filter(Boolean).join(' ');
   const copy = async () => {
     await copyGrid(reportGrid(byDay, projects, range, now));
-    toast(`Copied the ${title} report — paste into Excel or Google Sheets`);
+    toast(t('Copied the {period} report — paste into Excel or Google Sheets', { period: title }));
   };
   const filename =
     kind === 'month' ? `report-${range.from.slice(0, 7)}` : `report-${range.from}_${range.to}`;
@@ -113,21 +115,31 @@ export function ReportsView() {
   return (
     <div className="rv" data-testid="reports">
       <div className="rv-inner">
-        <section className="rv-cards" aria-label={`${title} totals`}>
-          <Stat label="Hours" value={hours(report.ms)} sub={entriesLabel(report)} />
+        <section className="rv-cards" aria-label={t('{period} totals', { period: title })}>
+          <Stat label={t('Hours')} value={hours(report.ms)} sub={entriesLabel(report)} />
           <Stat
-            label="Billable"
+            label={t('Billable')}
             value={hours(report.billableMs)}
-            sub={report.ms ? `${Math.round((report.billableMs / report.ms) * 100)}% of hours` : ' '}
+            sub={
+              report.ms
+                ? t('{percent}% of hours', {
+                    percent: Math.round((report.billableMs / report.ms) * 100),
+                  })
+                : ' '
+            }
           />
           <Stat
-            label="Amount"
+            label={t('Amount')}
             value={money(report.amounts)}
-            sub={report.unrated.length ? 'Some billable time has no rate' : 'Billable hours × rate'}
+            sub={
+              report.unrated.length
+                ? t('Some billable time has no rate')
+                : t('Billable hours × rate')
+            }
             accent
             testId="report-amount"
           />
-          <Stat label="Not billable" value={hours(report.ms - report.billableMs)} sub=" " />
+          <Stat label={t('Not billable')} value={hours(report.ms - report.billableMs)} sub=" " />
         </section>
 
         <Notices report={report} hiddenNames={hiddenNames(hidden, projects)} />
@@ -155,13 +167,13 @@ export function ReportsView() {
         {unit && (
           <section className="rv-section" data-testid="report-breakdown">
             <div className="rv-toolbar">
-              <h2>By {unit}</h2>
+              <h2>{unit === 'month' ? t('By month') : t('By week')}</h2>
               <span className="spacer" />
               {units.length > 1 && (
-                <div className="seg" role="group" aria-label="Break down by">
+                <div className="seg" role="group" aria-label={t('Break down by')}>
                   {units.map((u) => (
                     <button key={u} aria-pressed={u === unit} onClick={() => setUnitChoice(u)}>
-                      {u === 'month' ? 'Months' : 'Weeks'}
+                      {u === 'month' ? t('Months') : t('Weeks')}
                     </button>
                   ))}
                 </div>
@@ -170,10 +182,10 @@ export function ReportsView() {
             <table className="rv-table">
               <thead>
                 <tr>
-                  <th>{unit === 'month' ? 'Month' : 'Week'}</th>
-                  <th className="num">Hours</th>
-                  <th className="num">Billable</th>
-                  <th className="num">Amount</th>
+                  <th>{unit === 'month' ? t('Month') : t('Week')}</th>
+                  <th className="num">{t('Hours')}</th>
+                  <th className="num">{t('Billable')}</th>
+                  <th className="num">{t('Amount')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -194,18 +206,20 @@ export function ReportsView() {
                             {label}
                             {r.lines.length > 0 && (
                               <span className="count">
-                                {r.lines.length === 1 ? '1 project' : `${r.lines.length} projects`}
+                                {r.lines.length === 1
+                                  ? t('1 project')
+                                  : t('{count} projects', { count: r.lines.length })}
                               </span>
                             )}
                             <button
                               className="rv-open"
-                              title={`Make ${label} the report period`}
+                              title={t('Make {period} the report period', { period: label })}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 openPeriod(r);
                               }}
                             >
-                              Open {unit}
+                              {unit === 'month' ? t('Open month') : t('Open week')}
                               <ArrowRight size={12} />
                             </button>
                           </span>
@@ -218,7 +232,7 @@ export function ReportsView() {
                         (r.lines.length === 0 ? (
                           <tr className="rv-task">
                             <td colSpan={4} className="muted">
-                              No time tracked
+                              {t('No time tracked')}
                             </td>
                           </tr>
                         ) : (
@@ -257,7 +271,7 @@ export function ReportsView() {
 
         <section className="rv-section">
           <div className="rv-toolbar">
-            <h2>By project</h2>
+            <h2>{t('By project')}</h2>
             <span className="spacer" />
             <button
               className="btn sm"
@@ -267,10 +281,10 @@ export function ReportsView() {
               }
             >
               {allExpanded ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
-              {allExpanded ? 'Collapse' : 'Show tasks'}
+              {allExpanded ? t('Collapse') : t('Show tasks')}
             </button>
             <button className="btn sm" disabled={report.lines.length === 0} onClick={copy}>
-              <Copy size={14} /> Copy
+              <Copy size={14} /> {t('Copy')}
             </button>
             <button
               className="btn sm"
@@ -284,16 +298,16 @@ export function ReportsView() {
           </div>
 
           {report.lines.length === 0 ? (
-            <div className="rv-empty">No time tracked in {title}.</div>
+            <div className="rv-empty">{t('No time tracked in {period}.', { period: title })}</div>
           ) : (
             <table className="rv-table" data-testid="report-table">
               <thead>
                 <tr>
-                  <th>Project</th>
-                  <th className="num">Hours</th>
-                  <th className="num">Billable</th>
-                  <th className="num">Rate</th>
-                  <th className="num">Amount</th>
+                  <th>{t('Project')}</th>
+                  <th className="num">{t('Hours')}</th>
+                  <th className="num">{t('Billable')}</th>
+                  <th className="num">{t('Rate')}</th>
+                  <th className="num">{t('Amount')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -307,7 +321,7 @@ export function ReportsView() {
               </tbody>
               <tfoot>
                 <tr>
-                  <td>Total</td>
+                  <td>{t('Total')}</td>
                   <td className="num">{formatHours(report.ms)}</td>
                   <td className="num">{formatHours(report.billableMs)}</td>
                   <td />
@@ -326,13 +340,13 @@ export function ReportsView() {
 
 function entriesLabel(report: Report) {
   const n = report.lines.reduce((sum, l) => sum + l.entries, 0);
-  return n === 1 ? '1 entry' : `${n} entries`;
+  return n === 1 ? t('1 entry') : t('{count} entries', { count: n });
 }
 
 /** Names of the projects switched off in the sidebar (left out of the report). */
 function hiddenNames(hidden: string[], projects: Map<string, { name: string }>): string[] {
   return hidden
-    .map((key) => (key === '' ? 'No project' : projects.get(key)?.name))
+    .map((key) => (key === '' ? t('No project') : projects.get(key)?.name))
     .filter((name): name is string => name !== undefined);
 }
 
@@ -366,19 +380,26 @@ function Notices({ report, hiddenNames: names }: { report: Report; hiddenNames: 
     items.push(
       line.projectId ? (
         <span key={`rate-${line.projectId}`}>
-          <AlertTriangle size={13} /> {hours(line.billableMs)} billable on <b>{line.name}</b>, which
-          has no hourly rate — not in the amount.
+          <AlertTriangle size={13} />{' '}
+          {withNodes(
+            t('{hours} billable on {project}, which has no hourly rate — not in the amount.', {
+              hours: hours(line.billableMs),
+            }),
+            { project: <b>{line.name}</b> },
+          )}
           <button
             className="link"
             onClick={() => openDialog({ kind: 'project', projectId: line.projectId })}
           >
-            Set rate
+            {t('Set rate')}
           </button>
         </span>
       ) : (
         <span key="rate-none">
-          <AlertTriangle size={13} /> {hours(line.billableMs)} billable without a project — not in
-          the amount.
+          <AlertTriangle size={13} />{' '}
+          {t('{hours} billable without a project — not in the amount.', {
+            hours: hours(line.billableMs),
+          })}
         </span>
       ),
     );
@@ -387,22 +408,24 @@ function Notices({ report, hiddenNames: names }: { report: Report; hiddenNames: 
       <span key="missing">
         <AlertTriangle size={13} />
         {report.missingDurations === 1
-          ? '1 entry has no duration yet.'
-          : `${report.missingDurations} entries have no duration yet.`}
+          ? t('1 entry has no duration yet.')
+          : t('{count} entries have no duration yet.', { count: report.missingDurations })}
       </span>,
     );
   if (report.running)
     items.push(
       <span key="running">
-        <TimerIcon size={13} /> A timer is running — counted up to now.
+        <TimerIcon size={13} /> {t('A timer is running — counted up to now.')}
       </span>,
     );
   if (names.length > 0)
     items.push(
       <span key="filter">
-        Leaving out <b>{names.join(', ')}</b> (switched off in the sidebar).
+        {withNodes(t('Leaving out {projects} (switched off in the sidebar).'), {
+          projects: <b>{names.join(language === 'ja' ? '、' : ', ')}</b>,
+        })}
         <button className="link" onClick={showAllProjects}>
-          Show all projects
+          {t('Show all projects')}
         </button>
       </span>,
     );
@@ -440,7 +463,9 @@ function ProjectRows({
             <span className="dot" style={{ background: line.color ?? 'var(--text-4)' }} />
             <span className={line.projectId ? '' : 'muted'}>{line.name}</span>
             <span className="count">
-              {line.tasks.length === 1 ? '1 task' : `${line.tasks.length} tasks`}
+              {line.tasks.length === 1
+                ? t('1 task')
+                : t('{count} tasks', { count: line.tasks.length })}
             </span>
           </span>
         </td>
@@ -456,9 +481,11 @@ function ProjectRows({
                 e.stopPropagation();
                 openDialog({ kind: 'project', projectId: line.projectId });
               }}
-              title="Edit hourly rate"
+              title={t('Edit hourly rate')}
             >
-              {rate === null ? 'Set rate' : `${formatMoney(rate, line.currency ?? 'NOK')}/h`}
+              {rate === null
+                ? t('Set rate')
+                : t('{rate}/h', { rate: formatMoney(rate, line.currency ?? 'NOK') })}
             </button>
           )}
         </td>
@@ -469,7 +496,7 @@ function ProjectRows({
           <tr key={task.description.toLowerCase()} className="rv-task">
             <td>
               <span className={task.description ? '' : 'muted'}>
-                {task.description || 'No description'}
+                {task.description || t('No description')}
               </span>
               {task.entries > 1 && <span className="count">×{task.entries}</span>}
             </td>

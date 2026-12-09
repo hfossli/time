@@ -1,6 +1,7 @@
+import { t } from '../lib/i18n.ts';
 import { X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { formatClock, formatDuration, formatTime, fromDayKey } from '../lib/time.ts';
+import { dateFormat, formatClock, formatDuration, formatTime, fromDayKey } from '../lib/time.ts';
 import type { ResolvedSlot, Slot, SlotColumn } from '../lib/track.ts';
 import { parseTsv, toHtmlTable, toTsv } from '../lib/tsv.ts';
 import { DatePicker } from './DatePicker.tsx';
@@ -17,10 +18,10 @@ export interface CellWrite {
 }
 
 const COLS: { key: SlotColumn; title: string }[] = [
-  { key: 'date', title: 'Date' },
-  { key: 'start', title: 'Start' },
-  { key: 'end', title: 'End' },
-  { key: 'duration', title: 'Duration' },
+  { key: 'date', title: t('Date') },
+  { key: 'start', title: t('Start') },
+  { key: 'end', title: t('End') },
+  { key: 'duration', title: t('Duration') },
 ];
 const LAST = COLS.length - 1;
 
@@ -53,11 +54,7 @@ const cellsIn = (g: Range) => {
   return out;
 };
 const dayLabel = (key: string) =>
-  fromDayKey(key).toLocaleDateString(undefined, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
+  dateFormat({ weekday: 'short', day: 'numeric', month: 'short' }).format(fromDayKey(key));
 
 interface Props {
   rows: SlotRow[];
@@ -123,8 +120,8 @@ export function SlotGrid(props: Props) {
     if (res.error) {
       if (col === 'duration')
         return showErrors
-          ? { text: 'required', kind: 'required' }
-          : { text: 'how long?', kind: 'hint' };
+          ? { text: t('required'), kind: 'required' }
+          : { text: t('how long?'), kind: 'hint' };
       const own = row[col];
       return { text: own === null ? '' : formatClock(own % 1440), kind: '' };
     }
@@ -138,7 +135,9 @@ export function SlotGrid(props: Props) {
           };
     if (col === 'end') {
       if (res.end === null)
-        return running && r === 0 && timed ? { text: 'now', kind: 'hint' } : { text: '', kind: '' };
+        return running && r === 0 && timed
+          ? { text: t('now'), kind: 'hint' }
+          : { text: '', kind: '' };
       const input = fromInput.range || (fromInput.duration && timed);
       return {
         text: formatTime(res.end),
@@ -317,7 +316,7 @@ export function SlotGrid(props: Props) {
       ref={gridRef}
       tabIndex={0}
       role="grid"
-      aria-label="Days"
+      aria-label={t('Days')}
       onKeyDown={onKeyDown}
       data-testid="slot-grid"
     >
@@ -383,7 +382,7 @@ export function SlotGrid(props: Props) {
                     onSubmit={() => {
                       if (commitEdit()) props.onSubmit();
                     }}
-                    label={`${col.title}, ${dayLabel(row.day)}`}
+                    label={t('{column}, {day}', { column: col.title, day: dayLabel(row.day) })}
                   />
                 ) : preview ? (
                   <span className="fill-preview">{editing.value}</span>
@@ -396,7 +395,7 @@ export function SlotGrid(props: Props) {
           {canAddRows && rows.length > 1 ? (
             <button
               className="sg-remove"
-              aria-label={`Remove ${dayLabel(row.day)}`}
+              aria-label={t('Remove {day}', { day: dayLabel(row.day) })}
               onClick={() => props.onRemove([r])}
             >
               <X size={13} />

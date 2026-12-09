@@ -5,7 +5,9 @@
 
 import type { HistoryEvent } from '../../shared/types.ts';
 import { eventDays, moveThrough, movedItems, restoreChange } from '../lib/history.ts';
+import { t } from '../lib/i18n.ts';
 import { monthRange } from '../lib/period.ts';
+import { errorText } from '../lib/serverError.ts';
 import { dateFormat, fromDayKey } from '../lib/time.ts';
 import { type MovedItems, popOut } from '../views/changeAnimations.ts';
 import { api } from './api.ts';
@@ -86,7 +88,7 @@ async function load(): Promise<void> {
     if (id === loads)
       timeMachine.set({
         status: 'error',
-        error: error instanceof Error ? error.message : String(error),
+        error: errorText(error),
       });
   }
 }
@@ -193,25 +195,33 @@ export async function restoreVersion(): Promise<void> {
   pause();
   const when = formatWhen(s.events[s.position - 1].at);
   const ok = await confirmAction({
-    title: 'Restore this version?',
-    message: `Your entries, notes and projects go back to how they were ${when}. The changes after it stay in Changes, and you can undo the restore.`,
-    confirmLabel: 'Restore',
+    title: t('Restore this version?'),
+    message: t(
+      'Your entries, notes and projects go back to how they were {when}. The changes after it stay in Changes, and you can undo the restore.',
+      { when },
+    ),
+    confirmLabel: t('Restore'),
     icon: 'restore',
   });
   if (!ok || timeMachine.get().state !== s.state) return;
   const { change, locked } = restoreChange(getData(), s.state);
   if (Object.values(change).every((list) => list.length === 0)) {
-    toast(`Nothing to restore — ${when} looks the same as now`);
+    toast(t('Nothing to restore — {when} looks the same as now', { when }));
     return;
   }
   showPast(null);
   // The log reloads once the restore is saved (onSaved above) and ends with it.
   timeMachine.set({ status: 'loading', moved: null });
-  commit(change, `Restore version from ${when}`);
+  commit(change, t('Restore version from {when}', { when }));
   toast(
-    locked
-      ? `Restored the version from ${when} — ${locked} locked ${locked === 1 ? 'entry was' : 'entries were'} kept as they are`
-      : `Restored the version from ${when}`,
+    locked === 1
+      ? t('Restored the version from {when} — 1 locked entry was kept as they are', { when })
+      : locked
+        ? t('Restored the version from {when} — {count} locked entries were kept as they are', {
+            when,
+            count: locked,
+          })
+        : t('Restored the version from {when}', { when }),
     { undo: true },
   );
 }

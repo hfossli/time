@@ -1,3 +1,4 @@
+import { locale, t } from '../lib/i18n.ts';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useNow } from '../hooks.ts';
@@ -12,7 +13,8 @@ interface Props {
   onClose: () => void;
 }
 
-const monthName = new Intl.DateTimeFormat(undefined, { month: 'short' });
+const monthName = new Intl.DateTimeFormat(locale, { month: 'short' });
+const yearName = new Intl.DateTimeFormat(locale, { year: 'numeric' });
 /** Months are numbered from year 0, so moving by arrow keys can cross years. */
 const index = (d: Date) => d.getFullYear() * 12 + d.getMonth();
 const ofIndex = (i: number) => new Date(Math.floor(i / 12), i % 12, 1);
@@ -42,16 +44,20 @@ export function MonthPicker({ anchor, value, onSelect, onClose }: Props) {
     <Popover anchor={anchor} onClose={onClose} className="date-picker month-picker">
       <div className="dp-head">
         <span className="dp-title" data-testid="month-picker-year">
-          {year}
+          {yearName.format(new Date(year, 0, 1))}
         </span>
         <button
           className="btn icon sm"
-          aria-label="Previous year"
+          aria-label={t('Previous year')}
           onClick={() => setFocus(focus - 12)}
         >
           <ChevronLeft size={15} />
         </button>
-        <button className="btn icon sm" aria-label="Next year" onClick={() => setFocus(focus + 12)}>
+        <button
+          className="btn icon sm"
+          aria-label={t('Next year')}
+          onClick={() => setFocus(focus + 12)}
+        >
           <ChevronRight size={15} />
         </button>
       </div>
@@ -95,7 +101,7 @@ export function MonthPicker({ anchor, value, onSelect, onClose }: Props) {
       </div>
       <div className="dp-foot">
         <button className="btn sm" onClick={() => pick(current)}>
-          This month
+          {t('This month')}
         </button>
       </div>
     </Popover>

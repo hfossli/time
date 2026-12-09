@@ -1,6 +1,7 @@
 import { History, LockOpen } from 'lucide-react';
 import { answerConfirm, confirmStore } from '../store/confirm.ts';
 import { Modal } from './Modal.tsx';
+import { t } from '../lib/i18n.ts';
 
 export function ConfirmDialog() {
   const request = confirmStore.use((s) => s.request);
@@ -17,7 +18,7 @@ export function ConfirmDialog() {
       <div className="dialog-foot">
         <span className="spacer" />
         <button className="btn" onClick={() => answerConfirm(false)}>
-          Cancel
+          {t('Cancel')}
         </button>
         <button className="btn primary" autoFocus onClick={() => answerConfirm(true)}>
           {request.confirmLabel}

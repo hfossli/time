@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n.ts';
 import {
   CalendarDays,
   Check,
@@ -22,6 +23,7 @@ import { localeDateOrder } from '../lib/parse.ts';
 import { NOTE_PREFIX, parseQuick, stripTokens, type Token, tokensOnly } from '../lib/quick.ts';
 import {
   addDays,
+  dateFormat,
   dayKey,
   formatClock,
   formatDuration,
@@ -54,11 +56,24 @@ import { ProjectPicker } from './ProjectPicker.tsx';
 const dateOrder = localeDateOrder();
 
 const dayLabel = (key: string) =>
-  fromDayKey(key).toLocaleDateString(undefined, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
+  dateFormat({ weekday: 'short', day: 'numeric', month: 'short' }).format(fromDayKey(key));
+
+/** What the days grid couldn't work out (src/lib/track.ts), in the app's Language. */
+const SLOT_ERRORS: Record<string, string> = {
+  'How long? Type a duration like 8 or 7.5h': t('How long? Type a duration like 8 or 7.5h'),
+  'Add an end time or a duration': t('Add an end time or a duration'),
+  'Add a start time or a duration': t('Add a start time or a duration'),
+};
+const slotError = (error: string) => SLOT_ERRORS[error] ?? error;
+
+/** "Mon 2 Dec: couldn't read “x” as a date", per kind of value (src/lib/track.ts `applySlotCell`). */
+function cellError(day: string, text: string, kind: string): string {
+  const vars = { day: dayLabel(day), text };
+  if (kind === 'a date') return t("{day}: couldn't read “{text}” as a date", vars);
+  if (kind === 'a time') return t("{day}: couldn't read “{text}” as a time", vars);
+  if (kind === 'a duration') return t("{day}: couldn't read “{text}” as a duration", vars);
+  return `${vars.day}: couldn't read “${text}” as ${kind}`;
+}
 
 function initialSlots(init: TrackInit): SlotRow[] {
   const row = (
@@ -233,7 +248,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
         entries: [],
         noteDays: days,
         noteTime: editing ? null : noteTime,
-        label: noteText.trim().split('\n')[0] || 'New note',
+        label: noteText.trim().split('\n')[0] || t('New note'),
         color: null,
         replaces: editingNote?.id ?? null,
       };
@@ -258,7 +273,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
       entries,
       noteDays: [],
       noteTime: null,
-      label: description.trim() || project?.name || 'New entry',
+      label: description.trim() || project?.name || t('New entry'),
       color: project?.color ?? null,
       replaces: editing?.id ?? null,
     };
@@ -360,10 +375,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
         now: Date.now(),
         clear: blanks === 'clear',
       });
-      if ('error' in result)
-        errors.push(
-          `${dayLabel(rows[w.row].day)}: couldn't read “${w.text.trim()}” as ${result.error}`,
-        );
+      if ('error' in result) errors.push(cellError(rows[w.row].day, w.text.trim(), result.error));
       else rows[w.row] = result.row;
     }
     setSlots(rows);
@@ -389,23 +401,32 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
   const saveEntryMode = () => {
     if (readOnly) return closeDialog();
     const problem = resolved.find((r) => r.error);
-    if (problem) return fail(problem.error!);
+    if (problem) return fail(slotError(problem.error!));
     const fields = { description: description.trim(), projectId, billable, locked: base.locked };
     if (editing) {
       const [r] = resolved;
       saveEntry(
         { ...editing, ...fields, day: r.day, start: r.start, end: r.end, duration: r.duration },
-        'Edit entry',
+        t('Edit entry'),
       );
     } else {
       const created = resolved.map((r) =>
         draftEntry({ ...fields, day: r.day, start: r.start, end: r.end, duration: r.duration }),
       );
-      saveEntries(created, created.length > 1 ? `Track ${created.length} days` : 'Create entry');
+      saveEntries(
+        created,
+        created.length > 1 ? t('Track {count} days', { count: created.length }) : t('Create entry'),
+      );
       remember({ description: fields.description, projectId, billable });
       if (created.length > 1) {
         const total = created.reduce((sum, e) => sum + e.duration, 0);
-        toast(`Tracked ${formatDuration(total)} on ${created.length} days`, { undo: true });
+        toast(
+          t('Tracked {duration} on {count} days', {
+            duration: formatDuration(total),
+            count: created.length,
+          }),
+          { undo: true },
+        );
       }
     }
     closeDialog();
@@ -414,11 +435,11 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
   const saveNoteMode = () => {
     const value = noteText.trim();
     if (editing && noteTarget === 'entry') {
-      updateEntry(editing.id, { note: value }, value ? 'Edit note' : 'Remove note');
+      updateEntry(editing.id, { note: value }, value ? t('Edit note') : t('Remove note'));
       return closeDialog();
     }
     if (!value) {
-      if (!editingNote) return fail('Write something first');
+      if (!editingNote) return fail(t('Write something first'));
       deleteNote(editingNote.id);
       return closeDialog();
     }
@@ -445,27 +466,27 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
   useEffect(() => {
     if (saveTick > 0) saveRef.current();
   }, [saveTick]);
-  const requestSave = () => setSaveTick((t) => t + 1);
+  const requestSave = () => setSaveTick((n) => n + 1);
 
   const primaryLabel =
     mode === 'note'
       ? editingNote || (editing && noteTarget === 'entry' && editing.note)
-        ? 'Save note'
-        : 'Create note'
+        ? t('Save note')
+        : t('Create note')
       : editing
-        ? 'Save'
+        ? t('Save')
         : slots.length > 1
-          ? `Create ${slots.length} entries`
-          : 'Create entry';
+          ? t('Create {count} entries', { count: slots.length })
+          : t('Create entry');
 
   const title =
     mode === 'note'
-      ? 'Private note'
+      ? t('Private note')
       : editing
         ? running
-          ? 'Running timer'
-          : 'Time entry'
-        : 'New time entry';
+          ? t('Running timer')
+          : t('Time entry')
+        : t('New time entry');
 
   /** Entry mode deletes the entry; note mode deletes an existing note (day note, or the entry's note). */
   const deletable =
@@ -495,7 +516,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
           {editing && mode === 'entry' && (
             <>
               <IconButton
-                label="Duplicate"
+                label={t('Duplicate')}
                 onClick={() => {
                   saveEntry(
                     {
@@ -504,7 +525,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
                       end: editing.end ?? Date.now(),
                       createdAt: Date.now(),
                     },
-                    'Duplicate entry',
+                    t('Duplicate entry'),
                   );
                   closeDialog();
                 }}
@@ -515,19 +536,19 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
           )}
           {deletable && (
             <IconButton
-              label={mode === 'note' ? 'Delete note' : 'Delete entry'}
+              label={mode === 'note' ? t('Delete note') : t('Delete entry')}
               danger
               onClick={() => {
                 if (editingNote) deleteNote(editingNote.id);
                 else if (editing && mode === 'entry') deleteEntries([editing.id]);
-                else if (editing) updateEntry(editing.id, { note: '' }, 'Remove note');
+                else if (editing) updateEntry(editing.id, { note: '' }, t('Remove note'));
                 closeDialog();
               }}
             >
               <Trash2 size={14} />
             </IconButton>
           )}
-          <IconButton label="Close" onClick={closeDialog}>
+          <IconButton label={t('Close')} onClick={closeDialog}>
             <X size={15} />
           </IconButton>
         </div>
@@ -545,10 +566,12 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
             />
             <div className="track-hint">
               {readOnly
-                ? 'This entry is locked — switch off “Locked” to make changes.'
+                ? t('This entry is locked — switch off “Locked” to make changes.')
                 : text
                   ? '\u00a0'
-                  : 'Type a duration — add a project (“Huma 8”), a time range (“9-17”) or start with “Note:”'}
+                  : t(
+                      'Type a duration — add a project (“Huma 8”), a time range (“9-17”) or start with “Note:”',
+                    )}
             </div>
 
             <div className="track-pills">
@@ -565,14 +588,14 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
                     className={`dot ${project ? '' : 'none'}`}
                     style={{ '--c': project?.color } as React.CSSProperties}
                   />
-                  {project?.name ?? 'No project'}
+                  {project?.name ?? t('No project')}
                 </Pill>
 
                 {pillEditor === 'duration' ? (
                   <PillInput
                     icon={<Clock size={13} />}
                     initial={duration !== null ? formatDuration(duration, 'short') : ''}
-                    placeholder="e.g. 7.5h"
+                    placeholder={t('e.g. 7.5h')}
                     onDone={(v) => {
                       setPillEditor(null);
                       if (v !== null) commitDuration(v);
@@ -589,10 +612,10 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
                   >
                     <Clock size={13} />
                     {durations.some((d) => d === null)
-                      ? 'How long?'
+                      ? t('How long?')
                       : sameDuration
                         ? formatDuration(durations[0]!, running ? 'clockSeconds' : 'short')
-                        : 'Mixed'}
+                        : t('Mixed')}
                     {slots.length > 1 && sameDuration && (
                       <span className="pill-meta">× {slots.length}</span>
                     )}
@@ -603,7 +626,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
                   <PillInput
                     icon={<Text size={13} />}
                     initial={description}
-                    placeholder="What did you work on?"
+                    placeholder={t('What did you work on?')}
                     wide
                     onDone={(v) => {
                       setPillEditor(null);
@@ -621,13 +644,13 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
                   >
                     <Text size={13} />
                     <span className={`pill-text ${description ? '' : 'muted'}`}>
-                      {description || 'No description'}
+                      {description || t('No description')}
                     </span>
                     {remembered.description && parsed.description === '' && (
                       <span
                         className="pill-clear"
                         role="button"
-                        aria-label="Clear description"
+                        aria-label={t('Clear description')}
                         onClick={(e) => {
                           e.stopPropagation();
                           commitDescription('');
@@ -648,13 +671,13 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
                   pressed={billable}
                 >
                   <CircleDollarSign size={13} />
-                  {billable ? 'Billable' : 'Not billable'}
+                  {billable ? t('Billable') : t('Not billable')}
                 </Pill>
 
                 {editing?.note && (
                   <Pill onClick={toggleNoteMode} testId="pill-note">
                     <StickyNote size={12} />
-                    Private note
+                    {t('Private note')}
                   </Pill>
                 )}
               </fieldset>
@@ -666,7 +689,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
                 disabled={running}
               >
                 {base.locked ? <Lock size={13} /> : <LockOpen size={13} />}
-                {base.locked ? 'Locked' : 'Not locked'}
+                {base.locked ? t('Locked') : t('Not locked')}
               </Pill>
             </div>
 
@@ -686,7 +709,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
               />
               {!editing && (
                 <button className="btn sm add-day" onClick={addDay}>
-                  <Plus size={13} /> Add day
+                  <Plus size={13} /> {t('Add day')}
                 </button>
               )}
             </div>
@@ -697,7 +720,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
             <textarea
               ref={noteRef}
               className="note-input"
-              placeholder="Private note — only you can see it"
+              placeholder={t('Private note — only you can see it')}
               value={noteText}
               rows={1}
               onKeyDown={(e) => {
@@ -719,18 +742,18 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
                 setNoteText(noteText.trim() === '' ? e.target.value.trimStart() : e.target.value);
                 setError(null);
               }}
-              aria-label="Private note"
+              aria-label={t('Private note')}
             />
-            <div className="track-hint">Enter to save · Shift+Enter for a new line</div>
+            <div className="track-hint">{t('Enter to save · Shift+Enter for a new line')}</div>
             {editing ? (
               <div className="note-target">
-                <span>Attach to</span>
-                <div className="seg" role="group" aria-label="Attach note to">
+                <span>{t('Attach to')}</span>
+                <div className="seg" role="group" aria-label={t('Attach note to')}>
                   <button
                     aria-pressed={noteTarget === 'entry'}
                     onClick={() => setNoteTarget('entry')}
                   >
-                    This entry
+                    {t('This entry')}
                   </button>
                   <button
                     aria-pressed={noteTarget === 'days'}
@@ -754,7 +777,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
                     <span className="spacer" />
                     {slots.length > 1 && (
                       <IconButton
-                        label={`Remove ${dayLabel(slot.day)}`}
+                        label={t('Remove {day}', { day: dayLabel(slot.day) })}
                         onClick={() => setSlots(slots.filter((s) => s !== slot))}
                       >
                         <X size={13} />
@@ -763,7 +786,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
                   </div>
                 ))}
                 <button className="btn sm add-day" onClick={addDay}>
-                  <Plus size={13} /> Add day
+                  <Plus size={13} /> {t('Add day')}
                 </button>
               </div>
             )}
@@ -778,11 +801,11 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
             onClick={toggleNoteMode}
           >
             <StickyNote size={13} />
-            Private note
+            {t('Private note')}
           </button>
           <span className="spacer" />
           <button className="btn" onClick={closeDialog}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button className="btn primary" onClick={save}>
             {primaryLabel}
@@ -840,22 +863,22 @@ function QuickInput({
 
   const parts: ReactNode[] = [];
   let at = 0;
-  for (const t of tokens) {
-    if (t.start > at) parts.push(value.slice(at, t.start));
+  for (const tok of tokens) {
+    if (tok.start > at) parts.push(value.slice(at, tok.start));
     const style =
-      t.kind === 'project' && projectColor
+      tok.kind === 'project' && projectColor
         ? ({ '--c': projectColor } as React.CSSProperties)
         : undefined;
     parts.push(
       <mark
-        key={`${t.kind}-${value.slice(t.start, t.end)}`}
-        className={`tok tok-${t.kind}`}
+        key={`${tok.kind}-${value.slice(tok.start, tok.end)}`}
+        className={`tok tok-${tok.kind}`}
         style={style}
       >
-        {value.slice(t.start, t.end)}
+        {value.slice(tok.start, tok.end)}
       </mark>,
     );
-    at = t.end;
+    at = tok.end;
   }
   parts.push(value.slice(at));
 
@@ -869,9 +892,9 @@ function QuickInput({
         ref={inputRef}
         className="quick-input"
         value={value}
-        placeholder={disabled ? 'Locked' : '8 hours'}
+        placeholder={disabled ? t('Locked') : t('8 hours')}
         disabled={disabled}
-        aria-label="Quick entry"
+        aria-label={t('Quick entry')}
         autoComplete="off"
         spellCheck={false}
         onChange={(e) => onChange(e.target.value)}
@@ -922,7 +945,7 @@ function Pill({
       aria-pressed={pressed}
       data-testid={testId}
       data-parsed={parsed ? 'true' : undefined}
-      title={remembered ? 'Remembered from your last entry' : undefined}
+      title={remembered ? t('Remembered from your last entry') : undefined}
     >
       {remembered && <History size={12} className="pill-memory" />}
       {children}
@@ -988,7 +1011,7 @@ function DayField({
         type="button"
         className={`slot-day ${disabled ? 'disabled' : ''}`}
         disabled={disabled}
-        aria-label={`Date: ${dayLabel(day)}`}
+        aria-label={t('Date: {day}', { day: dayLabel(day) })}
         onClick={(e) => setAnchor(e.currentTarget)}
       >
         <CalendarDays size={13} />
@@ -1056,9 +1079,9 @@ function NoteTimeField({
       <Clock size={13} />
       <input
         className="input"
-        aria-label="Time of day"
+        aria-label={t('Time of day')}
         data-testid="note-time"
-        placeholder="All day — or a time, like 9-11"
+        placeholder={t('All day — or a time, like 9-11')}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
@@ -1073,10 +1096,12 @@ function NoteTimeField({
           }
         }}
       />
-      <span className="note-time-hint">{time ? (each ? 'on each day' : '') : 'the whole day'}</span>
+      <span className="note-time-hint">
+        {time ? (each ? t('on each day') : '') : t('the whole day')}
+      </span>
       {time && (
         <button className="btn sm" onClick={() => onChange(null)}>
-          All day
+          {t('All day')}
         </button>
       )}
     </div>

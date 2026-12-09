@@ -16,7 +16,9 @@ import {
   type Snapshot,
 } from '../../shared/types.ts';
 import { isRunning, normalizeEntry, type RunningEntry } from '../lib/entry.ts';
+import { t } from '../lib/i18n.ts';
 import { defaultCurrency } from '../lib/money.ts';
+import { errorText } from '../lib/serverError.ts';
 import { dayKey } from '../lib/time.ts';
 import { api } from './api.ts';
 import { blockedByPast, past } from './past.ts';
@@ -68,9 +70,7 @@ queryClient.setMutationDefaults(CHANGE, {
   onError: (error) => {
     undoStack.length = 0;
     redoStack.length = 0;
-    toast(`Couldn't save: ${error instanceof Error ? error.message : String(error)}`, {
-      tone: 'error',
-    });
+    toast(t("Couldn't save: {message}", { message: errorText(error) }), { tone: 'error' });
   },
   onSettled: () => {
     // Refetch once the last queued change is done (this one still counts as pending here).
@@ -208,7 +208,7 @@ function perform(input: Change, label: string): Change {
 export function commit(change: Change, label: string, options: { undoable?: boolean } = {}): void {
   if (isEmpty(change) || blockedByPast()) return;
   if (!queryClient.getQueryData(snapshotQuery.queryKey)) {
-    toast('Still loading — try again in a moment', { tone: 'error' });
+    toast(t('Still loading — try again in a moment'), { tone: 'error' });
     return;
   }
   const before = getData();
@@ -234,7 +234,10 @@ export function undo(): string | null {
   if (undoStack.length && blockedByPast()) return null;
   const item = undoStack.pop();
   if (!item) return null;
-  redoStack.push({ label: item.label, change: perform(item.change, `Undo ${item.label}`) });
+  redoStack.push({
+    label: item.label,
+    change: perform(item.change, t('Undo {label}', { label: item.label })),
+  });
   return item.label;
 }
 
@@ -242,7 +245,10 @@ export function redo(): string | null {
   if (redoStack.length && blockedByPast()) return null;
   const item = redoStack.pop();
   if (!item) return null;
-  undoStack.push({ label: item.label, change: perform(item.change, `Redo ${item.label}`) });
+  undoStack.push({
+    label: item.label,
+    change: perform(item.change, t('Redo {label}', { label: item.label })),
+  });
   return item.label;
 }
 
@@ -280,7 +286,8 @@ export function saveEntries(input: Entry[], label: string): void {
     const old = stored.get(e.id);
     return !(old?.locked && e.locked);
   });
-  if (entries.length < input.length) toast('Locked entries can’t be changed — unlock them first');
+  if (entries.length < input.length)
+    toast(t('Locked entries can’t be changed — unlock them first'));
   if (entries.length === 0) return;
   const upsertEntries: Entry[] = [];
   const running = runningEntry();
@@ -291,23 +298,37 @@ export function saveEntries(input: Entry[], label: string): void {
   commit({ upsertEntries }, label);
 }
 
-export function saveEntry(entry: Entry, label = 'Save entry'): void {
-  saveEntries([entry], getData().entries.has(entry.id) ? label : 'Create entry');
+export function saveEntry(entry: Entry, label = t('Save entry')): void {
+  saveEntries([entry], getData().entries.has(entry.id) ? label : t('Create entry'));
 }
 
-export function updateEntry(id: string, patch: Partial<Entry>, label = 'Edit entry'): void {
+export function updateEntry(id: string, patch: Partial<Entry>, label = t('Edit entry')): void {
   const entry = getData().entries.get(id);
   if (entry) saveEntry({ ...entry, ...patch }, label);
 }
 
-/** "entry", "3 entries", "2 entries and 1 note" … */
+/** "entry", "3 entries", "2 entries and 1 note" … (in Japanese 記録, 3件の記録, 2件の記録と1件のメモ). */
 export function describeItems(entries: number, notes: number): string {
-  const part = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
-  const parts = [
-    entries ? part(entries, entries + notes > 1 ? '1 entry' : 'entry', 'entries') : '',
-    notes ? part(notes, entries + notes > 1 ? '1 note' : 'note', 'notes') : '',
-  ];
-  return parts.filter(Boolean).join(' and ');
+  const both = entries + notes > 1;
+  const entryPart =
+    entries === 1
+      ? both
+        ? t('1 entry')
+        : t('entry')
+      : entries
+        ? t('{count} entries', { count: entries })
+        : '';
+  const notePart =
+    notes === 1
+      ? both
+        ? t('1 note')
+        : t('note')
+      : notes
+        ? t('{count} notes', { count: notes })
+        : '';
+  return entryPart && notePart
+    ? t('{entries} and {notes}', { entries: entryPart, notes: notePart })
+    : entryPart || notePart;
 }
 
 /** Deletes entries and notes in one undoable change. Locked entries are kept. */
@@ -315,11 +336,16 @@ export function deleteItems(entryIds: string[], noteIds: string[] = []): void {
   const entries = getData().entries;
   const deletable = entryIds.filter((id) => !entries.get(id)?.locked);
   const kept = entryIds.length - deletable.length;
-  if (kept > 0) toast(`${describeItems(kept, 0)} ${kept === 1 ? 'is' : 'are'} locked — kept`);
+  if (kept > 0) {
+    const what = describeItems(kept, 0);
+    toast(
+      kept === 1 ? t('{what} is locked — kept', { what }) : t('{what} are locked — kept', { what }),
+    );
+  }
   if (deletable.length + noteIds.length === 0) return;
   const what = describeItems(deletable.length, noteIds.length);
-  commit({ deleteEntries: deletable, deleteNotes: noteIds }, `Delete ${what}`);
-  toast(`${what[0].toUpperCase()}${what.slice(1)} deleted`, { undo: true });
+  commit({ deleteEntries: deletable, deleteNotes: noteIds }, t('Delete {what}', { what }));
+  toast(t('{What} deleted', { What: `${what[0].toUpperCase()}${what.slice(1)}` }), { undo: true });
 }
 
 export function deleteEntries(ids: string[]): void {
@@ -340,12 +366,12 @@ export function createProject(
     archived: false,
     createdAt: Date.now(),
   };
-  commit({ upsertProjects: [project] }, 'Create project');
+  commit({ upsertProjects: [project] }, t('Create project'));
   return project;
 }
 
 export function updateProject(project: Project): void {
-  commit({ upsertProjects: [project] }, 'Edit project');
+  commit({ upsertProjects: [project] }, t('Edit project'));
 }
 
 export function deleteProject(id: string): void {
@@ -353,14 +379,18 @@ export function deleteProject(id: string): void {
   const locked = entries.filter((e) => e.locked).length;
   if (locked > 0) {
     toast(
-      `This project has ${describeItems(locked, 0).replace('entry', '1 entry')} that ${locked === 1 ? 'is' : 'are'} locked — unlock them first`,
+      locked === 1
+        ? t('This project has 1 entry that is locked — unlock them first')
+        : t('This project has {count} entries that are locked — unlock them first', {
+            count: locked,
+          }),
       { tone: 'error' },
     );
     return;
   }
   const affected = entries.map((e) => ({ ...e, projectId: null }));
-  commit({ upsertEntries: affected, deleteProjects: [id] }, 'Delete project');
-  toast('Project deleted', { undo: true });
+  commit({ upsertEntries: affected, deleteProjects: [id] }, t('Delete project'));
+  toast(t('Project deleted'), { undo: true });
 }
 
 export function projectByName(name: string): Project | undefined {
@@ -374,7 +404,7 @@ export function saveNote(note: Note): void {
   const days = [...new Set(note.days)].sort();
   commit(
     { upsertNotes: [{ ...note, days, updatedAt: Date.now() }] },
-    exists ? 'Edit note' : 'Add note',
+    exists ? t('Edit note') : t('Add note'),
   );
 }
 

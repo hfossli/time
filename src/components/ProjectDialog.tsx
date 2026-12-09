@@ -11,6 +11,7 @@ import {
 } from '../store/data.ts';
 import { closeDialog } from '../store/ui.ts';
 import { Modal } from './Modal.tsx';
+import { t } from '../lib/i18n.ts';
 
 export function ProjectDialog({ projectId }: { projectId: string | null }) {
   const projects = useData((s) => s.projects);
@@ -28,26 +29,26 @@ export function ProjectDialog({ projectId }: { projectId: string | null }) {
 
   const save = () => {
     const trimmed = name.trim();
-    if (!trimmed) return setError('Give the project a name');
+    if (!trimmed) return setError(t('Give the project a name'));
     const clash = projectByName(trimmed);
     if (clash && clash.id !== existing?.id)
-      return setError('A project with that name already exists');
+      return setError(t('A project with that name already exists'));
     const rate = parseRate(rateText);
-    if (rate === undefined) return setError('The hourly rate should be a number, like 1250');
+    if (rate === undefined) return setError(t('The hourly rate should be a number, like 1250'));
     if (existing) updateProject({ ...existing, name: trimmed, color, rate, currency });
     else createProject(trimmed, { color, rate, currency });
     closeDialog();
   };
 
   return (
-    <Modal onClose={closeDialog} narrow label={existing ? 'Edit project' : 'New project'}>
+    <Modal onClose={closeDialog} narrow label={existing ? t('Edit project') : t('New project')}>
       <div className="dialog-head">
         <span className="crumb">
           <FolderKanban size={12} />
-          {existing ? 'Edit project' : 'New project'}
+          {existing ? t('Edit project') : t('New project')}
         </span>
         <span className="spacer" />
-        <button className="btn icon sm" onClick={closeDialog} aria-label="Close">
+        <button className="btn icon sm" onClick={closeDialog} aria-label={t('Close')}>
           <X size={15} />
         </button>
       </div>
@@ -61,13 +62,13 @@ export function ProjectDialog({ projectId }: { projectId: string | null }) {
           <input
             className="dialog-title-input"
             autoFocus
-            placeholder="Project name"
+            placeholder={t('Project name')}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            aria-label="Project name"
+            aria-label={t('Project name')}
           />
           <div className="field-row" style={{ marginTop: 12 }}>
-            <label>Color</label>
+            <label>{t('Color')}</label>
             <div className="swatches">
               {PROJECT_COLORS.map((c) => (
                 <button
@@ -85,13 +86,13 @@ export function ProjectDialog({ projectId }: { projectId: string | null }) {
             </div>
           </div>
           <div className="field-row">
-            <label htmlFor="project-rate">Hourly rate</label>
+            <label htmlFor="project-rate">{t('Hourly rate')}</label>
             <div className="rate-field">
               <input
                 id="project-rate"
                 className="input"
                 inputMode="decimal"
-                placeholder="No rate"
+                placeholder={t('No rate')}
                 value={rateText}
                 onChange={(e) => setRateText(e.target.value)}
                 aria-describedby="project-rate-hint"
@@ -100,7 +101,7 @@ export function ProjectDialog({ projectId }: { projectId: string | null }) {
                 className="input"
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                aria-label="Currency"
+                aria-label={t('Currency')}
               >
                 {currencies.map((c) => (
                   <option key={c} value={c}>
@@ -108,10 +109,10 @@ export function ProjectDialog({ projectId }: { projectId: string | null }) {
                   </option>
                 ))}
               </select>
-              <span className="per">per hour</span>
+              <span className="per">{t('per hour')}</span>
             </div>
             <span className="field-hint" id="project-rate-hint">
-              Billable time × rate gives the amount in Reports.
+              {t('Billable time × rate gives the amount in Reports.')}
             </span>
           </div>
           {error && <div className="dialog-error">{error}</div>}
@@ -127,15 +128,15 @@ export function ProjectDialog({ projectId }: { projectId: string | null }) {
               }}
             >
               <Trash2 size={14} />
-              Delete
+              {t('Delete')}
             </button>
           )}
           <span className="spacer" />
           <button type="button" className="btn" onClick={closeDialog}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button type="submit" className="btn primary">
-            {existing ? 'Save' : 'Create project'}
+            {existing ? t('Save') : t('Create project')}
           </button>
         </div>
       </form>
