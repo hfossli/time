@@ -38,7 +38,9 @@ describe('i18n', () => {
 describe('the Japanese dictionary', () => {
   it('has every text the app passes to t()', async () => {
     const { readFileSync, globSync } = await import('node:fs');
-    const files = globSync('src/**/*.{ts,tsx}').filter((f) => !f.endsWith('.test.ts'));
+    const files = globSync('src/**/*.{ts,tsx}').filter(
+      (f) => !f.endsWith('.test.ts') && !f.endsWith('lib/i18n.ts'),
+    );
     const missing: string[] = [];
     for (const file of files) {
       const source = readFileSync(file, 'utf8');

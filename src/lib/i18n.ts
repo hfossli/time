@@ -42,9 +42,7 @@ export type Vars = Record<string, string | number>;
 /** Fills `{name}` placeholders. */
 export function fill(text: string, vars?: Vars): string {
   if (!vars) return text;
-  return text.replace(/\{(\w+)\}/g, (m, name: string) =>
-    name in vars ? String(vars[name]) : m,
-  );
+  return text.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m));
 }
 
 /** `text` in `dictionary` (or as is), with its placeholders filled. */

@@ -515,9 +515,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
                   title="Track time on this day — drag across days to track several"
                   data-day={dayKey(d)}
                 >
-                  <span className="wd">
-                    {d.toLocaleDateString(locale, { weekday: 'short' })}
-                  </span>
+                  <span className="wd">{d.toLocaleDateString(locale, { weekday: 'short' })}</span>
                   <span className="tg-daynum">{d.getDate()}</span>
                   <span className="total">
                     {total ? formatDuration(total) : <span className="add">+ Track</span>}
