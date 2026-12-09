@@ -141,14 +141,28 @@ export function edgeSpeed(x: number, left: number, right: number, edge = 24): nu
   return out === 0 ? 0 : Math.sign(out) * Math.min(40, 3 + Math.abs(out) / 2);
 }
 
-/** ISO 8601 week number of the week that starts on `weekStart` (its Thursday decides the year). */
-export function weekNumber(weekStart: Date): number {
+/** The ISO 8601 week of the week that starts on `weekStart`: its Thursday decides the year. */
+function isoWeek(weekStart: Date): { week: number; year: number } {
   const thursday = addDays(weekStart, 3);
   const d = new Date(Date.UTC(thursday.getFullYear(), thursday.getMonth(), thursday.getDate()));
   const dayNum = d.getUTCDay() || 7;
   d.setUTCDate(d.getUTCDate() + 4 - dayNum);
   const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  return Math.ceil(((d.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+  const week = Math.ceil(((d.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+  return { week, year: d.getUTCFullYear() };
+}
+
+/** ISO 8601 week number of the week that starts on `weekStart` (its Thursday decides the year). */
+export function weekNumber(weekStart: Date): number {
+  return isoWeek(weekStart).week;
+}
+
+/**
+ * The year a week number belongs to, which isn't always the year its last day is in: the week of
+ * 28 Dec 2026 – 3 Jan 2027 is week 53 of 2026.
+ */
+export function weekYear(weekStart: Date): number {
+  return isoWeek(weekStart).year;
 }
 
 export interface Week extends DayRange {

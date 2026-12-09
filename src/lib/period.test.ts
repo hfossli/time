@@ -12,8 +12,10 @@ import {
   quarterRange,
   shiftRange,
   spanRanges,
+  weekNumber,
   weekRange,
   weeksOfYear,
+  weekYear,
   yearRange,
 } from './period.ts';
 
@@ -145,5 +147,16 @@ describe('periods', () => {
     expect(periodLabel({ from: '2026-12-07', to: '2026-12-13' }, 'week', MON, GB)).toBe(
       'Week 50 · 7–13 Dec',
     );
+  });
+});
+
+describe('week numbers', () => {
+  it('belong to the year of their Thursday, not of their last day', () => {
+    const lastOf2026 = new Date(2026, 11, 28); // Mon 28 Dec 2026 – Sun 3 Jan 2027
+    expect([weekNumber(lastOf2026), weekYear(lastOf2026)]).toEqual([53, 2026]);
+    const firstOf2026 = new Date(2025, 11, 29); // Mon 29 Dec 2025 – Sun 4 Jan 2026
+    expect([weekNumber(firstOf2026), weekYear(firstOf2026)]).toEqual([1, 2026]);
+    const mid = new Date(2026, 11, 7);
+    expect([weekNumber(mid), weekYear(mid)]).toEqual([50, 2026]);
   });
 });
