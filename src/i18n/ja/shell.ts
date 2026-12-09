@@ -190,4 +190,14 @@ export const shell: Dictionary = {
     'クリックで切り替え — 上下にドラッグで他の行も同様に',
   'Private note: {note}': 'メモ：{note}',
   'Edit date': '日付を編集',
+  // The table's footer and cells.
+  '{count} entry': '{count}件の記録',
+  'Total {duration}': '合計 {duration}',
+  '{count} without a duration': '{count}件は時間が未入力',
+  '{enter} fills {count} cells': '{enter} で{count}個のセルに入力',
+  '{count} row selected': '{count}行を選択中',
+  '{count} rows selected': '{count}行を選択中',
+  'Sum {duration}': '合計 {duration}',
+  required: '必須',
+  running: '実行中',
 };

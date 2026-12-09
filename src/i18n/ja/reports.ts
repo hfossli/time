@@ -36,7 +36,6 @@ export const reports: Dictionary = {
   'By project': 'プロジェクト別',
   'Break down by': '内訳の単位',
   '1 project': 'プロジェクト1件',
-  '{count} projects': 'プロジェクト{count}件',
   'Make {period} the report period': '{period}をレポートの期間にする',
   'Open month': '月を開く',
   'Open week': '週を開く',
@@ -79,7 +78,6 @@ export const reports: Dictionary = {
   'Click to report on this month': 'クリックでこの月のレポートを表示',
   '{weekday} {day}': '{day}({weekday})',
   'W{week}': '{week}週',
-  Columns: '集計単位',
   '{period}: {hours}, {billable} billable. {projects}':
     '{period}：{hours}、請求対象 {billable}。{projects}',
 

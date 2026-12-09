@@ -23,7 +23,6 @@ export const calendar: Dictionary = {
     'この日の時間を記録 — 複数の日をドラッグしてまとめて記録',
   '+ Track': '+ 記録',
   'no time': '時刻なし',
-  'how long?': '何時間？',
   '{entry} · no time of day': '{entry} · 時刻なし',
   now: '現在',
   Calendar: 'カレンダー',

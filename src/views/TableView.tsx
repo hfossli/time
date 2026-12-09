@@ -28,6 +28,7 @@ import type { Entry, Project } from '../../shared/types.ts';
 import { entryMenu, setLocked } from '../actions.ts';
 import { DatePicker } from '../components/DatePicker.tsx';
 import { Popover } from '../components/Popover.tsx';
+import { withNodes } from '../components/withNodes.tsx';
 import { modKey, useElementSize, useEntriesIn, useNow } from '../hooks.ts';
 import { soleProject } from '../lib/filter.ts';
 import { localeDateOrder } from '../lib/parse.ts';
@@ -1084,28 +1085,40 @@ export function TableView() {
 
       <div className="tv-footer">
         <span>
-          <strong>{rows.length}</strong> {rows.length === 1 ? 'entry' : 'entries'}
+          {withNodes(rows.length === 1 ? t('{count} entry') : t('{count} entries'), {
+            count: <strong>{rows.length}</strong>,
+          })}
         </span>
         <span>
-          Total <strong>{formatDuration(totalMs)}</strong>
+          {withNodes(t('Total {duration}'), {
+            duration: <strong>{formatDuration(totalMs)}</strong>,
+          })}
         </span>
         {missingDurations > 0 && (
           <span className="tv-warn" data-testid="missing-durations">
-            {missingDurations} without a duration
+            {t('{count} without a duration', { count: missingDurations })}
           </span>
         )}
         <span className="spacer" />
         {editing?.fill && (
           <span className="tv-fill-hint">
-            <span className="kbd">↵</span> fills {fillCells(editing.fill)} cells
+            {withNodes(t('{enter} fills {count} cells'), {
+              enter: <span className="kbd">↵</span>,
+              count: fillCells(editing.fill),
+            })}
           </span>
         )}
         {!editing && selectedStats && selectedStats.count > 1 && (
           <span data-testid="selection-stats">
-            {selectedStats.rows} rows selected
+            {selectedStats.rows === 1
+              ? t('{count} row selected', { count: selectedStats.rows })
+              : t('{count} rows selected', { count: selectedStats.rows })}
             {selectedStats.sum !== null && (
               <>
-                {' · '}Sum <strong>{formatDuration(selectedStats.sum)}</strong>
+                {' · '}
+                {withNodes(t('Sum {duration}'), {
+                  duration: <strong>{formatDuration(selectedStats.sum)}</strong>,
+                })}
               </>
             )}
           </span>
@@ -1163,10 +1176,10 @@ function CellContent({
         </>
       );
     case 'duration':
-      if (isMissingDuration(entry)) return <span className="required">required</span>;
+      if (isMissingDuration(entry)) return <span className="required">{t('required')}</span>;
       return <span className="text">{formatCell(entry, col, projects, now)}</span>;
     case 'end':
-      if (isRunning(entry)) return <span className="running">running</span>;
+      if (isRunning(entry)) return <span className="running">{t('running')}</span>;
       if (entry.start === null || entry.end === null) return null;
       return (
         <>
