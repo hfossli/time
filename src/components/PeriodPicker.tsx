@@ -1,3 +1,4 @@
+import { locale } from '../lib/i18n.ts';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Entry, Project } from '../../shared/types.ts';
@@ -23,7 +24,7 @@ import { dayKey, daysBetween, fromDayKey } from '../lib/time.ts';
 import { useData } from '../store/data.ts';
 import { useUi } from '../store/ui.ts';
 
-const monthName = new Intl.DateTimeFormat(undefined, { month: 'short' });
+const monthName = new Intl.DateTimeFormat(locale, { month: 'short' });
 
 /** Entries grouped by day, of the projects switched on in the sidebar (what reports and the picker count). */
 export function useFilteredByDay(): Map<string, Entry[]> {

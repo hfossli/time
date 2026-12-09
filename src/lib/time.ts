@@ -1,5 +1,7 @@
 /** Local-time calendar helpers. Dates are plain `Date`s at local midnight unless noted. */
 
+import { locale as appLocale } from './i18n.ts';
+
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
 export const DAY = 24 * HOUR;
@@ -126,7 +128,7 @@ const dateFormats = new Map<string, Intl.DateTimeFormat>();
  */
 export function dateFormat(
   options: Intl.DateTimeFormatOptions,
-  locale?: string,
+  locale: string | undefined = appLocale,
 ): Intl.DateTimeFormat {
   const key = `${locale ?? ''}|${JSON.stringify(options)}`;
   let format = dateFormats.get(key);

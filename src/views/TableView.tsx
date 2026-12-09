@@ -1,3 +1,4 @@
+import { locale } from '../lib/i18n.ts';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowDown,
@@ -1116,7 +1117,7 @@ function CellContent({
         <>
           <span className="text">{entry.day}</span>
           <span style={{ color: 'var(--text-4)', fontSize: 11 }}>
-            {fromDayKey(entry.day).toLocaleDateString(undefined, { weekday: 'short' })}
+            {fromDayKey(entry.day).toLocaleDateString(locale, { weekday: 'short' })}
           </span>
         </>
       );

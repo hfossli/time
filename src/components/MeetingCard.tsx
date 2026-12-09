@@ -1,3 +1,4 @@
+import { locale } from '../lib/i18n.ts';
 import { ArrowRight, Check, Clock, MapPin, Plus, X } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -6,7 +7,7 @@ import { actOnMeeting, trackEvent } from '../actions.ts';
 import type { CalendarStatus } from '../lib/calendar.ts';
 import { formatDuration, formatTime, fromDayKey } from '../lib/time.ts';
 
-const dayTitle = new Intl.DateTimeFormat(undefined, {
+const dayTitle = new Intl.DateTimeFormat(locale, {
   weekday: 'long',
   day: 'numeric',
   month: 'long',

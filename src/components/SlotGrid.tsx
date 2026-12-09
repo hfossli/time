@@ -1,3 +1,4 @@
+import { locale } from '../lib/i18n.ts';
 import { X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { formatClock, formatDuration, formatTime, fromDayKey } from '../lib/time.ts';
@@ -53,7 +54,7 @@ const cellsIn = (g: Range) => {
   return out;
 };
 const dayLabel = (key: string) =>
-  fromDayKey(key).toLocaleDateString(undefined, {
+  fromDayKey(key).toLocaleDateString(locale, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',

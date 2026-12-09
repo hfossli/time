@@ -1,3 +1,4 @@
+import { locale } from '../lib/i18n.ts';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { weekNumber } from '../lib/period.ts';
@@ -59,7 +60,7 @@ export function DatePicker({ anchor, value, onSelect, onClose, mode = 'day' }: P
     <Popover anchor={anchor} onClose={onClose} className="date-picker">
       <div className="dp-head">
         <span className="dp-title">
-          {month.toLocaleDateString(undefined, { month: 'long' })}{' '}
+          {month.toLocaleDateString(locale, { month: 'long' })}{' '}
           <span className="dp-year">{month.getFullYear()}</span>
         </span>
         <button
@@ -80,7 +81,7 @@ export function DatePicker({ anchor, value, onSelect, onClose, mode = 'day' }: P
       <div className={`dp-weekdays ${weeks ? 'weeks' : ''}`}>
         {weeks && <span className="dp-wk">Wk</span>}
         {days.slice(0, 7).map((d) => (
-          <span key={d.getDay()}>{d.toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
+          <span key={d.getDay()}>{d.toLocaleDateString(locale, { weekday: 'narrow' })}</span>
         ))}
       </div>
       <div

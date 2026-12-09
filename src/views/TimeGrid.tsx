@@ -1,3 +1,4 @@
+import { locale } from '../lib/i18n.ts';
 import { CalendarDays, Check, Lock, Plus, StickyNote } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CalendarEvent, Entry, Note } from '../../shared/types.ts';
@@ -515,7 +516,7 @@ export function TimeGrid({ days }: { days: Date[] }) {
                   data-day={dayKey(d)}
                 >
                   <span className="wd">
-                    {d.toLocaleDateString(undefined, { weekday: 'short' })}
+                    {d.toLocaleDateString(locale, { weekday: 'short' })}
                   </span>
                   <span className="tg-daynum">{d.getDate()}</span>
                   <span className="total">

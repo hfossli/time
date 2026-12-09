@@ -1,3 +1,4 @@
+import { locale } from '../lib/i18n.ts';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useNow } from '../hooks.ts';
@@ -12,7 +13,7 @@ interface Props {
   onClose: () => void;
 }
 
-const monthName = new Intl.DateTimeFormat(undefined, { month: 'short' });
+const monthName = new Intl.DateTimeFormat(locale, { month: 'short' });
 /** Months are numbered from year 0, so moving by arrow keys can cross years. */
 const index = (d: Date) => d.getFullYear() * 12 + d.getMonth();
 const ofIndex = (i: number) => new Date(Math.floor(i / 12), i % 12, 1);

@@ -1,3 +1,4 @@
+import { locale } from '../lib/i18n.ts';
 import { BarChart3, Table2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Entry } from '../../shared/types.ts';
@@ -12,13 +13,13 @@ const PLOT_PX = 170;
 const LABEL_PX = 92;
 
 const h = (ms: number) => `${formatHours(ms)} h`;
-const dayTitle = new Intl.DateTimeFormat(undefined, {
+const dayTitle = new Intl.DateTimeFormat(locale, {
   weekday: 'short',
   day: 'numeric',
   month: 'short',
 });
-const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
-const monthShort = new Intl.DateTimeFormat(undefined, { month: 'short' });
+const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+const monthShort = new Intl.DateTimeFormat(locale, { month: 'short' });
 
 /** "November" for a month, "Week 48", "Q3", "2025"; "the 75 days before" for a custom span. */
 function nameOf(r: DayRange, weekStartsOn: number, isPrevious: boolean) {

@@ -1,3 +1,4 @@
+import { locale } from '../lib/i18n.ts';
 import { BarChart3, Table2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useWidth } from '../hooks.ts';
@@ -24,13 +25,13 @@ const UNIT_LABEL: Record<ChartUnit, string> = { day: 'Days', week: 'Weeks', mont
 const colorOf = (s: ChartSeries) =>
   s.color ?? (s.key === OTHER ? 'var(--chart-other)' : 'var(--chart-none)');
 
-const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
-const dayTitle = new Intl.DateTimeFormat(undefined, {
+const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+const dayTitle = new Intl.DateTimeFormat(locale, {
   weekday: 'short',
   day: 'numeric',
   month: 'short',
 });
-const monthShort = new Intl.DateTimeFormat(undefined, { month: 'short' });
+const monthShort = new Intl.DateTimeFormat(locale, { month: 'short' });
 
 /** The column's label under the axis, and its full name in the tooltip and table. */
 function names(r: DayRange, unit: ChartUnit, weekStartsOn: number, wide: boolean) {

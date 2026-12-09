@@ -26,8 +26,14 @@ export async function open(
   page: Page,
   view: 'month' | 'week' | 'day' | 'table' | 'reports',
   theme: 'dark' | 'light' = 'dark',
+  lang: 'en' | 'ja' = 'en',
 ) {
   await page.clock.setFixedTime(NOW);
+  // The tests read the English UI; screenshots also show the Japanese.
+  await page.addInitScript(
+    (l) => localStorage.getItem('time.lang') ?? localStorage.setItem('time.lang', l),
+    lang,
+  );
   await page.addInitScript(
     // Only on first load, so preferences changed during the test survive a reload.
     ([v, t]) =>
@@ -45,7 +51,7 @@ export async function open(
   );
   await page.goto('/');
   await expect(page.locator(`.view[data-view="${view}"]`)).toBeVisible();
-  await expect(page.getByText('Loading…')).toHaveCount(0);
+  await expect(page.getByText(/^(Loading…|読み込み中…)$/)).toHaveCount(0);
 }
 
 /**

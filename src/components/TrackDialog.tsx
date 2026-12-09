@@ -1,3 +1,4 @@
+import { locale } from '../lib/i18n.ts';
 import {
   CalendarDays,
   Check,
@@ -54,7 +55,7 @@ import { ProjectPicker } from './ProjectPicker.tsx';
 const dateOrder = localeDateOrder();
 
 const dayLabel = (key: string) =>
-  fromDayKey(key).toLocaleDateString(undefined, {
+  fromDayKey(key).toLocaleDateString(locale, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',

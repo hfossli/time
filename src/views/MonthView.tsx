@@ -1,3 +1,4 @@
+import { locale } from '../lib/i18n.ts';
 import { CalendarClock, Lock, Plus, StickyNote } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Entry } from '../../shared/types.ts';
@@ -215,7 +216,7 @@ export function MonthView() {
     <div className="mv" onWheel={onWheel}>
       <div className="mv-head">
         {weeks[0].map((d) => (
-          <div key={d.getDay()}>{d.toLocaleDateString(undefined, { weekday: 'short' })}</div>
+          <div key={d.getDay()}>{d.toLocaleDateString(locale, { weekday: 'short' })}</div>
         ))}
         <div>Week</div>
       </div>
