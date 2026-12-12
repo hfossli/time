@@ -592,3 +592,22 @@ test('sidebar: projects switched on and off', async ({ page }) => {
   await page.mouse.up();
   await page.screenshot({ path: 'screenshots/sidebar-projects-dark.png', animations: 'disabled' });
 });
+
+test.describe('close up', () => {
+  test.use({ deviceScaleFactor: 4 });
+  test('the Cat, close up', async ({ page }) => {
+    await open(page, 'month');
+    const cat = page.getByTestId('cat');
+    await expect(cat).toBeVisible();
+    const box = (await cat.boundingBox())!;
+    await page.screenshot({
+      path: 'screenshots/cat-dark.png',
+      clip: {
+        x: Math.max(0, box.x - 40),
+        y: box.y - 30,
+        width: box.width + 80,
+        height: box.height + 30,
+      },
+    });
+  });
+});
