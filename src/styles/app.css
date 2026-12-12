@@ -4495,3 +4495,122 @@ body {
   color: var(--text-4);
   opacity: 0.6;
 }
+
+/* ——— Signing in, Account ———————————————————————————————————————————— */
+
+.signin {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.signin-card {
+  width: min(360px, 100%);
+  padding: 28px 28px 22px;
+  background: var(--bg-elev);
+  border-radius: 12px;
+  box-shadow: var(--shadow-dialog);
+  display: flex;
+  flex-direction: column;
+  animation: dialog-in 140ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+.signin-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.signin h1 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 18px 0 18px;
+}
+.signin .input,
+.account-form .input {
+  height: 32px;
+}
+.field-row > span:first-child {
+  font-size: 12px;
+  color: var(--text-3);
+  font-weight: 500;
+}
+.signin .dialog-error {
+  margin: -4px 0 12px;
+}
+.signin-submit {
+  height: 32px;
+  justify-content: center;
+}
+.signin-switch {
+  margin: 16px 0 0;
+  text-align: center;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.signin-switch .link {
+  font-size: 12px;
+  margin-left: 0;
+}
+
+.sidebar-footer .account-btn {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+}
+.account-btn-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+
+.account .account-email {
+  font-size: 16px;
+  font-weight: 550;
+  padding: 4px 0 10px;
+  overflow-wrap: anywhere;
+}
+.account-section + .account-section,
+.account-section + .account-row,
+.account-row + .account-section {
+  border-top: 1px solid var(--border);
+}
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+.account-row .grow {
+  flex: 1;
+  min-width: 0;
+}
+.account-title {
+  font-weight: 500;
+}
+.account-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 2px 0 14px;
+}
+.account-form .field-row {
+  margin-bottom: 10px;
+}
+.account-form .dialog-error {
+  margin: 0 0 10px;
+}
+.account-form > .btn {
+  align-self: flex-start;
+}
+.account-form > p {
+  margin: 0 0 10px;
+}
+.btn.danger-solid {
+  background: var(--danger);
+  color: #fff;
+}
+.btn.danger-solid:hover {
+  background: color-mix(in srgb, var(--danger) 85%, #fff);
+}

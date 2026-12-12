@@ -611,3 +611,27 @@ test.describe('close up', () => {
     });
   });
 });
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`sign in page, empty (${theme})`, async ({ page }) => {
+    await page.clock.setFixedTime(NOW);
+    await page.addInitScript(
+      (t) => localStorage.setItem('time.prefs.v1', JSON.stringify({ theme: t })),
+      theme,
+    );
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Create an account' }).click();
+    await page.getByLabel('Email').fill('ada@example.com');
+    await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+    await page.screenshot({ path: `screenshots/sign-in-${theme}.png`, animations: 'disabled' });
+  });
+}
+
+test('account dialog', async ({ page }) => {
+  await open(page, 'month');
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Account' });
+  await dialog.getByRole('button', { name: 'Change password' }).click();
+  await expect(dialog.getByLabel('Current password')).toBeFocused();
+  await page.screenshot({ path: 'screenshots/account-dark.png', animations: 'disabled' });
+});

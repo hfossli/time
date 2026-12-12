@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { doRedo, doUndo, openNewEntry, openNewNote } from './actions.ts';
+import { AccountDialog } from './components/AccountDialog.tsx';
 import { CalendarDialog } from './components/CalendarDialog.tsx';
 import { CalendarDrop } from './components/CalendarDrop.tsx';
 import { Cat } from './components/Cat.tsx';
@@ -13,12 +14,14 @@ import { Header } from './components/Header.tsx';
 import { ProjectDialog } from './components/ProjectDialog.tsx';
 import { RangeDialog } from './components/RangeDialog.tsx';
 import { ShortcutsDialog } from './components/ShortcutsDialog.tsx';
+import { SignIn } from './components/SignIn.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
 import { Toasts } from './components/Toasts.tsx';
 import { TrackDialog } from './components/TrackDialog.tsx';
 import { isTypingTarget } from './hooks.ts';
 import { hoveredDay } from './hoverDay.ts';
 import { fromDayKey } from './lib/time.ts';
+import { useMe } from './store/account.ts';
 import { confirmStore } from './store/confirm.ts';
 import { snapshotQuery } from './store/data.ts';
 import { past } from './store/past.ts';
@@ -35,18 +38,28 @@ const dayUnderPointer = () => {
   return day ? fromDayKey(day) : undefined;
 };
 
+/** Signed in: the app with the Account's data. Signed out: the sign-in page. */
 export function App() {
-  const snapshot = useQuery(snapshotQuery);
-  const view = useUi((s) => s.view);
+  const me = useMe();
   const theme = useUi((s) => s.theme);
-  const dialog = useUi((s) => s.dialog);
-  const dialogKey = useUi((s) => s.dialogKey);
-  const changesOpen = useTimeMachine((s) => s.open);
-  const inPast = past.use((p) => p.state !== null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+
+  if (me.isError) return <div className="center-msg">Couldn't reach Time: {me.error.message}</div>;
+  if (!me.isSuccess) return <div className="center-msg">Loading…</div>;
+  if (!me.data.account) return <SignIn signupOpen={me.data.signup} />;
+  return <TimeApp />;
+}
+
+function TimeApp() {
+  const snapshot = useQuery(snapshotQuery);
+  const view = useUi((s) => s.view);
+  const dialog = useUi((s) => s.dialog);
+  const dialogKey = useUi((s) => s.dialogKey);
+  const changesOpen = useTimeMachine((s) => s.open);
+  const inPast = past.use((p) => p.state !== null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -129,6 +142,7 @@ export function App() {
       {dialog?.kind === 'period' && <RangeDialog target={dialog.target} />}
       {dialog?.kind === 'palette' && <CommandPalette />}
       {dialog?.kind === 'shortcuts' && <ShortcutsDialog />}
+      {dialog?.kind === 'account' && <AccountDialog />}
       <ContextMenu />
       <ConfirmDialog />
       <FlyingCards />

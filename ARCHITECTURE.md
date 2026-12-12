@@ -1,7 +1,8 @@
 # Architecture
 
-Time is a single-user, local-first web app: a React client talking JSON to a small Hono server that
-owns one SQLite file. No accounts, no auth. The server binds to `127.0.0.1` by default.
+Time is a web app for several people, each with their own private data: a React client talking JSON
+to a small Hono server. People sign in with email and password (an **Account**); each Account's data
+is a SQLite database of its own (ADR 0022). The server binds to `127.0.0.1` by default.
 
 ```
  Browser                                                    Node (one process)
@@ -66,7 +67,32 @@ version from …"). Data that existed before the log got reconstructed creation 
 `GET /api/history` returns the log with the snapshot it leads to.
 
 **Backups** (`server/backup.ts`): a `VACUUM INTO` copy per day (last 30) and before every migration of
-an existing database, in `backups/` next to the database or `TIME_BACKUP_DIR`.
+an existing database, in `backups/` next to the database or `TIME_BACKUP_DIR` (`users/<id>/` in it for
+every Account but the first).
+
+## Accounts and Sessions (ADR 0022)
+
+```
+ data/
+   accounts.sqlite          Accounts (email, PBKDF2 password hash, db_file) + Sessions (token SHA-256)
+   time.sqlite, backups/    the first Account's database (what was there before accounts)
+   users/<id>/time.sqlite   every other Account's database, backups/ next to it
+```
+
+- `server/accounts.ts`: the Accounts database — create, authenticate, Sessions, email/password changes,
+  and a `Throttle` against password guessing. `server/password.ts`: PBKDF2 via WebCrypto.
+- `server/databases.ts` (`openStore`): opens the Accounts database and each Account's database on first
+  use (migrated, with its own backups). `TIME_DB=:memory:` keeps everything in memory.
+- `server/app.ts`: `/api/health` and `/api/auth/*` (`me`, `signup`, `signin`, `signout`) are open.
+  Everything after `.use(signedIn)` needs a Session cookie (else `401`). It gets the Account
+  (`c.var.account`) and the Account's database (`c.var.db`), so the data routes can't reach anyone
+  else's. `/api/account/*` changes the email or password (asks for the current one), signs out other
+  Sessions, or deletes the Account and its database.
+- Client: `['me']` (`src/store/account.ts`) decides between `SignIn` and the app (`App.tsx`). A `401`
+  from any data call (Session ended elsewhere) shows the sign-in page. Signing out, or signing in after
+  that, reloads the page so nothing of the previous Account stays in memory (cache, undo, dialogs).
+- Cloudflare later: Accounts → D1, each Account's database → a Durable Object
+  (`Store.database(account)` is the seam), backups → DO point-in-time recovery.
 
 ## Client state (TanStack Query) and the one write path
 

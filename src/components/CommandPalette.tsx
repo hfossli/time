@@ -1,4 +1,6 @@
 import {
+  CircleUserRound,
+  LogOut,
   ArrowLeft,
   ArrowRight,
   CalendarDays,
@@ -21,6 +23,7 @@ import {
 import { useMemo, useState } from 'react';
 import { doRedo, doUndo, openNewEntry, openNewNote } from '../actions.ts';
 import { modKey, useProjectList } from '../hooks.ts';
+import { signOut } from '../store/account.ts';
 import { toggleChanges } from '../store/timeMachine.ts';
 import {
   closeDialog,
@@ -207,6 +210,20 @@ export function CommandPalette() {
         icon: Keyboard,
         keys: ['?'],
         run: () => openDialog({ kind: 'shortcuts' }),
+      },
+      {
+        id: 'account',
+        group: 'Settings',
+        label: 'Account: email, password, sessions',
+        icon: CircleUserRound,
+        run: () => openDialog({ kind: 'account' }),
+      },
+      {
+        id: 'signout',
+        group: 'Settings',
+        label: 'Sign out',
+        icon: LogOut,
+        run: () => void signOut(),
       },
     ];
     return list;

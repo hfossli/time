@@ -256,6 +256,23 @@ month cell. Upcoming, free (marked free in the calendar) and all-day events are 
 **Track a meeting** (`trackEvent`) — The meeting's **+**, or **Track this meeting** in its card: opens the
 track dialog with the meeting's time, title and the project named in its title.
 
+## Accounts
+
+**Account** (`Account`, `accounts` table) — Someone who signs in with an email and a password. Each
+Account has its own private data: its own database with its projects, entries, notes, calendars and
+change log (ADR 0022). Managed in the **Account dialog** (the email at the bottom of the sidebar, or
+"Account" in the command menu): change email or password, sign out other Sessions, delete the Account.
+
+**Account's database** — The SQLite file with one Account's data: `data/time.sqlite` for the **first
+Account** (whatever was there before accounts existed), `data/users/<id>/time.sqlite` for the others.
+On Cloudflare this becomes the Account's Durable Object.
+
+**Session** (`sessions` table) — Being signed in on one browser: a token in an httpOnly cookie, good for
+30 days from last use. **Sign out other sessions** ends all but this one; changing the password does
+too.
+
+**Sign-up** — Creating an Account from the sign-in page. Open unless `TIME_SIGNUP=closed`.
+
 ## Data flow
 
 **Change** (`Change`) — An atomic set of project/entry/note upserts and deletes. The only way data
