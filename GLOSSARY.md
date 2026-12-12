@@ -289,3 +289,9 @@ entries are kept as they are).
 
 **Backup** — A copy of the database file: one per day (last 30) and one before each migration, in
 `data/backups/` or `TIME_BACKUP_DIR`.
+
+## Mascot
+
+**Cat** (`Cat`) — The app's mascot: a little pixel-art cat that walks along the bottom of the window,
+turns at the edges and sits down now and then. It never takes a click, and sits still when the system
+asks for reduced motion.
