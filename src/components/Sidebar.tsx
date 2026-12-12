@@ -2,6 +2,7 @@ import {
   CalendarDays,
   CalendarPlus,
   CalendarRange,
+  CircleUserRound,
   Check,
   Clock,
   TriangleAlert,
@@ -21,6 +22,7 @@ import { modKey, useNow, useProjectList } from '../hooks.ts';
 import { totalsByProject } from '../lib/stats.ts';
 import { formatDuration } from '../lib/time.ts';
 import { paintToggle } from '../paintToggle.ts';
+import { useAccount } from '../store/account.ts';
 import { setCalendarShown, toggleCalendar, useCalendars } from '../store/calendars.ts';
 import { useData } from '../store/data.ts';
 import {
@@ -53,6 +55,7 @@ export function Sidebar() {
   const projects = useProjectList();
   const calendars = useCalendars();
   const now = useNow(60_000);
+  const account = useAccount();
 
   const totals = useMemo(
     () => totalsByProject(entries.values(), range ?? -Infinity, rangeEnd ?? Infinity, now),
@@ -229,6 +232,15 @@ export function Sidebar() {
       ))}
 
       <div className="sidebar-footer">
+        <button
+          className="btn account-btn"
+          onClick={() => openDialog({ kind: 'account' })}
+          title="Account: email, password, sign out"
+          aria-label="Account"
+        >
+          <CircleUserRound size={15} />
+          <span className="account-btn-email">{account?.email}</span>
+        </button>
         <button
           className="btn icon"
           onClick={toggleTheme}

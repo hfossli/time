@@ -8,8 +8,7 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { createApp } from './app.ts';
-import { backupDir, scheduleBackups } from './backup.ts';
-import { defaultDbPath, openDatabase } from './db.ts';
+import { openStore } from './databases.ts';
 
 const PORT = Number(process.env.PORT ?? 4321);
 const HOST = process.env.HOST ?? '127.0.0.1';
@@ -20,13 +19,11 @@ if (!existsSync(resolve(DIST, 'index.html'))) {
   process.exit(1);
 }
 
-const dbPath = defaultDbPath();
-const db = openDatabase(dbPath);
-const stopBackups = scheduleBackups(db, dbPath);
+const store = openStore();
 const root = relative(process.cwd(), DIST) || '.';
 
 const app = new Hono()
-  .route('/', createApp(db, { allowReset: process.env.TIME_ALLOW_RESET === '1' }))
+  .route('/', createApp(store, { allowReset: process.env.TIME_ALLOW_RESET === '1' }))
   .use(
     '/assets/*',
     serveStatic({
@@ -38,15 +35,13 @@ const app = new Hono()
   .get('*', serveStatic({ root, path: 'index.html' }));
 
 const server = serve({ fetch: app.fetch, port: PORT, hostname: HOST }, () => {
-  console.log(`Time is running at http://${HOST}:${PORT}  (db: ${dbPath})`);
-  if (dbPath !== ':memory:') console.log(`Daily backups: ${backupDir(dbPath)}`);
+  console.log(`Time is running at http://${HOST}:${PORT}  (data: ${store.dataDir ?? 'in memory'})`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     server.close();
-    stopBackups();
-    db.close();
+    store.close();
     process.exit(0);
   });
 }

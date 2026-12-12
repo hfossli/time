@@ -1,12 +1,31 @@
 import { hc } from 'hono/client';
 import type { AppType } from '../../server/app.ts';
-import type { Calendar, CalendarEvent, Change, History, Snapshot } from '../../shared/types.ts';
+import type {
+  Account,
+  Calendar,
+  CalendarEvent,
+  Change,
+  History,
+  Me,
+  Snapshot,
+} from '../../shared/types.ts';
 
 /** Typed client for the Hono API (types come from server/app.ts, nothing is shared at runtime). */
 const client = hc<AppType>('/');
 
+let signedOutHandler: (() => void) | null = null;
+/** Called when the server says the Session is gone (signed out elsewhere, expired, password changed). */
+export function onSignedOut(handler: () => void): void {
+  signedOutHandler = handler;
+}
+
 async function unwrap<T>(response: Response): Promise<T> {
   const body = (await response.json().catch(() => null)) as unknown;
+  if (
+    response.status === 401 &&
+    !new URL(response.url, location.href).pathname.startsWith('/api/auth/')
+  )
+    signedOutHandler?.();
   if (!response.ok) {
     const message =
       body && typeof body === 'object' && 'error' in body
@@ -18,6 +37,21 @@ async function unwrap<T>(response: Response): Promise<T> {
 }
 
 export const api = {
+  me: async () => unwrap<Me>(await client.api.auth.me.$get()),
+  signUp: async (json: { email: string; password: string }) =>
+    unwrap<Account>(await client.api.auth.signup.$post({ json })),
+  signIn: async (json: { email: string; password: string }) =>
+    unwrap<Account>(await client.api.auth.signin.$post({ json })),
+  signOut: async () => unwrap<{ ok: true }>(await client.api.auth.signout.$post()),
+  account: async () => unwrap<Account & { sessions: number }>(await client.api.account.$get()),
+  changeEmail: async (json: { email: string; password: string }) =>
+    unwrap<Account>(await client.api.account.email.$post({ json })),
+  changePassword: async (json: { password: string; newPassword: string }) =>
+    unwrap<{ ok: true; ended: number }>(await client.api.account.password.$post({ json })),
+  signOutOthers: async () =>
+    unwrap<{ ok: true; ended: number }>(await client.api.account['signout-others'].$post()),
+  deleteAccount: async (json: { password: string }) =>
+    unwrap<{ ok: true }>(await client.api.account.delete.$post({ json })),
   snapshot: async () => unwrap<Snapshot>(await client.api.snapshot.$get()),
   /** `label` says what the user did; it's kept in the change log. */
   change: async (change: Change & { label?: string }) =>

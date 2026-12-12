@@ -1,7 +1,7 @@
 # Time
 
-A calm, fast time tracker for one person. It runs on your own machine — no accounts — and keeps your
-hours in a single SQLite file.
+A calm, fast time tracker. Sign in with email and password; everyone's hours are private, each
+Account in a SQLite file of its own.
 
 ![Week view](screenshots/week-dark.png)
 
@@ -11,10 +11,11 @@ Needs Node 24+ and pnpm.
 
 ```sh
 pnpm install
-pnpm dev        # http://localhost:5173
+pnpm dev        # http://localhost:5173 — create an account on the sign-in page
 ```
 
-Want something to look at first? `pnpm seed` fills an empty database with a few weeks of demo data.
+Want something to look at first? `pnpm seed` fills an empty database with a few weeks of demo data
+(it belongs to the first account that signs up).
 
 ## What it does
 
@@ -28,9 +29,11 @@ Want something to look at first? `pnpm seed` fills an empty database with a few 
 
 ## Your data
 
-Everything is in `data/time.sqlite` (git-ignored). A copy goes to `data/backups/` every day. Set
-`TIME_BACKUP_DIR` to a synced folder (iCloud Drive, Dropbox) to keep one off the machine as well.
-`TIME_DB=/path/to.sqlite` uses another database.
+Everything is in `data/` (git-ignored): `accounts.sqlite` with the accounts, `time.sqlite` for the
+first account (what was there before accounts existed stays theirs) and `users/<id>/time.sqlite` for
+the rest. A copy of each goes to a `backups/` folder every day. Set `TIME_BACKUP_DIR` to a synced folder
+(iCloud Drive, Dropbox) to keep one off the machine as well. `TIME_DB=/path/to.sqlite` uses another
+data folder; `TIME_SIGNUP=closed` stops new sign-ups.
 
 ## Development
 

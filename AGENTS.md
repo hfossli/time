@@ -1,6 +1,7 @@
 # TIME
 
-"Time" is a time tracking app for a single person. No log in required.
+"Time" is a time tracking app. People sign in with email and password (an Account); each Account has
+its own private data, in a database of its own (ADR 0022).
 
 ## Where things are
 
@@ -13,6 +14,9 @@
 | `server/db.ts`                                          | Opens SQLite (`node:sqlite`) and runs migrations (`PRAGMA user_version`)                                 |
 | `server/vite-plugin.ts`                                 | Mounts the Hono app inside the Vite dev server (`pnpm dev` is one process)                               |
 | `server/main.ts`                                        | Production server (`@hono/node-server`): `dist/` + API                                                   |
+| `server/accounts.ts`, `server/password.ts`              | Accounts and Sessions (their own database), PBKDF2 password hashing (WebCrypto), sign-in throttle        |
+| `server/databases.ts`                                   | `openStore`: the Accounts database + each Account's own database, opened on first use                    |
+| `src/store/account.ts`, `src/components/SignIn.tsx`     | Who is signed in (`['me']`), sign in/up/out; the sign-in page; `AccountDialog` manages the Account       |
 | `server/sample.ts`                                      | Deterministic demo data (seed script, e2e tests, screenshots)                                            |
 | `src/lib/`                                              | Pure logic, unit tested — see below                                                                      |
 | `src/lib/entry.ts`                                      | Entry rules: timed / untimed / running, `normalizeEntry` (day + duration follow the times)               |
@@ -52,7 +56,8 @@
 | `src/styles/app.css`                                    | All styling; design tokens at the top (dark + light)                                                     |
 | `e2e/`                                                  | Playwright tests; `screenshots.spec.ts` regenerates `screenshots/`                                       |
 | `ADR/`                                                  | Architecture decision records                                                                            |
-| `data/time.sqlite`                                      | The database (git-ignored). Override with `TIME_DB=/path/to.sqlite`                                      |
+| `data/time.sqlite`                                      | The first Account's database (git-ignored). Override with `TIME_DB=/path/to.sqlite`                      |
+| `data/accounts.sqlite`, `data/users/<id>/`              | Accounts + Sessions (`TIME_ACCOUNTS_DB`); every other Account's database. `TIME_SIGNUP=closed`           |
 | `data/backups/`                                         | Daily + pre-migration copies of the database (`TIME_BACKUP_DIR`, `TIME_BACKUP=off`)                      |
 
 See ARCHITECTURE.md for how it fits together and GLOSSARY.md for the vocabulary. README.md is the
@@ -65,7 +70,7 @@ Requires Node ≥ 24 (built-in `node:sqlite`, TypeScript type stripping) and pnp
 ```sh
 pnpm install
 pnpm dev            # http://localhost:5173 — Vite + API in one process, db in data/time.sqlite
-pnpm seed           # demo data into an empty database (--force to add anyway)
+pnpm seed           # demo data into the first Account's empty database (--force to add anyway)
 pnpm build && pnpm start   # production: http://127.0.0.1:4321 (PORT, HOST, TIME_DB env vars)
 
 pnpm check          # typecheck (tsc 7) + oxlint + oxfmt --check + unit tests (vitest)
@@ -79,7 +84,8 @@ pnpm format         # oxfmt --write
 
 1. `pnpm check` passes (types, lint, formatting, unit tests).
 2. `pnpm e2e` passes. It builds and starts its own server on port 5199 with `TIME_DB=:memory:` and
-   `TIME_ALLOW_RESET=1`, so it never touches `data/`.
+   `TIME_ALLOW_RESET=1`, so it never touches `data/`. `resetDb` deletes every Account and creates the
+   test Account (`USER` in `e2e/helpers.ts`); `open` signs the page in.
 3. For UI changes, look at the result: run `pnpm e2e screenshots` and open the PNGs in `screenshots/`,
    or add a screenshot for the new feature there.
 4. Manual testing while the user's own `pnpm dev` is running: Vite refuses a second dev server for the

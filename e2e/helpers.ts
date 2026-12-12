@@ -5,8 +5,20 @@ import type { Change, Snapshot } from '../shared/types.ts';
 /** Wednesday 2 Dec 2026, 14:30 Oslo time. All tests run "at" this moment. */
 export const NOW = new Date('2026-12-02T14:30:00+01:00');
 
+/** The Account every test works in (created by `resetDb`, signed in to by `open`). */
+export const USER = { email: 'test@example.com', password: 'correct horse battery' };
+
+/** Deletes every Account and its data, then creates `USER` and signs `request` in to it. */
 export async function resetDb(request: APIRequestContext): Promise<void> {
   expect((await request.post('/api/reset')).ok()).toBe(true);
+  const res = await request.post('/api/auth/signup', { data: USER });
+  expect(res.ok(), await res.text()).toBe(true);
+}
+
+/** Signs the page's browser in to `USER`. */
+export async function signIn(page: Page): Promise<void> {
+  const res = await page.request.post('/api/auth/signin', { data: USER });
+  expect(res.ok(), await res.text()).toBe(true);
 }
 
 export async function seed(
@@ -28,6 +40,7 @@ export async function open(
   theme: 'dark' | 'light' = 'dark',
 ) {
   await page.clock.setFixedTime(NOW);
+  await signIn(page);
   await page.addInitScript(
     // Only on first load, so preferences changed during the test survive a reload.
     ([v, t]) =>

@@ -131,7 +131,8 @@ export function defaultDbPath(): string {
   return process.env.TIME_DB ?? resolve(process.cwd(), 'data/time.sqlite');
 }
 
-export function openDatabase(file: string = defaultDbPath()): Db {
+/** Opens (and migrates) a database; `backups` is where the copy before a migration goes. */
+export function openDatabase(file: string = defaultDbPath(), backups = backupDir(file)): Db {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
@@ -140,7 +141,7 @@ export function openDatabase(file: string = defaultDbPath()): Db {
     user_version: number;
   };
   if (file !== ':memory:' && version > 0 && version < MIGRATIONS.length)
-    copyDatabase(db, join(backupDir(file), `time-before-v${version + 1}-${Date.now()}.sqlite`));
+    copyDatabase(db, join(backups, `time-before-v${version + 1}-${Date.now()}.sqlite`));
   migrate(db);
   return db;
 }
