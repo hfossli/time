@@ -6,3 +6,4 @@ playwright-report/
 *.sqlite
 *.sqlite-*
 .DS_Store
+screenshots/
