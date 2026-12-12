@@ -16,8 +16,14 @@ import type { DatabaseSync } from 'node:sqlite';
 export const KEEP_BACKUPS = 30;
 const DAILY = /^time-\d{4}-\d{2}-\d{2}\.sqlite$/;
 
-export function backupDir(dbPath: string): string {
-  return process.env.TIME_BACKUP_DIR ?? join(dirname(dbPath), 'backups');
+/**
+ * Where a database's copies go. `folder` keeps the copies of an Account's own database apart from the
+ * others' when they all go to `TIME_BACKUP_DIR` (server/databases.ts).
+ */
+export function backupDir(dbPath: string, folder?: string): string {
+  const shared = process.env.TIME_BACKUP_DIR;
+  if (shared) return folder ? join(shared, folder) : shared;
+  return join(dirname(dbPath), 'backups');
 }
 
 const dayKey = (d: Date) =>
@@ -50,9 +56,12 @@ export function dailyBackup(
 }
 
 /** A daily copy now and then (checked hourly) while the server runs. Returns a function to stop. */
-export function scheduleBackups(db: DatabaseSync, dbPath: string): () => void {
+export function scheduleBackups(
+  db: DatabaseSync,
+  dbPath: string,
+  dir = backupDir(dbPath),
+): () => void {
   if (dbPath === ':memory:' || process.env.TIME_BACKUP === 'off') return () => {};
-  const dir = backupDir(dbPath);
   const run = () => {
     try {
       dailyBackup(db, dir);

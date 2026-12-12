@@ -130,3 +130,26 @@ export function describeError(error: z.ZodError): string {
   const path = issue.path.join('.');
   return path ? `${path}: ${issue.message}` : issue.message;
 }
+
+// ——— Accounts ———
+
+export const MIN_PASSWORD = 8;
+const email = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254)
+  .pipe(z.email('that doesn’t look like an email address'));
+/** A new password. Long passphrases welcome; the cap only stops absurd inputs. */
+const newPassword = z
+  .string()
+  .min(MIN_PASSWORD, `use at least ${MIN_PASSWORD} characters for the password`)
+  .max(1000);
+/** A password as typed to prove who you are (any length: it's only compared). */
+const password = z.string().min(1, 'enter your password').max(1000);
+
+export const signUpInput = z.object({ email, password: newPassword });
+export const signInInput = z.object({ email: z.string().trim().max(254), password });
+export const emailChange = z.object({ email, password });
+export const passwordChange = z.object({ password, newPassword });
+export const passwordConfirm = z.object({ password });

@@ -168,3 +168,16 @@ export const PROJECT_COLORS = [
   '#3e9fe0',
   '#95a2b3',
 ] as const;
+
+/** Who is signed in. Each Account has its own private data (its own database). */
+export interface Account {
+  id: string;
+  email: string;
+  createdAt: number;
+}
+
+/** `GET /api/auth/me`: the signed-in Account (null when signed out), and whether sign-up is open. */
+export interface Me {
+  account: Account | null;
+  signup: boolean;
+}
