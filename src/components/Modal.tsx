@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 interface Props {
@@ -14,17 +14,28 @@ interface Props {
   label: string;
 }
 
+/** Open modals, the last on top (a confirmation over the track dialog): Escape closes only the top one. */
+const stack: object[] = [];
+
 export function Modal({ onClose, children, narrow, wide, place, light, label }: Props) {
+  const [self] = useState(() => ({}));
+  useEffect(() => {
+    stack.push(self);
+    return () => {
+      stack.splice(stack.indexOf(self), 1);
+    };
+  }, [self]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) {
+      if (e.key === 'Escape' && !e.defaultPrevented && stack.at(-1) === self) {
         e.preventDefault();
         onClose();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, self]);
 
   return createPortal(
     <div

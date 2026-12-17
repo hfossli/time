@@ -190,9 +190,9 @@ export function eventDays(event: HistoryEvent): string[] {
 export function restoreChange(
   now: Records,
   then: Records,
-): { change: Required<Change>; locked: number } {
+): { change: Required<Omit<Change, 'editLocked'>>; locked: number } {
   let locked = 0;
-  const change: Required<Change> = {
+  const change: Required<Omit<Change, 'editLocked'>> = {
     upsertProjects: [],
     deleteEntries: [],
     upsertEntries: [],

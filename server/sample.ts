@@ -41,7 +41,7 @@ function rng(seed: number) {
   };
 }
 
-export function sampleData(today: Date, weeks = 6): Required<Change> {
+export function sampleData(today: Date, weeks = 6): Required<Omit<Change, 'editLocked'>> {
   const random = rng(42);
   const pick = <T>(list: T[]): T => list[Math.floor(random() * list.length)];
   const created = today.getTime();

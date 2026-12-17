@@ -42,6 +42,7 @@ import {
   updateEntry,
   useData,
 } from '../store/data.ts';
+import { confirmAction } from '../store/confirm.ts';
 import { type Draft, showDraft } from '../store/draft.ts';
 import { lastUsed, remember } from '../store/memory.ts';
 import { toast } from '../store/toasts.ts';
@@ -154,8 +155,14 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
     billable: initial.billable,
     locked: initial.locked,
   });
-  /** An entry that is locked (and stays locked) can be looked at, not changed. */
-  const readOnly = editing !== null && editing.locked && base.locked;
+  /**
+   * The user chose to edit this locked entry (confirmed "Edit locked entry?", or switched the lock
+   * off here). It stays editable when locked again, and saving keeps it locked with the edits.
+   */
+  const [editApproved, setEditApproved] = useState(false);
+  const editingLocked = editing !== null && editing.locked;
+  /** An entry that is locked (and stays locked) can be looked at, not changed — until approved. */
+  const readOnly = editingLocked && base.locked && !editApproved;
   const [remembered, setRemembered] = useState({
     project: initial.fromMemory && !initial.fromFilter && initial.projectId !== null,
     description: initial.fromMemory && initial.description !== '',
@@ -172,6 +179,10 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
   const [pillEditor, setPillEditor] = useState<'duration' | 'description' | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (editApproved) inputRef.current?.focus();
+  }, [editApproved]);
 
   useEffect(() => {
     const el = mode === 'note' ? noteRef.current : inputRef.current;
@@ -381,6 +392,21 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
 
   const addDay = () => setSlots([...slots, nextRow(slots)]);
 
+  const askToEditLocked = async () => {
+    const ok = await confirmAction({
+      title: 'Edit locked entry?',
+      message: 'It stays locked — your changes are saved with it.',
+      confirmLabel: 'Edit entry',
+      icon: 'edit',
+    });
+    if (ok) setEditApproved(true);
+  };
+
+  const toggleLocked = () => {
+    if (editingLocked && base.locked) setEditApproved(true); // unlocking here is approval enough
+    setBase((b) => ({ ...b, locked: !b.locked }));
+  };
+
   const fail = (message: string) => {
     setError(message);
     setShake((n) => n + 1);
@@ -396,6 +422,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
       saveEntry(
         { ...editing, ...fields, day: r.day, start: r.start, end: r.end, duration: r.duration },
         'Edit entry',
+        { editLocked: editApproved },
       );
     } else {
       const created = resolved.map((r) =>
@@ -414,7 +441,9 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
   const saveNoteMode = () => {
     const value = noteText.trim();
     if (editing && noteTarget === 'entry') {
-      updateEntry(editing.id, { note: value }, value ? 'Edit note' : 'Remove note');
+      updateEntry(editing.id, { note: value }, value ? 'Edit note' : 'Remove note', {
+        editLocked: editApproved,
+      });
       return closeDialog();
     }
     if (!value) {
@@ -544,11 +573,20 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
               disabled={readOnly}
             />
             <div className="track-hint">
-              {readOnly
-                ? 'This entry is locked — switch off “Locked” to make changes.'
-                : text
-                  ? '\u00a0'
-                  : 'Type a duration — add a project (“Huma 8”), a time range (“9-17”) or start with “Note:”'}
+              {readOnly ? (
+                <>
+                  This entry is locked.
+                  <button type="button" className="link" onClick={askToEditLocked}>
+                    Edit…
+                  </button>
+                </>
+              ) : editingLocked && base.locked ? (
+                'Locked — your changes are saved and it stays locked.'
+              ) : text ? (
+                '\u00a0'
+              ) : (
+                'Type a duration — add a project (“Huma 8”), a time range (“9-17”) or start with “Note:”'
+              )}
             </div>
 
             <div className="track-pills">
@@ -660,7 +698,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
               </fieldset>
               <Pill
                 key={`locked-${base.locked}`}
-                onClick={() => setBase((b) => ({ ...b, locked: !b.locked }))}
+                onClick={toggleLocked}
                 testId="pill-locked"
                 pressed={base.locked}
                 disabled={running}

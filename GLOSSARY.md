@@ -21,6 +21,10 @@ the table's Locked column (Space/Enter/click), the **Locked** pill in the track 
 in the quick menu. Unlocking more than one entry asks for confirmation. The server refuses changes to
 locked entries too; unlocking (and changing in the same step) is allowed.
 
+**Edit locked entry** — The track dialog's **Edit…** on a locked entry asks "Edit locked entry?"; once
+confirmed (or once the Locked pill is switched off there) the dialog stays editable, and Save keeps the
+entry locked with the edits. The change names it in `Change.editLocked`, so the server lets it through.
+
 **Billable** — Flag marking an entry as billable to a client. In the table, Space/Enter toggles it for
 every selected row: if all are billable they all turn off, otherwise they all turn on.
 

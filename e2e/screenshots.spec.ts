@@ -211,6 +211,22 @@ test('locked entries and the unlock confirmation', async ({ page }) => {
   await page.screenshot({ path: 'screenshots/unlock-confirm-dark.png', animations: 'disabled' });
 });
 
+test('editing a locked entry asks first', async ({ page }) => {
+  await open(page, 'week');
+  const block = page.locator('.tg-event').first();
+  await block.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Lock entry' }).click();
+  await block.click();
+  const dialog = page.getByRole('dialog', { name: 'Time entry' });
+  await page.screenshot({ path: 'screenshots/track-locked-dark.png', animations: 'disabled' });
+  await dialog.getByRole('button', { name: 'Edit…' }).click();
+  await expect(page.getByRole('dialog', { name: 'Edit locked entry?' })).toBeVisible();
+  await page.screenshot({
+    path: 'screenshots/edit-locked-confirm-dark.png',
+    animations: 'disabled',
+  });
+});
+
 test('shift-collecting days in the month view', async ({ page }) => {
   await open(page, 'month', 'light');
   const center = async (day: string) => {

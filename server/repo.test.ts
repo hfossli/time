@@ -232,6 +232,19 @@ describe('locked entries', () => {
     expect(snapshot(db).entries[0]).toMatchObject({ end: 7_200_000, locked: false });
   });
 
+  it('can be changed on purpose (editLocked) and stays locked', () => {
+    apply({
+      upsertEntries: [entry('l', 0, 7_200_000, { locked: true })],
+      editLocked: ['l'],
+    });
+    expect(snapshot(db).entries[0]).toMatchObject({ end: 7_200_000, locked: true });
+    // Only the entries it names.
+    apply({ upsertEntries: [entry('m', 0, 10, { locked: true })] });
+    expect(() =>
+      apply({ upsertEntries: [entry('m', 0, 20, { locked: true })], editLocked: ['l'] }),
+    ).toThrow(/Locked entries can’t be changed/);
+  });
+
   it('saving a locked entry unchanged is fine', () => {
     apply({ upsertEntries: [entry('l', 0, 3_600_000, { locked: true })] });
     expect(snapshot(db).entries).toHaveLength(1);

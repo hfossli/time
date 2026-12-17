@@ -115,6 +115,7 @@ export const changeInput = z.object({
   deleteProjects: z.array(id).default([]),
   deleteNotes: z.array(id).default([]),
   upsertNotes: z.array(noteInput).default([]),
+  editLocked: z.array(id).default([]),
 });
 
 export type ChangeInput = z.output<typeof changeInput>;

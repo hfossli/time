@@ -191,3 +191,54 @@ test('the month selection keeps following the pointer past the grid edges', asyn
   await page.mouse.up();
   await expect(page.getByRole('dialog').getByTestId('slot')).toHaveCount(20);
 });
+
+test('a locked entry can be edited on purpose and stays locked (TIM-14)', async ({
+  page,
+  request,
+}) => {
+  await seed(request, { upsertEntries: [entry('invoiced', '2026-12-01', '09:00', '11:00', true)] });
+  await open(page, 'week');
+  const block = page.locator('.tg-event', { hasText: 'invoiced' });
+  const dialog = page.getByRole('dialog', { name: 'Time entry' });
+
+  // Unlock, edit, lock again, save: the edits are kept and it stays locked.
+  await block.click();
+  await dialog.getByTestId('pill-locked').click();
+  await dialog.getByLabel('Quick entry').fill('10-13 reworked');
+  await dialog.getByTestId('pill-locked').click();
+  await expect(dialog.getByTestId('pill-locked')).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByLabel('Quick entry')).toBeEnabled();
+  await dialog.getByRole('button', { name: /^Save/ }).click();
+  await settled(page);
+  let [saved] = (await snapshot(request)).entries;
+  expect(saved).toMatchObject({ description: 'reworked', duration: 3 * HOUR, locked: true });
+
+  // Edit… asks first; Escape closes only the question, cancelling keeps it read-only.
+  await page.locator('.tg-event', { hasText: 'reworked' }).click();
+  await expect(dialog.getByLabel('Quick entry')).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Edit…' }).click();
+  const ask = page.getByRole('dialog', { name: 'Edit locked entry?' });
+  await expect(ask).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(ask).toHaveCount(0);
+  await expect(dialog.getByLabel('Quick entry')).toBeDisabled();
+
+  // Confirming makes it editable while it stays locked.
+  await dialog.getByRole('button', { name: 'Edit…' }).click();
+  await ask.getByRole('button', { name: 'Edit entry' }).click();
+  await expect(dialog.getByLabel('Quick entry')).toBeFocused();
+  await expect(dialog.getByTestId('pill-locked')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.type('finalized');
+  await page.keyboard.press('Enter');
+  await settled(page);
+  [saved] = (await snapshot(request)).entries;
+  expect(saved).toMatchObject({ description: 'finalized', duration: 3 * HOUR, locked: true });
+
+  // Undo is just as deliberate.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('.tg-event', { hasText: 'reworked' })).toBeVisible();
+  await settled(page);
+  [saved] = (await snapshot(request)).entries;
+  expect(saved).toMatchObject({ description: 'reworked', locked: true });
+});
