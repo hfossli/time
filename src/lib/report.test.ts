@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry, Project } from '../../shared/types.ts';
 import { monthRange } from './period.ts';
-import { groupByDay, monthReport, periodReports, rangeReport, reportGrid } from './report.ts';
+import {
+  groupByDay,
+  monthReport,
+  periodReports,
+  rangeReport,
+  reportGrid,
+  withoutColumns,
+} from './report.ts';
 
 const H = 3_600_000;
 const acme: Project = {
@@ -140,5 +147,30 @@ describe('periods', () => {
     expect(year[10].ms / H).toBe(8);
     expect(year[11].ms / H).toBe(18.5);
     expect(year[0].lines).toEqual([]);
+  });
+});
+
+describe('withoutColumns', () => {
+  const grid = [
+    ['Month', 'Project', 'Task', 'Hours', 'Billable hours', 'Rate', 'Currency', 'Amount'],
+    ['2026-12', 'Acme', 'Review', '2', '2', '1000', 'NOK', '2000'],
+  ];
+
+  it('leaves the sheet as it is when nothing is hidden', () => {
+    expect(withoutColumns(grid, [])).toBe(grid);
+  });
+
+  it('drops the sheet columns of hidden Report columns', () => {
+    expect(withoutColumns(grid, ['hours', 'rate'])).toEqual([
+      ['Month', 'Project', 'Task', 'Billable hours', 'Currency', 'Amount'],
+      ['2026-12', 'Acme', 'Review', '2', 'NOK', '2000'],
+    ]);
+  });
+
+  it('drops Currency only when neither Rate nor Amount shows', () => {
+    expect(withoutColumns(grid, ['billable', 'rate', 'amount'])).toEqual([
+      ['Month', 'Project', 'Task', 'Hours'],
+      ['2026-12', 'Acme', 'Review', '2'],
+    ]);
   });
 });

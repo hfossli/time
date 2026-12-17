@@ -94,6 +94,53 @@ test('monthly report: set an hourly rate, see the billable amount, switch months
   await expect(amount).toHaveText(/NOK\s4,800/);
 });
 
+test('columns can be hidden in both tables; copy leaves them out; remembered', async ({ page }) => {
+  await open(page, 'reports');
+  await pickPeriod(page, (p) => p.locator('.pp-cell[data-month="2026-12"]').click());
+  const projects = page.getByTestId('report-projects');
+  const breakdown = page.getByTestId('report-breakdown');
+  const projectHeaders = projects.locator('thead th');
+  const breakdownHeaders = breakdown.locator('thead th');
+  await expect(projectHeaders).toHaveText(['Project', 'Hours', 'Billable', 'Rate', 'Amount']);
+  await expect(breakdownHeaders).toHaveText(['Week', 'Hours', 'Billable', 'Amount']);
+
+  // Press on Rate and drag down over Amount: both hidden in one stroke.
+  await projects.getByRole('button', { name: 'Columns' }).click();
+  const menu = page.getByRole('group', { name: 'Columns' });
+  const rate = (await menu.getByRole('checkbox', { name: 'Rate' }).boundingBox())!;
+  const amount = (await menu.getByRole('checkbox', { name: 'Amount' }).boundingBox())!;
+  await page.mouse.move(rate.x + 10, rate.y + rate.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(amount.x + 10, amount.y + amount.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(menu.getByRole('checkbox', { name: 'Amount' })).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
+  await page.keyboard.press('Escape');
+  await expect(projectHeaders).toHaveText(['Project', 'Hours', 'Billable']);
+  await expect(projects.locator('tfoot td')).toHaveCount(3);
+  // The breakdown follows (it has no Rate column, so one is hidden there).
+  await expect(breakdownHeaders).toHaveText(['Week', 'Hours', 'Billable']);
+  await expect(breakdown.getByRole('button', { name: 'Columns · 1 hidden' })).toBeVisible();
+
+  // Copy gives what's shown.
+  await projects.getByRole('button', { name: 'Copy' }).click();
+  await expect(page.getByTestId('toast').first()).toContainText('Copied');
+  expect((await readClipboard(page)).split('\n')).toEqual([
+    'Month\tProject\tTask\tHours\tBillable hours',
+    '2026-12\tAcme\tDesign review\t9.5\t9.5',
+    '2026-12\tAcme\tStandup\t1\t0',
+  ]);
+
+  // Remembered, and easy to undo.
+  await page.reload();
+  await expect(projectHeaders).toHaveText(['Project', 'Hours', 'Billable']);
+  await projects.getByRole('button', { name: 'Columns · 2 hidden' }).click();
+  await page.getByRole('button', { name: 'Show all' }).click();
+  await expect(projectHeaders).toHaveCount(5);
+});
+
 test('pick a week, a span of months by Shift+click or drag, presets and drill-down', async ({
   page,
   request,

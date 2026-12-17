@@ -4,7 +4,6 @@ import {
   ArrowUp,
   ArrowUpDown,
   Check,
-  Columns3,
   Eye,
   EyeOff,
   ClipboardPaste,
@@ -17,8 +16,8 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Entry, Project } from '../../shared/types.ts';
 import { entryMenu, setLocked } from '../actions.ts';
+import { ColumnsMenu } from '../components/ColumnsMenu.tsx';
 import { DatePicker } from '../components/DatePicker.tsx';
-import { Popover } from '../components/Popover.tsx';
 import { modKey, useElementSize, useEntriesIn, useNow } from '../hooks.ts';
 import { soleProject } from '../lib/filter.ts';
 import { localeDateOrder } from '../lib/parse.ts';
@@ -47,7 +46,6 @@ import { commit, deleteEntries, newId, snapshotQuery, useData } from '../store/d
 import { toast } from '../store/toasts.ts';
 import { copyGrid, downloadCsv as saveCsv } from '../exportGrid.ts';
 import { openMenu } from '../store/menu.ts';
-import { paintToggle } from '../paintToggle.ts';
 import { setTableColumn, toggleTableColumn, ui, useUi, visibleRange } from '../store/ui.ts';
 
 const ROW_H = 32;
@@ -154,7 +152,6 @@ export function TableView() {
     setShownFor(hidden);
     setSel(null);
   }
-  const [columnsMenu, setColumnsMenu] = useState<HTMLElement | null>(null);
   const [editing, setEditingState] = useState<Editing | null>(null);
   /** Double-clicked date cell: shows the month calendar anchored to it. */
   const [datePicker, setDatePicker] = useState<{ r: number; anchor: HTMLElement } | null>(null);
@@ -810,50 +807,12 @@ export function TableView() {
             rows
           </button>
         )}
-        <button
-          className="btn sm"
-          aria-expanded={columnsMenu !== null}
-          onClick={(e) => setColumnsMenu(columnsMenu ? null : e.currentTarget)}
-          title="Show or hide columns"
-        >
-          <Columns3 size={14} />
-          {hidden.length ? `Columns · ${hidden.length} hidden` : 'Columns'}
-        </button>
-        {columnsMenu && (
-          <Popover anchor={columnsMenu} onClose={() => setColumnsMenu(null)} width={200}>
-            <div className="tv-columns" role="group" aria-label="Columns">
-              {COLUMN_LIST.map((col) => {
-                const shown = !hidden.includes(col.key);
-                return (
-                  <div
-                    key={col.key}
-                    className="tv-column-toggle"
-                    role="checkbox"
-                    aria-checked={shown}
-                    aria-label={col.title}
-                    tabIndex={0}
-                    {...paintToggle('columns', shown, (on) => setTableColumn(col.key, on))}
-                    onKeyDown={(e) => {
-                      if (e.key !== ' ' && e.key !== 'Enter') return;
-                      e.preventDefault();
-                      toggleTableColumn(col.key);
-                    }}
-                  >
-                    <span className={`tv-check ${shown ? 'on' : ''}`} aria-hidden>
-                      {shown && <Check size={11} strokeWidth={3} />}
-                    </span>
-                    {col.title}
-                  </div>
-                );
-              })}
-              {hidden.length > 0 && (
-                <button className="btn sm" onClick={() => ui.set({ tableHidden: [] })}>
-                  Show all
-                </button>
-              )}
-            </div>
-          </Popover>
-        )}
+        <ColumnsMenu
+          columns={COLUMN_LIST}
+          hidden={hidden}
+          onSet={setTableColumn}
+          onShowAll={() => ui.set({ tableHidden: [] })}
+        />
         <button
           className="btn sm"
           onClick={copyAll}
