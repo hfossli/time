@@ -31,6 +31,7 @@
   --note-text: #e6c06a;
   --note-soft: rgb(230 192 106 / 12%);
   --success: #4cb782;
+  --font-display: 'Archivo Variable', 'Inter Variable', sans-serif;
 }
 
 [data-theme='light'] {
@@ -298,14 +299,17 @@ button {
   font-weight: 600;
   font-size: 14px;
 }
-.ws-logo {
-  width: 20px;
-  height: 20px;
-  border-radius: 5px;
-  background: linear-gradient(135deg, #7b84f0, #4a54c6);
-  display: grid;
-  place-items: center;
-  color: #fff;
+.ws .logo {
+  flex: none;
+}
+/* The name, in the display face: Archivo Expanded, heavy. Only for the brand, not the UI. */
+.wordmark {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 125%;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  line-height: 1;
 }
 .ws-spacer {
   flex: 1;

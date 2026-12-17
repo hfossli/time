@@ -4,58 +4,59 @@
 
 ## Where things are
 
-| Path                                                    | What                                                                                                     |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `shared/types.ts`                                       | Domain + wire types (`Entry`, `Project`, `Note`, `Change`) shared by server and client                   |
-| `server/app.ts`                                         | The Hono API (`/api/*`); exports `AppType` for the typed client                                          |
-| `server/schema.ts`                                      | zod request schemas (validation lives here)                                                              |
-| `server/repo.ts`                                        | SQL: snapshot/list queries and the atomic `applyChange`                                                  |
-| `server/db.ts`                                          | Opens SQLite (`node:sqlite`) and runs migrations (`PRAGMA user_version`)                                 |
-| `server/vite-plugin.ts`                                 | Mounts the Hono app inside the Vite dev server (`pnpm dev` is one process)                               |
-| `server/main.ts`                                        | Production server (`@hono/node-server`): `dist/` + API                                                   |
-| `server/sample.ts`                                      | Deterministic demo data (seed script, e2e tests, screenshots)                                            |
-| `src/lib/`                                              | Pure logic, unit tested — see below                                                                      |
-| `src/lib/entry.ts`                                      | Entry rules: timed / untimed / running, `normalizeEntry` (day + duration follow the times)               |
-| `src/lib/quick.ts`                                      | Quick entry parser: "Huma 6.5 review", "9-17", "Note: …" → project, duration, range, description, notes  |
-| `src/lib/track.ts`                                      | Turns days + optional time ranges + duration into entry times (auto-placement)                           |
-| `src/lib/group.ts`                                      | Editing several entries in the track dialog: shared vs "Mixed" fields, what saving applies               |
-| `src/lib/table.ts`, `tsv.ts`                            | Spreadsheet semantics and the Excel/Sheets clipboard format                                              |
-| `src/lib/report.ts`, `money.ts`                         | Billing reports (project/task totals, amounts per currency), hourly rates and money formatting           |
-| `src/lib/period.ts`, `src/components/PeriodPicker.tsx`  | Periods (weeks, months, quarters, spans) and the timeline picker (`RangeDialog`, from the title)         |
-| `src/lib/chart.ts`, `src/components/HoursChart.tsx`     | The Reports hours chart: hours per day/week/month stacked by project, axis ticks, tooltip, table view    |
-| `src/components/AccumulationChart.tsx`                  | Reports: hours added up through the period, against the previous period (`accumulation`)                 |
-| `server/journal.ts`, `server/backup.ts`                 | The change log (every change with rows before/after) and daily database backups                          |
-| `src/lib/history.ts`, `src/store/timeMachine.ts`        | Replaying the change log, restore; the Changes panel's state (`ChangesPanel`, `changeAnimations.ts`)     |
-| `src/store/past.ts`                                     | While Changes shows an earlier version: views read it (`useData`) and editing is blocked                 |
-| `server/calendars.ts`, `server/ical.ts`                 | Subscribed calendars: fetching iCal feeds (secret addresses stay server-side), events via ical.js        |
-| `src/lib/calendar.ts`, `src/store/calendars.ts`         | Is a meeting tracked, events by day, project from title; calendar queries (`CalendarDialog`, sidebar)    |
-| `src/components/CalendarDrop.tsx`                       | Drop an .ics file anywhere to import a calendar (a newer export updates it)                              |
-| `src/components/MeetingCard.tsx`                        | A calendar meeting in full, on hover or click (TimeGrid's strips, blocks and all-day chips)              |
-| `src/lib/time.ts`, `parse.ts`, `stats.ts`, `layout.ts`  | Calendar math, forgiving input parsing, totals, overlapping blocks                                       |
-| `src/lib/grid.ts`                                       | The hour grid's 15-minute snapping and what a click or drag tracks                                       |
-| `src/store/data.ts`                                     | TanStack Query client + snapshot query, `commit` (optimistic, ordered, undoable changes), domain actions |
-| `src/store/api.ts`                                      | Typed Hono RPC client (`hono/client`)                                                                    |
-| `src/store/ui.ts`                                       | View, date, dialogs, preferences (localStorage)                                                          |
-| `src/store/memory.ts`                                   | What the track dialog remembers (last project, description, billable)                                    |
-| `src/store/draft.ts`                                    | The track dialog's draft (what saving would do), drawn behind it in the month/week/day views             |
-| `src/store/trail.ts`, `src/paintToggle.ts`              | The fading trail a zoom out leaves; click-and-drag toggles (calendars, columns)                          |
-| `src/components/TrackDialog.tsx`                        | The track dialog: quick entry, pills, days/time ranges, private-note mode                                |
-| `src/views/`                                            | `MonthView`, `TimeGrid` (+ `CalendarViews` for week/day), `TableView`, `ReportsView`                     |
-| `src/views/pageTransition.ts`, `src/lib/wheel.ts`       | Page slides between periods; one-step-per-gesture wheel navigation                                       |
-| `src/views/marquee.tsx`                                 | Ctrl/⌘ + drag rectangle selection of entries                                                             |
-| `src/components/ContextMenu.tsx`, `src/store/menu.ts`   | The right-click quick menu (Delete)                                                                      |
-| `src/components/`                                       | Shell (sidebar, header), dialogs, command palette, popovers                                              |
-| `src/filterNotice.ts`, `src/components/FlyingCards.tsx` | Explains entries landing in a hidden project (cards → sidebar, toast)                                    |
-| `src/components/SlotGrid.tsx`                           | The track dialog's days as a mini spreadsheet                                                            |
-| `src/components/DatePicker.tsx`                         | Month calendar popover                                                                                   |
-| `src/components/ColumnsMenu.tsx`                        | The toolbar's Columns button + menu (hide/show columns) for the Table and Reports                        |
-| `src/lib/cat.ts`, `src/components/Cat.tsx`              | The Cat: the pixel-art mascot walking along the bottom (sprites as text, a pure walk step function)      |
-| `src/actions.ts`                                        | User actions shared by views, shortcuts, palette and buttons (`track`, `editEntry`, `editNote`, …)       |
-| `src/styles/app.css`                                    | All styling; design tokens at the top (dark + light)                                                     |
-| `e2e/`                                                  | Playwright tests; `screenshots.spec.ts` regenerates `screenshots/`                                       |
-| `ADR/`                                                  | Architecture decision records                                                                            |
-| `data/time.sqlite`                                      | The database (git-ignored). Override with `TIME_DB=/path/to.sqlite`                                      |
-| `data/backups/`                                         | Daily + pre-migration copies of the database (`TIME_BACKUP_DIR`, `TIME_BACKUP=off`)                      |
+| Path                                                    | What                                                                                                      |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `shared/types.ts`                                       | Domain + wire types (`Entry`, `Project`, `Note`, `Change`) shared by server and client                    |
+| `server/app.ts`                                         | The Hono API (`/api/*`); exports `AppType` for the typed client                                           |
+| `server/schema.ts`                                      | zod request schemas (validation lives here)                                                               |
+| `server/repo.ts`                                        | SQL: snapshot/list queries and the atomic `applyChange`                                                   |
+| `server/db.ts`                                          | Opens SQLite (`node:sqlite`) and runs migrations (`PRAGMA user_version`)                                  |
+| `server/vite-plugin.ts`                                 | Mounts the Hono app inside the Vite dev server (`pnpm dev` is one process)                                |
+| `server/main.ts`                                        | Production server (`@hono/node-server`): `dist/` + API                                                    |
+| `server/sample.ts`                                      | Deterministic demo data (seed script, e2e tests, screenshots)                                             |
+| `src/lib/`                                              | Pure logic, unit tested — see below                                                                       |
+| `src/lib/entry.ts`                                      | Entry rules: timed / untimed / running, `normalizeEntry` (day + duration follow the times)                |
+| `src/lib/quick.ts`                                      | Quick entry parser: "Huma 6.5 review", "9-17", "Note: …" → project, duration, range, description, notes   |
+| `src/lib/track.ts`                                      | Turns days + optional time ranges + duration into entry times (auto-placement)                            |
+| `src/lib/group.ts`                                      | Editing several entries in the track dialog: shared vs "Mixed" fields, what saving applies                |
+| `src/lib/table.ts`, `tsv.ts`                            | Spreadsheet semantics and the Excel/Sheets clipboard format                                               |
+| `src/lib/report.ts`, `money.ts`                         | Billing reports (project/task totals, amounts per currency), hourly rates and money formatting            |
+| `src/lib/period.ts`, `src/components/PeriodPicker.tsx`  | Periods (weeks, months, quarters, spans) and the timeline picker (`RangeDialog`, from the title)          |
+| `src/lib/chart.ts`, `src/components/HoursChart.tsx`     | The Reports hours chart: hours per day/week/month stacked by project, axis ticks, tooltip, table view     |
+| `src/components/AccumulationChart.tsx`                  | Reports: hours added up through the period, against the previous period (`accumulation`)                  |
+| `server/journal.ts`, `server/backup.ts`                 | The change log (every change with rows before/after) and daily database backups                           |
+| `src/lib/history.ts`, `src/store/timeMachine.ts`        | Replaying the change log, restore; the Changes panel's state (`ChangesPanel`, `changeAnimations.ts`)      |
+| `src/store/past.ts`                                     | While Changes shows an earlier version: views read it (`useData`) and editing is blocked                  |
+| `server/calendars.ts`, `server/ical.ts`                 | Subscribed calendars: fetching iCal feeds (secret addresses stay server-side), events via ical.js         |
+| `src/lib/calendar.ts`, `src/store/calendars.ts`         | Is a meeting tracked, events by day, project from title; calendar queries (`CalendarDialog`, sidebar)     |
+| `src/components/CalendarDrop.tsx`                       | Drop an .ics file anywhere to import a calendar (a newer export updates it)                               |
+| `src/components/MeetingCard.tsx`                        | A calendar meeting in full, on hover or click (TimeGrid's strips, blocks and all-day chips)               |
+| `src/lib/time.ts`, `parse.ts`, `stats.ts`, `layout.ts`  | Calendar math, forgiving input parsing, totals, overlapping blocks                                        |
+| `src/lib/grid.ts`                                       | The hour grid's 15-minute snapping and what a click or drag tracks                                        |
+| `src/store/data.ts`                                     | TanStack Query client + snapshot query, `commit` (optimistic, ordered, undoable changes), domain actions  |
+| `src/store/api.ts`                                      | Typed Hono RPC client (`hono/client`)                                                                     |
+| `src/store/ui.ts`                                       | View, date, dialogs, preferences (localStorage)                                                           |
+| `src/store/memory.ts`                                   | What the track dialog remembers (last project, description, billable)                                     |
+| `src/store/draft.ts`                                    | The track dialog's draft (what saving would do), drawn behind it in the month/week/day views              |
+| `src/store/trail.ts`, `src/paintToggle.ts`              | The fading trail a zoom out leaves; click-and-drag toggles (calendars, columns)                           |
+| `src/components/TrackDialog.tsx`                        | The track dialog: quick entry, pills, days/time ranges, private-note mode                                 |
+| `src/views/`                                            | `MonthView`, `TimeGrid` (+ `CalendarViews` for week/day), `TableView`, `ReportsView`                      |
+| `src/views/pageTransition.ts`, `src/lib/wheel.ts`       | Page slides between periods; one-step-per-gesture wheel navigation                                        |
+| `src/views/marquee.tsx`                                 | Ctrl/⌘ + drag rectangle selection of entries                                                              |
+| `src/components/ContextMenu.tsx`, `src/store/menu.ts`   | The right-click quick menu (Delete)                                                                       |
+| `src/components/`                                       | Shell (sidebar, header), dialogs, command palette, popovers                                               |
+| `src/filterNotice.ts`, `src/components/FlyingCards.tsx` | Explains entries landing in a hidden project (cards → sidebar, toast)                                     |
+| `src/components/SlotGrid.tsx`                           | The track dialog's days as a mini spreadsheet                                                             |
+| `src/components/DatePicker.tsx`                         | Month calendar popover                                                                                    |
+| `src/components/ColumnsMenu.tsx`                        | The toolbar's Columns button + menu (hide/show columns) for the Table and Reports                         |
+| `src/lib/cat.ts`, `src/components/Cat.tsx`              | The Cat: the pixel-art mascot walking along the bottom (sprites as text, a pure walk step function)       |
+| `src/components/Logo.tsx`, `public/favicon.svg`         | The Logo (stopwatch mark) and favicon — one drawing, change both; the Wordmark's font is `--font-display` |
+| `src/actions.ts`                                        | User actions shared by views, shortcuts, palette and buttons (`track`, `editEntry`, `editNote`, …)        |
+| `src/styles/app.css`                                    | All styling; design tokens at the top (dark + light)                                                      |
+| `e2e/`                                                  | Playwright tests; `screenshots.spec.ts` regenerates `screenshots/`                                        |
+| `ADR/`                                                  | Architecture decision records                                                                             |
+| `data/time.sqlite`                                      | The database (git-ignored). Override with `TIME_DB=/path/to.sqlite`                                       |
+| `data/backups/`                                         | Daily + pre-migration copies of the database (`TIME_BACKUP_DIR`, `TIME_BACKUP=off`)                       |
 
 See ARCHITECTURE.md for how it fits together and GLOSSARY.md for the vocabulary. README.md is the
 short introduction for people trying it out — keep it short, and keep its quick start true.

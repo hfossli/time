@@ -301,6 +301,14 @@ entries are kept as they are).
 **Backup** — A copy of the database file: one per day (last 30) and one before each migration, in
 `data/backups/` or `TIME_BACKUP_DIR`.
 
+## Brand
+
+**Logo** (`Logo`) — The app's mark: a white stopwatch on an indigo rounded square, with the time tracked
+so far drawn as a wedge. Top left of the sidebar and the favicon (`public/favicon.svg`, the same drawing).
+
+**Wordmark** (`.wordmark`) — The name "Time" set in the display face (`--font-display`): Archivo
+Expanded, extra bold. Only the brand uses it; the rest of the UI stays in Inter.
+
 ## Mascot
 
 **Cat** (`Cat`) — The app's mascot: a little pixel-art cat that walks along the bottom of the window,
