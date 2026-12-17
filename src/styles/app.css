@@ -752,7 +752,7 @@ button {
   margin-top: 8px;
 }
 
-/* ——— Cat (the mascot, walking along the bottom) ——————————————————————— */
+/* ——— Cat (the mascot, walking along the bottom, or on top of a dialog) ————————— */
 
 .cat {
   position: fixed;
@@ -766,6 +766,11 @@ button {
 }
 .cat svg {
   display: block;
+}
+/* Up on a dialog (or on the way there): in front of the dimmed page, behind popovers. */
+.cat:not([data-on='floor']),
+.cat[data-pose='jump'] {
+  z-index: 45;
 }
 
 /* ——— Toasts ————————————————————————————————————————————————————————— */
