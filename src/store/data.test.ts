@@ -52,6 +52,15 @@ describe('undo', () => {
     });
   });
 
+  it('undoes and redoes a deliberate edit of a locked entry deliberately too', () => {
+    const before = state([], [entry('a', { locked: true })]);
+    const change = { upsertEntries: [entry('a', { locked: true, end: 2000 })], editLocked: ['a'] };
+    expectUndoable(before, change);
+    const inverse = invert(change, before);
+    expect(inverse.editLocked).toEqual(['a']);
+    expect(invert(inverse, applyTo(before, change)).editLocked).toEqual(['a']);
+  });
+
   it('reverts deleting a project together with clearing it from entries', () => {
     const before = state([project], [entry('a', { projectId: 'p' })]);
     expectUndoable(before, {

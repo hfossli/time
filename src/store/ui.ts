@@ -41,6 +41,8 @@ export type TrackInit =
       prefill?: { description: string; projectId: string | null };
     }
   | { kind: 'entry'; entry: Entry; mode?: 'entry' | 'note' }
+  /** Several entries edited together (none running): each keeps its own day and times. */
+  | { kind: 'entries'; entries: Entry[] }
   | { kind: 'note'; note: Note };
 
 export type DialogPlace = 'center' | 'left' | 'right';

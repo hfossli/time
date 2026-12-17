@@ -18,6 +18,7 @@
 | `src/lib/entry.ts`                                      | Entry rules: timed / untimed / running, `normalizeEntry` (day + duration follow the times)               |
 | `src/lib/quick.ts`                                      | Quick entry parser: "Huma 6.5 review", "9-17", "Note: …" → project, duration, range, description, notes  |
 | `src/lib/track.ts`                                      | Turns days + optional time ranges + duration into entry times (auto-placement)                           |
+| `src/lib/group.ts`                                      | Editing several entries in the track dialog: shared vs "Mixed" fields, what saving applies               |
 | `src/lib/table.ts`, `tsv.ts`                            | Spreadsheet semantics and the Excel/Sheets clipboard format                                              |
 | `src/lib/report.ts`, `money.ts`                         | Billing reports (project/task totals, amounts per currency), hourly rates and money formatting           |
 | `src/lib/period.ts`, `src/components/PeriodPicker.tsx`  | Periods (weeks, months, quarters, spans) and the timeline picker (`RangeDialog`, from the title)         |

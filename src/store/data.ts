@@ -123,6 +123,8 @@ export function invert(change: Change, s: DataState): Required<Change> {
     deleteProjects: [],
     deleteNotes: [],
     upsertNotes: [],
+    // Undoing a deliberate edit of a locked entry is just as deliberate.
+    editLocked: [...(change.editLocked ?? [])],
   };
   for (const p of change.upsertProjects ?? []) {
     const old = s.projects.get(p.id);
@@ -273,12 +275,22 @@ export function draftEntry(fields: Partial<Entry>): Entry {
   });
 }
 
-/** Saves entries; a new running entry stops the one that is running. Locked entries stay as they are. */
-export function saveEntries(input: Entry[], label: string): void {
+/**
+ * Saves entries; a new running entry stops the one that is running. Locked entries stay as they are,
+ * unless `editLocked` says the user chose to edit them (they're saved, and stay locked).
+ */
+export function saveEntries(
+  input: Entry[],
+  label: string,
+  options: { editLocked?: boolean } = {},
+): void {
   const stored = getData().entries;
+  const editLocked: string[] = [];
   const entries = input.filter((e) => {
     const old = stored.get(e.id);
-    return !(old?.locked && e.locked);
+    if (!(old?.locked && e.locked)) return true;
+    if (options.editLocked) editLocked.push(e.id);
+    return options.editLocked === true;
   });
   if (entries.length < input.length) toast('Locked entries can’t be changed — unlock them first');
   if (entries.length === 0) return;
@@ -288,16 +300,25 @@ export function saveEntries(input: Entry[], label: string): void {
   if (running && entries.some((e) => isRunning(e) && e.id !== running.id))
     upsertEntries.push({ ...running, end: Math.max(now, running.start), updatedAt: now });
   upsertEntries.push(...entries.map((e) => ({ ...e, updatedAt: now })));
-  commit({ upsertEntries }, label);
+  commit(editLocked.length ? { upsertEntries, editLocked } : { upsertEntries }, label);
 }
 
-export function saveEntry(entry: Entry, label = 'Save entry'): void {
-  saveEntries([entry], getData().entries.has(entry.id) ? label : 'Create entry');
+export function saveEntry(
+  entry: Entry,
+  label = 'Save entry',
+  options: { editLocked?: boolean } = {},
+): void {
+  saveEntries([entry], getData().entries.has(entry.id) ? label : 'Create entry', options);
 }
 
-export function updateEntry(id: string, patch: Partial<Entry>, label = 'Edit entry'): void {
+export function updateEntry(
+  id: string,
+  patch: Partial<Entry>,
+  label = 'Edit entry',
+  options: { editLocked?: boolean } = {},
+): void {
   const entry = getData().entries.get(id);
-  if (entry) saveEntry({ ...entry, ...patch }, label);
+  if (entry) saveEntry({ ...entry, ...patch }, label, options);
 }
 
 /** "entry", "3 entries", "2 entries and 1 note" … */

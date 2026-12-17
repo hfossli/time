@@ -75,6 +75,11 @@ export interface Change {
   deleteProjects?: string[];
   deleteNotes?: string[];
   upsertNotes?: Note[];
+  /**
+   * Locked entries this change edits on purpose (the track dialog's "Edit locked entry?"). Without
+   * this, the server refuses to change an entry that is locked and stays locked.
+   */
+  editLocked?: string[];
 }
 
 export interface Snapshot {

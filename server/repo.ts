@@ -196,9 +196,10 @@ export function applyChange(db: Db, change: ChangeInput, now = Date.now()): Snap
 function assertUnlocked(change: ChangeInput, stored: (id: string) => EntryRow | undefined) {
   for (const id of change.deleteEntries)
     if (stored(id)?.locked === 1) throw new ValidationError('Locked entries can’t be deleted');
+  const deliberate = new Set(change.editLocked);
   for (const e of change.upsertEntries) {
     const old = stored(e.id);
-    if (!old || old.locked !== 1 || !e.locked) continue;
+    if (!old || old.locked !== 1 || !e.locked || deliberate.has(e.id)) continue;
     const same =
       old.description === e.description &&
       old.note === e.note &&
