@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
 import { AccumulationChart } from '../components/AccumulationChart.tsx';
+import { ColumnsMenu } from '../components/ColumnsMenu.tsx';
 import { HoursChart } from '../components/HoursChart.tsx';
 import { useFilteredByDay } from '../components/PeriodPicker.tsx';
 import { copyGrid, downloadCsv } from '../exportGrid.ts';
@@ -29,18 +30,31 @@ import {
   periodReports,
   rangeReport,
   type Report,
+  type ReportColumnKey,
   type ReportLine,
+  REPORT_TABLE_COLUMNS,
   reportGrid,
+  withoutColumns,
 } from '../lib/report.ts';
 import { fromDayKey } from '../lib/time.ts';
 import { useData } from '../store/data.ts';
 import { toast } from '../store/toasts.ts';
-import { openDialog, setReportRange, showAllProjects, ui, useUi } from '../store/ui.ts';
+import {
+  openDialog,
+  setReportColumn,
+  setReportRange,
+  showAllProjects,
+  ui,
+  useUi,
+} from '../store/ui.ts';
 
 const money = (amounts: Money[]) =>
   amounts.length ? amounts.map((a) => formatMoney(a.amount, a.currency)).join(' + ') : '—';
 const hours = (ms: number) => `${formatHours(ms)} h`;
 const lineKey = (l: ReportLine) => l.projectId ?? '';
+/** The breakdown table has no Rate column. */
+const BREAKDOWN_COLUMNS = REPORT_TABLE_COLUMNS.filter((c) => c.key !== 'rate');
+type Shown = (key: ReportColumnKey) => boolean;
 
 /**
  * Billing report for a period — a month by default, since clients are billed per calendar month, or
@@ -52,6 +66,16 @@ export function ReportsView() {
   const range = useUi((s) => s.reportRange);
   const weekStartsOn = useUi((s) => s.weekStartsOn);
   const hidden = useUi((s) => s.hiddenProjects);
+  const hiddenColumns = useUi((s) => s.reportHidden);
+  const shown: Shown = (key) => !hiddenColumns.includes(key);
+  const columnsMenu = (columns: typeof REPORT_TABLE_COLUMNS) => (
+    <ColumnsMenu
+      columns={columns}
+      hidden={hiddenColumns.filter((k) => columns.some((c) => c.key === k))}
+      onSet={setReportColumn}
+      onShowAll={() => ui.set({ reportHidden: [] })}
+    />
+  );
   const projects = useData((s) => s.projects);
   const now = useNow();
 
@@ -103,8 +127,9 @@ export function ReportsView() {
 
   const t = periodTitle(range, weekStartsOn);
   const title = kind === 'custom' ? t.main : [t.main, t.sub].filter(Boolean).join(' ');
+  const sheet = () => withoutColumns(reportGrid(byDay, projects, range, now), hiddenColumns);
   const copy = async () => {
-    await copyGrid(reportGrid(byDay, projects, range, now));
+    await copyGrid(sheet());
     toast(`Copied the ${title} report — paste into Excel or Google Sheets`);
   };
   const filename =
@@ -166,14 +191,15 @@ export function ReportsView() {
                   ))}
                 </div>
               )}
+              {columnsMenu(BREAKDOWN_COLUMNS)}
             </div>
             <table className="rv-table">
               <thead>
                 <tr>
                   <th>{unit === 'month' ? 'Month' : 'Week'}</th>
-                  <th className="num">Hours</th>
-                  <th className="num">Billable</th>
-                  <th className="num">Amount</th>
+                  {shown('hours') && <th className="num">Hours</th>}
+                  {shown('billable') && <th className="num">Billable</th>}
+                  {shown('amount') && <th className="num">Amount</th>}
                 </tr>
               </thead>
               <tbody>
@@ -210,14 +236,17 @@ export function ReportsView() {
                             </button>
                           </span>
                         </td>
-                        <td className="num">{formatHours(r.ms)}</td>
-                        <td className="num">{formatHours(r.billableMs)}</td>
-                        <td className="num strong">{money(r.amounts)}</td>
+                        {shown('hours') && <td className="num">{formatHours(r.ms)}</td>}
+                        {shown('billable') && <td className="num">{formatHours(r.billableMs)}</td>}
+                        {shown('amount') && <td className="num strong">{money(r.amounts)}</td>}
                       </tr>
                       {open &&
                         (r.lines.length === 0 ? (
                           <tr className="rv-task">
-                            <td colSpan={4} className="muted">
+                            <td
+                              colSpan={1 + BREAKDOWN_COLUMNS.filter((c) => shown(c.key)).length}
+                              className="muted"
+                            >
                               No time tracked
                             </td>
                           </tr>
@@ -237,13 +266,17 @@ export function ReportsView() {
                                   <span className={line.projectId ? '' : 'muted'}>{line.name}</span>
                                 </span>
                               </td>
-                              <td className="num">{formatHours(line.ms)}</td>
-                              <td className="num">{formatHours(line.billableMs)}</td>
-                              <td className="num">
-                                {line.amount === null || !line.currency
-                                  ? '—'
-                                  : formatMoney(line.amount, line.currency)}
-                              </td>
+                              {shown('hours') && <td className="num">{formatHours(line.ms)}</td>}
+                              {shown('billable') && (
+                                <td className="num">{formatHours(line.billableMs)}</td>
+                              )}
+                              {shown('amount') && (
+                                <td className="num">
+                                  {line.amount === null || !line.currency
+                                    ? '—'
+                                    : formatMoney(line.amount, line.currency)}
+                                </td>
+                              )}
                             </tr>
                           ))
                         ))}
@@ -255,7 +288,7 @@ export function ReportsView() {
           </section>
         )}
 
-        <section className="rv-section">
+        <section className="rv-section" data-testid="report-projects">
           <div className="rv-toolbar">
             <h2>By project</h2>
             <span className="spacer" />
@@ -269,15 +302,14 @@ export function ReportsView() {
               {allExpanded ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
               {allExpanded ? 'Collapse' : 'Show tasks'}
             </button>
+            {columnsMenu(REPORT_TABLE_COLUMNS)}
             <button className="btn sm" disabled={report.lines.length === 0} onClick={copy}>
               <Copy size={14} /> Copy
             </button>
             <button
               className="btn sm"
               disabled={report.lines.length === 0}
-              onClick={() =>
-                downloadCsv(reportGrid(byDay, projects, range, now), `${filename}.csv`)
-              }
+              onClick={() => downloadCsv(sheet(), `${filename}.csv`)}
             >
               <Download size={14} /> CSV
             </button>
@@ -290,10 +322,10 @@ export function ReportsView() {
               <thead>
                 <tr>
                   <th>Project</th>
-                  <th className="num">Hours</th>
-                  <th className="num">Billable</th>
-                  <th className="num">Rate</th>
-                  <th className="num">Amount</th>
+                  {shown('hours') && <th className="num">Hours</th>}
+                  {shown('billable') && <th className="num">Billable</th>}
+                  {shown('rate') && <th className="num">Rate</th>}
+                  {shown('amount') && <th className="num">Amount</th>}
                 </tr>
               </thead>
               <tbody>
@@ -301,19 +333,27 @@ export function ReportsView() {
                   const key = lineKey(line);
                   const open = expanded.has(key);
                   return (
-                    <ProjectRows key={key} line={line} open={open} onToggle={() => toggle(key)} />
+                    <ProjectRows
+                      key={key}
+                      line={line}
+                      open={open}
+                      shown={shown}
+                      onToggle={() => toggle(key)}
+                    />
                   );
                 })}
               </tbody>
               <tfoot>
                 <tr>
                   <td>Total</td>
-                  <td className="num">{formatHours(report.ms)}</td>
-                  <td className="num">{formatHours(report.billableMs)}</td>
-                  <td />
-                  <td className="num" data-testid="report-total">
-                    {money(report.amounts)}
-                  </td>
+                  {shown('hours') && <td className="num">{formatHours(report.ms)}</td>}
+                  {shown('billable') && <td className="num">{formatHours(report.billableMs)}</td>}
+                  {shown('rate') && <td />}
+                  {shown('amount') && (
+                    <td className="num" data-testid="report-total">
+                      {money(report.amounts)}
+                    </td>
+                  )}
                 </tr>
               </tfoot>
             </table>
@@ -417,10 +457,12 @@ function Notices({ report, hiddenNames: names }: { report: Report; hiddenNames: 
 function ProjectRows({
   line,
   open,
+  shown,
   onToggle,
 }: {
   line: ReportLine;
   open: boolean;
+  shown: Shown;
   onToggle: () => void;
 }) {
   const rate = line.rate;
@@ -444,25 +486,27 @@ function ProjectRows({
             </span>
           </span>
         </td>
-        <td className="num">{formatHours(line.ms)}</td>
-        <td className="num">{formatHours(line.billableMs)}</td>
-        <td className="num">
-          {line.projectId === null ? (
-            <span className="muted">—</span>
-          ) : (
-            <button
-              className={`rate-btn ${rate === null ? (line.billableMs ? 'missing' : 'none') : ''}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                openDialog({ kind: 'project', projectId: line.projectId });
-              }}
-              title="Edit hourly rate"
-            >
-              {rate === null ? 'Set rate' : `${formatMoney(rate, line.currency ?? 'NOK')}/h`}
-            </button>
-          )}
-        </td>
-        <td className="num strong">{priced(line.amount)}</td>
+        {shown('hours') && <td className="num">{formatHours(line.ms)}</td>}
+        {shown('billable') && <td className="num">{formatHours(line.billableMs)}</td>}
+        {shown('rate') && (
+          <td className="num">
+            {line.projectId === null ? (
+              <span className="muted">—</span>
+            ) : (
+              <button
+                className={`rate-btn ${rate === null ? (line.billableMs ? 'missing' : 'none') : ''}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openDialog({ kind: 'project', projectId: line.projectId });
+                }}
+                title="Edit hourly rate"
+              >
+                {rate === null ? 'Set rate' : `${formatMoney(rate, line.currency ?? 'NOK')}/h`}
+              </button>
+            )}
+          </td>
+        )}
+        {shown('amount') && <td className="num strong">{priced(line.amount)}</td>}
       </tr>
       {open &&
         line.tasks.map((task) => (
@@ -473,10 +517,10 @@ function ProjectRows({
               </span>
               {task.entries > 1 && <span className="count">×{task.entries}</span>}
             </td>
-            <td className="num">{formatHours(task.ms)}</td>
-            <td className="num">{formatHours(task.billableMs)}</td>
-            <td />
-            <td className="num">{priced(task.amount)}</td>
+            {shown('hours') && <td className="num">{formatHours(task.ms)}</td>}
+            {shown('billable') && <td className="num">{formatHours(task.billableMs)}</td>}
+            {shown('rate') && <td />}
+            {shown('amount') && <td className="num">{priced(task.amount)}</td>}
           </tr>
         ))}
     </>

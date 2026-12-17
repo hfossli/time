@@ -31,7 +31,8 @@ hour, set in the project dialog. Optional; a project without one has no amount.
 clients are billed per month — and shows hours, billable hours, the **amount** (billable hours × rate, per
 currency), a breakdown by month or week when the period has several, and the time by project and
 **task** (entries grouped by description). Hours are **decimal hours** (7.5 = 7:30). Copy / CSV give a
-flat sheet, one row per month, project and task.
+flat sheet, one row per month, project and task. Its tables' columns can be hidden (**Columns** menu),
+which also leaves them out of Copy / CSV.
 
 **Hours chart** (`HoursChart`) — In Reports: columns of hours per day, week or month of the report
 period, stacked by project in the projects' colors (small projects folded into "other projects").

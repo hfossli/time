@@ -22,6 +22,7 @@ import {
   startOfDay,
 } from '../lib/time.ts';
 import { type ColumnKey, COLUMNS, DEFAULT_SORT, type SortState } from '../lib/table.ts';
+import type { ReportColumnKey } from '../lib/report.ts';
 import type { Slot } from '../lib/track.ts';
 import { createStore } from './createStore.ts';
 import { blockedByPast } from './past.ts';
@@ -73,6 +74,8 @@ export interface UiState {
   tableHidden: ColumnKey[];
   /** The days the Reports view covers (a month by default). */
   reportRange: DayRange;
+  /** Report table columns hidden from view (and from copy / CSV). */
+  reportHidden: ReportColumnKey[];
   theme: Theme;
   /** Projects switched off in the sidebar (ids; `''` for time without a project). */
   hiddenProjects: string[];
@@ -83,7 +86,10 @@ export interface UiState {
 }
 
 const PREFS_KEY = 'time.prefs.v1';
-type Prefs = Pick<UiState, 'view' | 'tableSort' | 'tableHidden' | 'theme' | 'hiddenProjects'> & {
+type Prefs = Pick<
+  UiState,
+  'view' | 'tableSort' | 'tableHidden' | 'reportHidden' | 'theme' | 'hiddenProjects'
+> & {
   /** The table's period. A whole week, month, quarter or year comes back as the current one. */
   tablePeriod?: DayRange | 'all';
   /** Explicit choice; otherwise the browser locale decides. */
@@ -118,6 +124,7 @@ export const ui = createStore<UiState>({
   tableSort: prefs.tableSort ?? DEFAULT_SORT,
   tableHidden: prefs.tableHidden ?? [],
   reportRange: thisMonth(),
+  reportHidden: prefs.reportHidden ?? [],
   theme: prefs.theme ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'),
   hiddenProjects: prefs.hiddenProjects ?? [],
   weekStartsOn: weekStart,
@@ -128,13 +135,22 @@ export const ui = createStore<UiState>({
 let weekStartChosen = prefs.weekStartsOn !== undefined;
 
 ui.subscribe(() => {
-  const { view, tableRange, tableSort, tableHidden, theme, hiddenProjects, weekStartsOn } =
-    ui.get();
+  const {
+    view,
+    tableRange,
+    tableSort,
+    tableHidden,
+    reportHidden,
+    theme,
+    hiddenProjects,
+    weekStartsOn,
+  } = ui.get();
   const saved: Prefs = {
     view,
     tablePeriod: tableRange ?? 'all',
     tableSort,
     tableHidden,
+    reportHidden,
     theme,
     hiddenProjects,
   };
@@ -281,6 +297,13 @@ export function setTableColumn(key: ColumnKey, shown: boolean): void {
   if (shown) return ui.set({ tableHidden: hidden.filter((k) => k !== key) });
   if (hidden.includes(key) || hidden.length >= COLUMNS.length - 1) return; // keep one
   ui.set({ tableHidden: [...hidden, key] });
+}
+
+/** Hides or shows a column of the Report tables. */
+export function setReportColumn(key: ReportColumnKey, shown: boolean): void {
+  const hidden = ui.get().reportHidden;
+  if (shown) return ui.set({ reportHidden: hidden.filter((k) => k !== key) });
+  if (!hidden.includes(key)) ui.set({ reportHidden: [...hidden, key] });
 }
 
 /** Switches a project on or off in the sidebar (`''` = time without a project). */

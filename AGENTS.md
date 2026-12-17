@@ -47,6 +47,7 @@
 | `src/filterNotice.ts`, `src/components/FlyingCards.tsx` | Explains entries landing in a hidden project (cards → sidebar, toast)                                    |
 | `src/components/SlotGrid.tsx`                           | The track dialog's days as a mini spreadsheet                                                            |
 | `src/components/DatePicker.tsx`                         | Month calendar popover                                                                                   |
+| `src/components/ColumnsMenu.tsx`                        | The toolbar's Columns button + menu (hide/show columns) for the Table and Reports                        |
 | `src/lib/cat.ts`, `src/components/Cat.tsx`              | The Cat: the pixel-art mascot walking along the bottom (sprites as text, a pure walk step function)      |
 | `src/actions.ts`                                        | User actions shared by views, shortcuts, palette and buttons (`track`, `editEntry`, `editNote`, …)       |
 | `src/styles/app.css`                                    | All styling; design tokens at the top (dark + light)                                                     |

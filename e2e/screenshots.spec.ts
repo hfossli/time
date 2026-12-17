@@ -290,6 +290,17 @@ test('hourly rate in the project dialog', async ({ page }) => {
   await page.screenshot({ path: 'screenshots/project-rate-dark.png', animations: 'disabled' });
 });
 
+test('reports: hiding columns', async ({ page }) => {
+  await open(page, 'reports');
+  const projects = page.getByTestId('report-projects');
+  await projects.getByRole('button', { name: 'Columns' }).click();
+  const menu = page.getByRole('group', { name: 'Columns' });
+  await menu.getByLabel('Rate').uncheck();
+  await menu.getByLabel('Billable').uncheck();
+  await projects.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'screenshots/reports-columns-dark.png', animations: 'disabled' });
+});
+
 test('reports: a span of months picked with Shift+click, by week', async ({ page }) => {
   await open(page, 'reports');
   await pickPeriod(page, async (picker) => {

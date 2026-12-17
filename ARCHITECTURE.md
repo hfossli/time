@@ -254,7 +254,10 @@ Shared by all views:
   makes it the report period) and
   the project table that expands into tasks.
   Entries are grouped by day once (`groupByDay`) so each month/week/period report only reads its own
-  days. Copy / CSV export one row per month, project and task (`reportGrid`; ADR 0010).
+  days. Copy / CSV export one row per month, project and task (`reportGrid`; ADR 0010). **Hidden
+  columns** (`ui.reportHidden`: Hours, Billable, Rate, Amount — the naming column always shows) apply to
+  both tables and are left out of Copy / CSV (`withoutColumns`). The Columns menu is the same component
+  as the table's (`src/components/ColumnsMenu.tsx`).
 
 ## Spreadsheet interop (Excel / Google Sheets)
 

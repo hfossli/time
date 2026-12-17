@@ -187,6 +187,16 @@ export function periodReports(
   return periods.map((p) => rangeReport(entriesIn(byDay, p), projects, p, now));
 }
 
+/** The Report tables' columns that can be hidden (the first, naming the row, always shows). */
+export type ReportColumnKey = 'hours' | 'billable' | 'rate' | 'amount';
+
+export const REPORT_TABLE_COLUMNS: { key: ReportColumnKey; title: string }[] = [
+  { key: 'hours', title: 'Hours' },
+  { key: 'billable', title: 'Billable' },
+  { key: 'rate', title: 'Rate' },
+  { key: 'amount', title: 'Amount' },
+];
+
 export const REPORT_COLUMNS = [
   'Month',
   'Project',
@@ -223,4 +233,21 @@ export function reportGrid(
           task.amount === null ? '' : sheetNumber(task.amount),
         ]);
   return rows;
+}
+
+/** Sheet columns that go with each Report table column; Currency goes with either Rate or Amount. */
+const SHEET_COLUMNS: Record<ReportColumnKey, string[]> = {
+  hours: ['Hours'],
+  billable: ['Billable hours'],
+  rate: ['Rate'],
+  amount: ['Amount'],
+};
+
+/** A report sheet (`reportGrid`) without the columns hidden in the Report tables. */
+export function withoutColumns(grid: Grid, hidden: readonly ReportColumnKey[]): Grid {
+  if (hidden.length === 0 || grid.length === 0) return grid;
+  const drop = new Set(hidden.flatMap((k) => SHEET_COLUMNS[k]));
+  if (hidden.includes('rate') && hidden.includes('amount')) drop.add('Currency');
+  const keep = grid[0].flatMap((title, i) => (drop.has(title) ? [] : [i]));
+  return grid.map((row) => keep.map((i) => row[i]));
 }
