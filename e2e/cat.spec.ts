@@ -30,3 +30,25 @@ test('the Cat sits still with reduced motion', async ({ page }) => {
   await page.waitForTimeout(500);
   expect(await catX(page)).toBe(before);
 });
+
+test('the Cat jumps onto a floating dialog, and back down when it closes', async ({ page }) => {
+  await open(page, 'week');
+  const cat = page.getByTestId('cat');
+  await page.locator('.tg-dayhead').first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(cat).toHaveAttribute('data-on', 'dialog');
+  await expect(cat).not.toHaveAttribute('data-pose', 'jump', { timeout: 3000 }); // landed
+  const top = (await dialog.boundingBox())!;
+  const box = (await cat.boundingBox())!;
+  expect(box.y + box.height).toBeCloseTo(top.y, 0); // standing on its top edge
+  expect(box.x).toBeGreaterThanOrEqual(top.x - 1);
+  expect(box.x + box.width).toBeLessThanOrEqual(top.x + top.width + 1);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(cat).toHaveAttribute('data-on', 'floor');
+  await expect(cat).not.toHaveAttribute('data-pose', 'jump', { timeout: 3000 });
+  const floor = (await cat.boundingBox())!;
+  expect(floor.y + floor.height).toBeCloseTo(900, 0);
+});

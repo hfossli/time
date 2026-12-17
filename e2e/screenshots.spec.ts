@@ -610,4 +610,17 @@ test.describe('close up', () => {
       },
     });
   });
+
+  test('the Cat on top of a dialog, close up', async ({ page }) => {
+    await open(page, 'week');
+    await page.locator('.tg-dayhead[data-day="2026-12-03"]').click();
+    const cat = page.getByTestId('cat');
+    await expect(cat).toHaveAttribute('data-on', 'dialog');
+    await expect(cat).not.toHaveAttribute('data-pose', 'jump', { timeout: 3000 });
+    const box = (await cat.boundingBox())!;
+    await page.screenshot({
+      path: 'screenshots/cat-on-dialog-dark.png',
+      clip: { x: box.x - 120, y: box.y - 30, width: box.width + 240, height: box.height + 90 },
+    });
+  });
 });
