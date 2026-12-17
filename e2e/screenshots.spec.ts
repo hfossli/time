@@ -634,6 +634,18 @@ test('sidebar: projects switched on and off', async ({ page }) => {
 
 test.describe('close up', () => {
   test.use({ deviceScaleFactor: 4 });
+  for (const theme of ['dark', 'light'] as const) {
+    test(`the Logo and Wordmark, close up (${theme})`, async ({ page }) => {
+      await open(page, 'month', theme);
+      await page.evaluate(() => document.fonts.ready);
+      const box = (await page.locator('.ws').boundingBox())!;
+      await page.screenshot({
+        path: `screenshots/logo-${theme}.png`,
+        clip: { x: box.x, y: box.y - 6, width: 120, height: box.height + 12 },
+      });
+    });
+  }
+
   test('the Cat, close up', async ({ page }) => {
     await open(page, 'month');
     const cat = page.getByTestId('cat');

@@ -18,6 +18,7 @@ import {
 import { useMemo } from 'react';
 import { openNewEntry } from '../actions.ts';
 import { modKey, useNow, useProjectList } from '../hooks.ts';
+import { Logo } from './Logo.tsx';
 import { totalsByProject } from '../lib/stats.ts';
 import { formatDuration } from '../lib/time.ts';
 import { paintToggle } from '../paintToggle.ts';
@@ -69,10 +70,8 @@ export function Sidebar() {
   return (
     <nav className="sidebar" aria-label="Sidebar">
       <div className="ws">
-        <span className="ws-logo">
-          <Clock size={13} strokeWidth={2.5} />
-        </span>
-        Time
+        <Logo />
+        <span className="wordmark">Time</span>
         <span className="ws-spacer" />
         <button
           className="btn icon sm"
