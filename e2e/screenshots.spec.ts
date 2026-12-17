@@ -211,6 +211,18 @@ test('locked entries and the unlock confirmation', async ({ page }) => {
   await page.screenshot({ path: 'screenshots/unlock-confirm-dark.png', animations: 'disabled' });
 });
 
+test('editing several selected entries together', async ({ page }) => {
+  await open(page, 'table');
+  const cell = (row: number) => page.locator(`.tv-row[data-row="${row}"] [data-col="description"]`);
+  await cell(0).click();
+  await cell(3).click({ modifiers: ['Shift'] });
+  await cell(1).click({ button: 'right' });
+  await page.screenshot({ path: 'screenshots/edit-several-menu-dark.png', animations: 'disabled' });
+  await page.getByRole('menuitem', { name: /^Edit \d+ entries…/ }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.screenshot({ path: 'screenshots/edit-several-dark.png', animations: 'disabled' });
+});
+
 test('editing a locked entry asks first', async ({ page }) => {
   await open(page, 'week');
   const block = page.locator('.tg-event').first();

@@ -84,7 +84,11 @@ test('right-click table rows deletes the row, or every selected row', async ({ p
   await cell(0).click();
   await cell(1).click({ modifiers: ['Shift'] });
   await cell(1).click({ button: 'right' });
-  await expect(page.getByRole('menuitem')).toHaveText(['Delete 2 entries', 'Lock 2 entries']);
+  await expect(page.getByRole('menuitem')).toHaveText([
+    'Delete 2 entries',
+    'Lock 2 entries',
+    'Edit 2 entries…',
+  ]);
   await page.keyboard.press('Escape');
 
   // Outside the selection: only that row.
@@ -125,7 +129,11 @@ test('Ctrl + drag selects several entries with a marquee and offers to delete th
 
   await expect(page.locator('.marquee')).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0); // no track dialog from the drag
-  await expect(page.getByRole('menuitem')).toHaveText(['Delete 2 entries', 'Lock 2 entries']);
+  await expect(page.getByRole('menuitem')).toHaveText([
+    'Delete 2 entries',
+    'Lock 2 entries',
+    'Edit 2 entries…',
+  ]);
   await page.keyboard.press('Enter');
   await expect(planning).toHaveCount(0);
   await expect(review).toHaveCount(0);
@@ -154,6 +162,7 @@ test('Ctrl + drag in the month view', async ({ page }) => {
   await expect(page.getByRole('menuitem')).toHaveText([
     'Delete 3 entries and 1 note',
     'Lock 3 entries',
+    'Edit 3 entries…',
   ]);
   await page.getByRole('menuitem').first().click();
   await expect(page.locator('.mv-chip')).toHaveCount(0);

@@ -25,6 +25,12 @@ locked entries too; unlocking (and changing in the same step) is allowed.
 confirmed (or once the Locked pill is switched off there) the dialog stays editable, and Save keeps the
 entry locked with the edits. The change names it in `Change.editLocked`, so the server lets it through.
 
+**Edit several entries** — **Edit N entries…** in the quick menu of a selection (table rows, or a
+Ctrl/⌘-drag marquee) opens the track dialog for all of them (running timers left out): one row per
+entry with its own day and times. A field they don't share shows as **Mixed** and stays as each entry
+has it unless you set it; what you set applies to all. If any are locked, **Edit…** asks once
+(`src/lib/group.ts`).
+
 **Billable** — Flag marking an entry as billable to a client. In the table, Space/Enter toggles it for
 every selected row: if all are billable they all turn off, otherwise they all turn on.
 

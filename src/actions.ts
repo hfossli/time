@@ -1,6 +1,6 @@
 /** Cross-cutting user actions shared by keyboard shortcuts, the command palette and buttons. */
 
-import { Lock, LockOpen, Trash2 } from 'lucide-react';
+import { Lock, LockOpen, Pencil, Trash2 } from 'lucide-react';
 import type { CalendarEvent, Entry, Note } from '../shared/types.ts';
 import { type CalendarStatus, coveringEntry, guessProject } from './lib/calendar.ts';
 import { dayKey, minutesOfDay, startOfDay } from './lib/time.ts';
@@ -113,6 +113,21 @@ export const editEntry = (entry: Entry, mode: 'entry' | 'note' = 'entry') =>
     place: placeAwayFrom({ entryId: entry.id }),
   });
 
+/** Opens the track dialog for several entries at once (running timers are left out). */
+export function editEntries(entries: Entry[]): void {
+  const editable = entries.filter((e) => !isRunning(e));
+  if (editable.length === 1) return editEntry(editable[0]);
+  if (editable.length === 0) return;
+  const sorted = [...editable].sort(
+    (a, b) => a.day.localeCompare(b.day) || (a.start ?? 0) - (b.start ?? 0),
+  );
+  openDialog({
+    kind: 'track',
+    init: { kind: 'entries', entries: sorted },
+    place: placeAwayFrom({ days: [...new Set(sorted.map((e) => e.day))] }),
+  });
+}
+
 export const editNote = (note: Note) =>
   openDialog({
     kind: 'track',
@@ -157,8 +172,9 @@ export async function setLocked(ids: string[], locked: boolean): Promise<boolean
 }
 
 /**
- * The quick menu for entries and/or notes: Delete and Lock/Unlock. Locked entries can't be deleted,
- * so Delete only counts the unlocked ones (and is disabled when there are none).
+ * The quick menu for entries and/or notes: Delete, Lock/Unlock and (for several entries) Edit.
+ * Locked entries can't be deleted, so Delete only counts the unlocked ones (and is disabled when there
+ * are none).
  */
 export function selectionMenu(event: MenuEvent, picked: Picked): void {
   const { notes } = picked;
@@ -197,6 +213,13 @@ export function selectionMenu(event: MenuEvent, picked: Picked): void {
           locked.map((e) => e.id),
           false,
         ),
+    });
+  const editable = entries.filter((e) => !isRunning(e));
+  if (editable.length > 1)
+    items.push({
+      label: `Edit ${describeItems(editable.length, 0)}…`,
+      icon: Pencil,
+      run: () => editEntries(editable),
     });
   openMenu(event, items, [...picked.entries, ...notes]);
 }

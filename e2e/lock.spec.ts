@@ -124,6 +124,11 @@ test('locked entries in the calendar: no dragging, read-only dialog, lock from t
   await page.mouse.move(second.x + second.width - 4, second.y + second.height - 4, { steps: 6 });
   await page.mouse.up();
   await page.keyboard.up('Control');
+  await expect(page.getByRole('menuitem')).toHaveText([
+    'Delete — locked',
+    'Unlock 2 entries',
+    'Edit 2 entries…',
+  ]);
   await page.getByRole('menuitem', { name: 'Unlock 2 entries' }).click();
   await page
     .getByRole('dialog', { name: 'Unlock 2 entries?' })
@@ -241,4 +246,65 @@ test('a locked entry can be edited on purpose and stays locked (TIM-14)', async 
   await settled(page);
   [saved] = (await snapshot(request)).entries;
   expect(saved).toMatchObject({ description: 'reworked', locked: true });
+});
+
+test('several selected entries edited together in the dialog, locked ones after asking', async ({
+  page,
+  request,
+}) => {
+  await seed(request, {
+    upsertEntries: [
+      entry('one', '2026-12-01', '09:00', '10:00'),
+      entry('two', '2026-12-02', '09:00', '11:00', true),
+      { ...entry('three', '2026-12-03', '13:00', '14:00'), billable: true },
+    ],
+  });
+  await open(page, 'table');
+  await cell(page, 0, 'description').click();
+  await cell(page, 2, 'description').click({ modifiers: ['Shift'] });
+  await cell(page, 1, 'description').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Edit 3 entries…' }).click();
+
+  const dialog = page.getByRole('dialog', { name: '3 time entries' });
+  await expect(dialog.getByTestId('slot')).toHaveCount(3);
+  await expect(dialog.getByTestId('pill-description')).toHaveText('Mixed descriptions');
+  await expect(dialog.getByTestId('pill-billable')).toHaveText('Mixed billable');
+  await expect(dialog.getByTestId('pill-locked')).toHaveText('Some locked');
+  // One is locked: read-only until asked.
+  await expect(dialog.getByLabel('Quick entry')).toBeDisabled();
+  await expect(dialog).toContainText('1 of these entries is locked.');
+  await dialog.getByRole('button', { name: 'Edit…' }).click();
+  await page
+    .getByRole('dialog', { name: 'Edit 1 locked entry?' })
+    .getByRole('button', { name: 'Edit entries' })
+    .click();
+  await expect(dialog.getByLabel('Quick entry')).toBeFocused();
+  await page.keyboard.type('Invoiced work');
+  await dialog.getByRole('button', { name: /^Save 3 entries/ }).click();
+  await settled(page);
+
+  const byId = new Map((await snapshot(request)).entries.map((e) => [e.id, e]));
+  // The description applies to all; each keeps its own times, billable and lock.
+  expect(byId.get('one')).toMatchObject({ description: 'Invoiced work', duration: HOUR });
+  expect(byId.get('two')).toMatchObject({
+    description: 'Invoiced work',
+    duration: 2 * HOUR,
+    locked: true,
+  });
+  expect(byId.get('three')).toMatchObject({
+    description: 'Invoiced work',
+    billable: true,
+    locked: false,
+  });
+
+  // One undo step for the whole edit.
+  await page.getByTestId('table').focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(cell(page, 1, 'description')).toHaveText('two');
+  await settled(page);
+  expect((await snapshot(request)).entries.map((e) => e.description).sort()).toEqual([
+    'one',
+    'three',
+    'two',
+  ]);
 });

@@ -18,6 +18,7 @@ import type { Entry, NoteTime } from '../../shared/types.ts';
 import { modKey, useNow, useProjectList } from '../hooks.ts';
 import { isRunning } from '../lib/entry.ts';
 import { soleProject } from '../lib/filter.ts';
+import { applyGroupFields, type GroupField, groupFields } from '../lib/group.ts';
 import { localeDateOrder } from '../lib/parse.ts';
 import { NOTE_PREFIX, parseQuick, stripTokens, type Token, tokensOnly } from '../lib/quick.ts';
 import {
@@ -32,6 +33,7 @@ import {
 import { adoptResolved, applySlotCell, resolveSlots } from '../lib/track.ts';
 import {
   deleteEntries,
+  describeItems,
   deleteNote,
   draftEntry,
   getData,
@@ -80,12 +82,21 @@ function initialSlots(init: TrackInit): SlotRow[] {
     const { time } = init.note;
     return init.note.days.map((d) => row(d, time?.start ?? null, time?.end ?? null));
   }
-  const e = init.entry;
-  if (e.start === null) return [row(e.day, null, null, e.duration)];
-  const start = minutesOfDay(e.start);
-  const end = e.end === null ? null : start + Math.round((e.end - e.start) / MINUTE);
-  return [row(e.day, start, end)];
+  const entryRow = (e: Entry): SlotRow => {
+    if (e.start === null) return row(e.day, null, null, e.duration);
+    const start = minutesOfDay(e.start);
+    const end = e.end === null ? null : start + Math.round((e.end - e.start) / MINUTE);
+    return row(e.day, start, end);
+  };
+  // Several entries: one row each, keyed by the entry's id (rows can be left out of the edit).
+  if (init.kind === 'entries') return init.entries.map((e) => ({ ...entryRow(e), key: e.id }));
+  return [entryRow(init.entry)];
 }
+
+const sameEntry = (a: Entry, b: Entry) =>
+  (
+    ['projectId', 'description', 'billable', 'locked', 'day', 'start', 'end', 'duration'] as const
+  ).every((k) => a[k] === b[k]);
 
 /** The next day after the last row (for "Add day" and rows pasted past the end). */
 function nextRow(rows: SlotRow[]): SlotRow {
@@ -105,10 +116,14 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
   const projectList = useProjectList();
   const editing: Entry | null = init.kind === 'entry' ? init.entry : null;
   const editingNote = init.kind === 'note' ? init.note : null;
+  /** Several entries edited together (src/lib/group.ts). */
+  const group = init.kind === 'entries' ? init.entries : null;
+  const [groupInit] = useState(() => (group ? groupFields(group) : null));
   const running = editing !== null && isRunning(editing);
   const now = useNow(running ? 1000 : 30_000);
 
   const [initial] = useState(() => {
+    if (groupInit) return { ...groupInit.fields, fromMemory: false, fromFilter: false };
     if (editing)
       return {
         projectId: editing.projectId,
@@ -146,7 +161,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
     };
   });
   const [mode, setMode] = useState<'entry' | 'note'>(
-    init.kind === 'note' ? 'note' : (init.mode ?? 'entry'),
+    init.kind === 'note' ? 'note' : init.kind === 'entries' ? 'entry' : (init.mode ?? 'entry'),
   );
   const [text, setText] = useState('');
   const [base, setBase] = useState({
@@ -160,9 +175,12 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
    * off here). It stays editable when locked again, and saving keeps it locked with the edits.
    */
   const [editApproved, setEditApproved] = useState(false);
-  const editingLocked = editing !== null && editing.locked;
-  /** An entry that is locked (and stays locked) can be looked at, not changed — until approved. */
-  const readOnly = editingLocked && base.locked && !editApproved;
+  const lockedCount = group ? group.filter((e) => e.locked).length : editing?.locked ? 1 : 0;
+  const editingLocked = lockedCount > 0;
+  /** Locked entries can be looked at, not changed — until the user approves editing them. */
+  const readOnly = editingLocked && !editApproved;
+  /** Several entries: the fields the user set by hand (the rest stay as each entry has them). */
+  const [touched, setTouched] = useState<Partial<Record<GroupField, boolean>>>({});
   const [remembered, setRemembered] = useState({
     project: initial.fromMemory && !initial.fromFilter && initial.projectId !== null,
     description: initial.fromMemory && initial.description !== '',
@@ -201,6 +219,14 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
   const description = parsed.description || base.description;
   const billable = parsed.billable || base.billable;
   const duration = parsed.duration;
+  const set = {
+    ...touched,
+    projectId: touched.projectId || parsed.projectId !== null,
+    description: touched.description || parsed.description !== '',
+    billable: touched.billable || parsed.billable,
+  };
+  /** A field the entries don't share and the user hasn't set: shown as "Mixed". */
+  const mixed = (f: GroupField) => groupInit !== null && groupInit.mixed[f] && !set[f];
   const resolved = useMemo(
     () => resolveSlots({ slots, range: parsed.range, duration, running }),
     [slots, parsed.range, duration, running],
@@ -249,7 +275,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
         replaces: editingNote?.id ?? null,
       };
     }
-    if (readOnly) return null;
+    if (readOnly || group) return null;
     const entries = resolved.map((r) => ({
       day: r.day,
       start: r.start,
@@ -282,6 +308,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
     noteText,
     noteTime,
     readOnly,
+    group,
     resolved,
     description,
     project,
@@ -293,7 +320,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
 
   const onText = (value: string) => {
     setError(null);
-    const note = NOTE_PREFIX.exec(value);
+    const note = group ? null : NOTE_PREFIX.exec(value);
     if (note) {
       setNoteText(value.slice(note[0].length));
       setText('');
@@ -327,6 +354,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
 
   const pickProject = (id: string | null) => {
     setBase((b) => ({ ...b, projectId: id }));
+    setTouched((t) => ({ ...t, projectId: true }));
     setRemembered((r) => ({ ...r, project: false }));
     if (parsed.projectId) strip(['project']);
   };
@@ -340,12 +368,14 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
 
   const commitDescription = (value: string) => {
     setBase((b) => ({ ...b, description: value.trim() }));
+    setTouched((t) => ({ ...t, description: true }));
     setRemembered((r) => ({ ...r, description: false }));
     if (parsed.description) setText(tokensOnly(text, parsed.tokens));
   };
 
   const toggleBillable = () => {
     setBase((b) => ({ ...b, billable: !billable }));
+    setTouched((t) => ({ ...t, billable: true }));
     setRemembered((r) => ({ ...r, billable: false }));
     if (parsed.billable) strip(['billable']);
   };
@@ -363,7 +393,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
     rows = [...rows];
     const errors: string[] = [];
     for (const w of writes) {
-      if (w.row >= rows.length && editing) continue; // one entry being edited: one day
+      if (w.row >= rows.length && (editing || group)) continue; // editing: one row per entry
       while (w.row >= rows.length)
         rows.push({ ...nextRow(rows), start: null, end: null, duration: null });
       const result = applySlotCell(rows[w.row], w.col, w.text, {
@@ -393,18 +423,30 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
   const addDay = () => setSlots([...slots, nextRow(slots)]);
 
   const askToEditLocked = async () => {
-    const ok = await confirmAction({
-      title: 'Edit locked entry?',
-      message: 'It stays locked — your changes are saved with it.',
-      confirmLabel: 'Edit entry',
-      icon: 'edit',
-    });
+    const ok = await confirmAction(
+      group
+        ? {
+            title: `Edit ${lockedCount} locked ${lockedCount === 1 ? 'entry' : 'entries'}?`,
+            message: 'Locked entries stay locked — your changes are saved with them.',
+            confirmLabel: 'Edit entries',
+            icon: 'edit',
+          }
+        : {
+            title: 'Edit locked entry?',
+            message: 'It stays locked — your changes are saved with it.',
+            confirmLabel: 'Edit entry',
+            icon: 'edit',
+          },
+    );
     if (ok) setEditApproved(true);
   };
 
+  /** Like Billable: all locked turn off; otherwise (none or mixed) all turn on. */
   const toggleLocked = () => {
-    if (editingLocked && base.locked) setEditApproved(true); // unlocking here is approval enough
-    setBase((b) => ({ ...b, locked: !b.locked }));
+    const locked = mixed('locked') ? true : !base.locked;
+    if (editingLocked && !locked) setEditApproved(true); // unlocking here is approval enough
+    setBase((b) => ({ ...b, locked }));
+    setTouched((t) => ({ ...t, locked: true }));
   };
 
   const fail = (message: string) => {
@@ -412,7 +454,38 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
     setShake((n) => n + 1);
   };
 
+  /** Several entries: each keeps its own day and times; the fields apply as `applyGroupFields` says. */
+  const saveGroup = (entries: Entry[]) => {
+    const byId = new Map(entries.map((e) => [e.id, e]));
+    const fields = { description: description.trim(), projectId, billable, locked: base.locked };
+    if (readOnly) {
+      // Only locking the unlocked ones can happen without approval.
+      const locking = base.locked && set.locked ? entries.filter((e) => !e.locked) : [];
+      const label = `Lock ${describeItems(locking.length, 0)}`;
+      if (locking.length)
+        saveEntries(
+          locking.map((e) => ({ ...e, locked: true })),
+          label,
+        );
+      return closeDialog();
+    }
+    const problem = resolved.find((r) => r.error);
+    if (problem) return fail(problem.error!);
+    const saved = slots.flatMap((slot, i) => {
+      const e = byId.get(slot.key);
+      if (!e) return [];
+      const r = resolved[i];
+      const next = applyGroupFields(e, fields, groupInit!.mixed, set);
+      const after = { ...next, day: r.day, start: r.start, end: r.end, duration: r.duration };
+      return sameEntry(after, e) ? [] : [after];
+    });
+    if (saved.length === 0) return closeDialog();
+    saveEntries(saved, `Edit ${describeItems(saved.length, 0)}`, { editLocked: editApproved });
+    closeDialog();
+  };
+
   const saveEntryMode = () => {
+    if (group) return saveGroup(group);
     if (readOnly) return closeDialog();
     const problem = resolved.find((r) => r.error);
     if (problem) return fail(problem.error!);
@@ -481,20 +554,24 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
       ? editingNote || (editing && noteTarget === 'entry' && editing.note)
         ? 'Save note'
         : 'Create note'
-      : editing
-        ? 'Save'
-        : slots.length > 1
-          ? `Create ${slots.length} entries`
-          : 'Create entry';
+      : group
+        ? `Save ${describeItems(slots.length, 0)}`
+        : editing
+          ? 'Save'
+          : slots.length > 1
+            ? `Create ${slots.length} entries`
+            : 'Create entry';
 
   const title =
     mode === 'note'
       ? 'Private note'
-      : editing
-        ? running
-          ? 'Running timer'
-          : 'Time entry'
-        : 'New time entry';
+      : group
+        ? `${slots.length} time entries`
+        : editing
+          ? running
+            ? 'Running timer'
+            : 'Time entry'
+          : 'New time entry';
 
   /** Entry mode deletes the entry; note mode deletes an existing note (day note, or the entry's note). */
   const deletable =
@@ -575,13 +652,23 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
             <div className="track-hint">
               {readOnly ? (
                 <>
-                  This entry is locked.
+                  {!group
+                    ? 'This entry is locked.'
+                    : lockedCount === group.length
+                      ? 'These entries are locked.'
+                      : `${lockedCount} of these entries ${lockedCount === 1 ? 'is' : 'are'} locked.`}
                   <button type="button" className="link" onClick={askToEditLocked}>
                     Edit…
                   </button>
                 </>
-              ) : editingLocked && base.locked ? (
-                'Locked — your changes are saved and it stays locked.'
+              ) : editingLocked && (base.locked || mixed('locked')) ? (
+                group ? (
+                  'Locked entries stay locked — your changes are saved with them.'
+                ) : (
+                  'Locked — your changes are saved and it stays locked.'
+                )
+              ) : group && !text ? (
+                'Changes apply to every entry; “Mixed” stays as each entry has it.'
               ) : text ? (
                 '\u00a0'
               ) : (
@@ -600,10 +687,10 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
                   color={project?.color}
                 >
                   <span
-                    className={`dot ${project ? '' : 'none'}`}
+                    className={`dot ${project && !mixed('projectId') ? '' : 'none'}`}
                     style={{ '--c': project?.color } as React.CSSProperties}
                   />
-                  {project?.name ?? 'No project'}
+                  {mixed('projectId') ? 'Mixed projects' : (project?.name ?? 'No project')}
                 </Pill>
 
                 {pillEditor === 'duration' ? (
@@ -659,7 +746,9 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
                   >
                     <Text size={13} />
                     <span className={`pill-text ${description ? '' : 'muted'}`}>
-                      {description || 'No description'}
+                      {mixed('description')
+                        ? 'Mixed descriptions'
+                        : description || 'No description'}
                     </span>
                     {remembered.description && parsed.description === '' && (
                       <span
@@ -686,7 +775,7 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
                   pressed={billable}
                 >
                   <CircleDollarSign size={13} />
-                  {billable ? 'Billable' : 'Not billable'}
+                  {mixed('billable') ? 'Mixed billable' : billable ? 'Billable' : 'Not billable'}
                 </Pill>
 
                 {editing?.note && (
@@ -703,8 +792,8 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
                 pressed={base.locked}
                 disabled={running}
               >
-                {base.locked ? <Lock size={13} /> : <LockOpen size={13} />}
-                {base.locked ? 'Locked' : 'Not locked'}
+                {base.locked || mixed('locked') ? <Lock size={13} /> : <LockOpen size={13} />}
+                {mixed('locked') ? 'Some locked' : base.locked ? 'Locked' : 'Not locked'}
               </Pill>
             </div>
 
@@ -716,13 +805,13 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
                 running={running}
                 fromInput={{ range: parsed.range !== null, duration: parsed.duration !== null }}
                 showErrors={shake > 0}
-                canAddRows={!editing}
+                canAddRows={!editing && !group}
                 readOnly={readOnly}
                 onWrite={writeCells}
                 onRemove={removeDays}
                 onSubmit={requestSave}
               />
-              {!editing && (
+              {!editing && !group && (
                 <button className="btn sm add-day" onClick={addDay}>
                   <Plus size={13} /> Add day
                 </button>
@@ -810,14 +899,16 @@ export function TrackDialog({ init, place }: { init: TrackInit; place?: DialogPl
         )}
 
         <div className="dialog-foot">
-          <button
-            className={`btn note-toggle ${mode === 'note' ? 'on' : ''}`}
-            aria-pressed={mode === 'note'}
-            onClick={toggleNoteMode}
-          >
-            <StickyNote size={13} />
-            Private note
-          </button>
+          {!group && (
+            <button
+              className={`btn note-toggle ${mode === 'note' ? 'on' : ''}`}
+              aria-pressed={mode === 'note'}
+              onClick={toggleNoteMode}
+            >
+              <StickyNote size={13} />
+              Private note
+            </button>
+          )}
           <span className="spacer" />
           <button className="btn" onClick={closeDialog}>
             Cancel

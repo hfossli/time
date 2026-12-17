@@ -31,6 +31,11 @@ lists those entries in `Change.editLocked`; `assertUnlocked` skips exactly those
 changes are still refused. Undo/redo carry the same list (`invert` copies it). `Modal` closes only the
 topmost dialog on Escape, since the confirmation opens over the track dialog.
 
+Several selected entries can be edited together in the track dialog too (**Edit N entries…** in the
+quick menu, `TrackInit` kind `entries`). Fields they don't share are "Mixed" and only change when set
+(`src/lib/group.ts`); locked ones in the selection go through the same **Edit…** confirmation and
+`editLocked`. Read-only, the dialog can still lock the unlocked ones.
+
 ## Consequences
 
 - Undo history may contain steps that touch an entry that was locked later; replaying them is refused by
