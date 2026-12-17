@@ -52,7 +52,7 @@ export function parseTime(input: string): number | null {
 
 /**
  * Milliseconds. Accepts `1:30`, `1:30:00`, `1.5`, `1,5` (decimal comma), `2` (hours),
- * `90m`, `90 min`, `1h`, `1h30`, `1h 30m`, `1t 30m` (Norwegian), `1.5h`.
+ * `90m`, `90 min`, `1h`, `1h30`, `1h 30m`, `1t 30m` (Norwegian), `1 tim 30 min` (Swedish), `1.5h`.
  */
 export function parseDuration(input: string): number | null {
   const s = input.trim().toLowerCase();
@@ -63,12 +63,13 @@ export function parseDuration(input: string): number | null {
     if (m > 59 || sec > 59) return null;
     return h * HOUR + m * MINUTE + Math.round(sec / 60) * MINUTE;
   }
-  const decimal = /^(\d+(?:[.,]\d+)?|[.,]\d+)\s*(h|hr|hrs|hour|hours|t|timer|time)?$/.exec(s);
+  const decimal =
+    /^(\d+(?:[.,]\d+)?|[.,]\d+)\s*(h|hr|hrs|hour|hours|t|timer|time|tim|timme|timmar)?$/.exec(s);
   if (decimal) return Math.round(Number(decimal[1].replace(',', '.')) * 60) * MINUTE;
-  const minutes = /^(\d+)\s*(m|min|mins|minute|minutes|minutt|minutter)$/.exec(s);
+  const minutes = /^(\d+)\s*(m|min|mins|minute|minutes|minutt|minutter|minut|minuter)$/.exec(s);
   if (minutes) return Number(minutes[1]) * MINUTE;
   const hm =
-    /^(\d+(?:[.,]\d+)?)\s*(?:h|hr|hrs|hours?|t|timer|time)\s*(\d+)\s*(?:m|min|mins|minutes?|minutt(?:er)?)?$/.exec(
+    /^(\d+(?:[.,]\d+)?)\s*(?:h|hr|hrs|hours?|t|timer|time|tim|timme|timmar)\s*(\d+)\s*(?:m|min|mins|minutes?|minutt(?:er)?|minut(?:er)?)?$/.exec(
       s,
     );
   if (hm) return Math.round(Number(hm[1].replace(',', '.')) * 60 + Number(hm[2])) * MINUTE;
@@ -82,6 +83,7 @@ const MONTHS: Record<string, number> = {
   apr: 3,
   may: 4,
   mai: 4,
+  maj: 4,
   jun: 5,
   jul: 6,
   aug: 7,
@@ -113,8 +115,8 @@ function fromExcelSerial(serial: number): Date {
 
 /**
  * Local-midnight date. Accepts ISO `2026-12-01`, `01.12.2026`, `1/12/2026` (order from `order`
- * unless one part is > 12), `1.12` (current year), `1 Dec 2026`, `Dec 1, 2026`, `1. des. 2026`,
- * Excel serial numbers and `today` / `yesterday` / `tomorrow`.
+ * unless one part is > 12), `1.12` (current year), `1 Dec 2026`, `Dec 1, 2026`, `1. des. 2026`, `1 maj 2026`,
+ * Excel serial numbers and `today` / `yesterday` / `tomorrow` (also in Norwegian and Swedish).
  */
 export function parseDate(
   input: string,
@@ -124,11 +126,14 @@ export function parseDate(
   const s = input
     .trim()
     .toLowerCase()
-    .replace(/^(mon|tue|wed|thu|fri|sat|sun|man|tir|ons|tor|fre|lør|søn)[a-zæøå]*\.?,?\s+/, '');
+    .replace(
+      /^(mon|tue|wed|thu|fri|sat|sun|man|tir|ons|tor|fre|lør|søn|mån|tis|lör|sön)[a-zæøåäö]*\.?,?\s+/,
+      '',
+    );
   if (!s) return null;
   if (s === 'today' || s === 'i dag' || s === 'idag') return startOfDay(today);
   if (s === 'yesterday' || s === 'i går' || s === 'igår') return addDays(startOfDay(today), -1);
-  if (s === 'tomorrow' || s === 'i morgen') return addDays(startOfDay(today), 1);
+  if (s === 'tomorrow' || /^i ?morg[eo]n$/.test(s)) return addDays(startOfDay(today), 1);
 
   let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[t\s].*)?$/.exec(s);
   if (m) return makeDate(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
@@ -145,11 +150,11 @@ export function parseDate(
     return dayFirst ? makeDate(y, b - 1, a) : makeDate(y, a - 1, b);
   }
 
-  m = /^(\d{1,2})\.?\s*([a-zæøå]+)\.?,?\s*(\d{2,4})?$/.exec(s);
+  m = /^(\d{1,2})\.?\s*([a-zæøåäö]+)\.?,?\s*(\d{2,4})?$/.exec(s);
   if (m && monthIndex(m[2]) !== null)
     return makeDate(m[3] ? Number(m[3]) : today.getFullYear(), monthIndex(m[2])!, Number(m[1]));
 
-  m = /^([a-zæøå]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(\d{2,4})?$/.exec(s);
+  m = /^([a-zæøåäö]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(\d{2,4})?$/.exec(s);
   if (m && monthIndex(m[1]) !== null)
     return makeDate(m[3] ? Number(m[3]) : today.getFullYear(), monthIndex(m[1])!, Number(m[2]));
 
@@ -179,8 +184,22 @@ export function parseDateTime(
   return date && minutes !== null ? { date, minutes } : null;
 }
 
-const TRUE = new Set(['true', 'yes', 'y', '1', 'x', '✓', '✔', 'sann', 'ja', 'j', 'billable', 'on']);
-const FALSE = new Set(['false', 'no', 'n', '0', '', 'usann', 'nei', '-', 'off']);
+const TRUE = new Set([
+  'true',
+  'yes',
+  'y',
+  '1',
+  'x',
+  '✓',
+  '✔',
+  'sann',
+  'sant',
+  'ja',
+  'j',
+  'billable',
+  'on',
+]);
+const FALSE = new Set(['false', 'no', 'n', '0', '', 'usann', 'falskt', 'nei', 'nej', '-', 'off']);
 
 export function parseBool(input: string): boolean | null {
   const s = input.trim().toLowerCase();

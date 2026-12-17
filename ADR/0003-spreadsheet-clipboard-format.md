@@ -18,8 +18,8 @@ separator and `SANN/USANN` for booleans.
 - Cell formats are chosen to be unambiguous in every locale and to parse back losslessly:
   Date `YYYY-MM-DD`, times `HH:MM` (24h), Duration `h:mm`, Billable `Yes/No`, Project by name.
   We do not emit decimal hours (the decimal separator differs by locale).
-- Parsing is forgiving (`src/lib/parse.ts`): many time, duration, date and boolean spellings, in English
-  and Norwegian; numeric dates use the browser locale's day/month order unless unambiguous.
+- Parsing is forgiving (`src/lib/parse.ts`): many time, duration, date and boolean spellings, in English,
+  Norwegian and Swedish; numeric dates use the browser locale's day/month order unless unambiguous.
 - Paste rules (`src/lib/table.ts`):
   - A header row (≥ 2 recognized column names, or a single recognized name over more rows) maps columns by
     name in any order; unknown columns are ignored. Otherwise columns map by position from the active cell.

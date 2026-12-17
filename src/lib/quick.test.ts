@@ -71,6 +71,7 @@ describe('parseQuick projects', () => {
 describe('parseQuick ranges, billable, notes', () => {
   it.each([
     ['9-17', 540, 1020],
+    ['9 till 17', 540, 1020],
     ['9:30 – 16', 570, 960],
     ['9-5', 540, 1020],
     ['9am-5pm', 540, 1020],
@@ -83,11 +84,17 @@ describe('parseQuick ranges, billable, notes', () => {
   it('flags billable with $ or the word', () => {
     expect(q('Huma 8 $')).toMatchObject({ billable: true, description: '' });
     expect(q('billable review 2h')).toMatchObject({ billable: true, description: 'review' });
+    expect(q('debiterbar möte 2 tim')).toMatchObject({
+      billable: true,
+      duration: 2 * HOUR,
+      description: 'möte',
+    });
   });
 
   it('switches to a note with "Note:"', () => {
     expect(q('Note: dentist at 15').note).toBe('dentist at 15');
     expect(q('notat:Syk').note).toBe('Syk');
+    expect(q('Anteckning: tandläkare').note).toBe('tandläkare');
     expect(q('Notes about 8').note).toBeNull();
   });
 

@@ -50,6 +50,11 @@ describe('parseDuration', () => {
     ['1 h 30 min', 90],
     ['1t 15m', 75],
     ['2 timer', 120],
+    ['2 timmar', 120],
+    ['1 tim 30 min', 90],
+    ['1 timme', 60],
+    ['1,5 tim', 90],
+    ['45 minuter', 45],
   ])('%s → %i minutes', (input, minutes) => expect(parseDuration(input)).toBe(minutes * MINUTE));
 
   it.each(['', 'soon', '1:75', '-1'])('rejects %j', (input) =>
@@ -89,10 +94,23 @@ describe('parseDate', () => {
     expect(date('tirsdag 1. desember 2026')).toBe('2026-12-01');
   });
 
+  it('reads month and weekday names in Swedish', () => {
+    expect(date('1 maj 2026')).toBe('2026-05-01');
+    expect(date('6 juni')).toBe('2026-06-06');
+    expect(date('tisdag 1 december 2026')).toBe('2026-12-01');
+    expect(date('mån 30 nov')).toBe('2026-11-30');
+    expect(date('lördag 5 december 2026')).toBe('2026-12-05');
+    expect(date('sön 6 dec')).toBe('2026-12-06');
+  });
+
   it('reads relative words and Excel serials', () => {
     expect(date('today')).toBe('2026-12-01');
     expect(date('yesterday')).toBe('2026-11-30');
     expect(date('i går')).toBe('2026-11-30');
+    expect(date('idag')).toBe('2026-12-01');
+    expect(date('i morgen')).toBe('2026-12-02');
+    expect(date('i morgon')).toBe('2026-12-02');
+    expect(date('imorgon')).toBe('2026-12-02');
     expect(date('46357')).toBe('2026-12-01');
   });
 
@@ -125,6 +143,9 @@ describe('parseBool', () => {
     ['', false],
     ['nei', false],
     ['USANN', false],
+    ['nej', false],
+    ['Sant', true],
+    ['falskt', false],
   ])('%s → %s', (input, value) => expect(parseBool(input)).toBe(value));
 
   it('rejects other text', () => expect(parseBool('maybe')).toBeNull());

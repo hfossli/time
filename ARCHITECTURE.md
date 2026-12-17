@@ -261,7 +261,7 @@ Shared by all views:
 The clipboard grid format is TSV with Excel-style quoting (`src/lib/tsv.ts`). Copy writes both
 `text/plain` (TSV) and `text/html`; paste reads `text/plain`. `src/lib/table.ts` defines what cells mean
 (formats that Excel and Sheets read in every locale — durations as decimal hours, ADR 0012 — header-name
-mapping in English and Norwegian,
+mapping in English, Norwegian and Swedish,
 forgiving input, empty cells never clear required fields). Private notes are not part of the table.
 See ADR 0003.
 

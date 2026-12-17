@@ -2,6 +2,7 @@
  * Quick entry: understands what people type in the track dialog, e.g.
  *   "8" · "8h" · "8 hours" · "6.5" · "1h 30m" · "Huma 8" · "9-17 workshop" · "#acme 2h review $"
  *   "Note: dentist at 15" (switches to a private note)
+ * Norwegian and Swedish words work too ("1t 30m", "9 till 17", "Anteckning: …").
  * Recognized parts become tokens (with spans, for highlighting); the rest is the description.
  */
 
@@ -35,12 +36,19 @@ export interface QuickResult {
   tokens: Token[];
 }
 
-export const NOTE_PREFIX = /^\s*(?:private\s+)?(?:note|notat)\s*:\s?/i;
+export const NOTE_PREFIX = /^\s*(?:private\s+)?(?:note|notat|anteckning)\s*:\s?/i;
 
 const RANGE =
-  /(?<![\p{L}\p{N}.,:/-])(\d{1,2}(?:[:.]\d{2})?)\s*(am|pm|a|p)?\s*(?:[-–—]|\bto\b|\btil\b)\s*(\d{1,2}(?:[:.]\d{2})?)\s*(am|pm|a|p)?(?![\p{L}\p{N}.,:/-])/giu;
+  /(?<![\p{L}\p{N}.,:/-])(\d{1,2}(?:[:.]\d{2})?)\s*(am|pm|a|p)?\s*(?:[-–—]|\bto\b|\btill?\b)\s*(\d{1,2}(?:[:.]\d{2})?)\s*(am|pm|a|p)?(?![\p{L}\p{N}.,:/-])/giu;
 
-const BILLABLE = new Set(['$', 'billable', 'fakturerbar', 'fakturerbart']);
+const BILLABLE = new Set([
+  '$',
+  'billable',
+  'fakturerbar',
+  'fakturerbart',
+  'debiterbar',
+  'debiterbart',
+]);
 const BARE_NUMBER = /^\d+(?:[.,]\d+)?$|^[.,]\d+$/;
 
 interface Word {

@@ -157,6 +157,9 @@ describe('detectHeader', () => {
       'description',
     ]);
     expect(detectHeader(['Duration (h)', 'Client'], 3)).toEqual(['duration', 'project']);
+    expect(
+      detectHeader(['Datum', 'Från', 'Till', 'Timmar', 'Kund', 'Beskrivning', 'Debiterbar'], 2),
+    ).toEqual(['date', 'start', 'end', 'duration', 'project', 'description', 'billable']);
   });
 
   it('does not treat data as a header', () => {
