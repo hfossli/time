@@ -663,3 +663,14 @@ test.describe('close up', () => {
     });
   });
 });
+
+test('logo and wordmark', async ({ page }) => {
+  await open(page, 'week');
+  for (const theme of ['dark', 'light']) {
+    await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
+    await page.evaluate(() => document.fonts.ready);
+    await page
+      .locator('.sidebar .ws')
+      .screenshot({ path: `screenshots/logo-${theme}.png`, animations: 'disabled' });
+  }
+});

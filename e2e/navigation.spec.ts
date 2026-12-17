@@ -68,3 +68,15 @@ test('the month title opens a month picker; every title lines up with the button
   await page.keyboard.press('Enter');
   await expect(title).toContainText('January');
 });
+
+test('the sidebar shows the Logo and the Wordmark in a wide face', async ({ page }) => {
+  await open(page, 'week');
+  const ws = page.locator('.sidebar .ws');
+  await expect(ws.locator('svg.logo')).toBeVisible();
+  const wordmark = ws.locator('.wordmark');
+  await expect(wordmark).toHaveText('Time');
+  await expect(wordmark).toHaveCSS('font-family', /Unbounded/);
+  expect(await page.evaluate(() => document.fonts.check('800 15px "Unbounded Variable"'))).toBe(
+    true,
+  );
+});

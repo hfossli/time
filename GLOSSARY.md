@@ -301,6 +301,14 @@ entries are kept as they are).
 **Backup** — A copy of the database file: one per day (last 30) and one before each migration, in
 `data/backups/` or `TIME_BACKUP_DIR`.
 
+## Brand
+
+**Logo** (`Logo`) — The app's mark: an indigo rounded square with a clock face whose slice of the day
+is pulled out — tracked time. Top of the sidebar and the favicon (`public/favicon.svg`, same drawing).
+
+**Wordmark** (`.wordmark`) — "Time" set in Unbounded, a bold, wide face, next to the Logo. Only the
+Wordmark uses it; the rest of the UI is Inter.
+
 ## Mascot
 
 **Cat** (`Cat`) — The app's mascot: a little pixel-art cat that walks along the bottom of the window,

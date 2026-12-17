@@ -34,6 +34,7 @@ import {
   type ViewKind,
   visibleRange,
 } from '../store/ui.ts';
+import { Logo } from './Logo.tsx';
 
 const NAV: { kind: ViewKind; label: string; icon: typeof Clock; key: string }[] = [
   { kind: 'month', label: 'Month', icon: CalendarDays, key: '1' },
@@ -69,10 +70,8 @@ export function Sidebar() {
   return (
     <nav className="sidebar" aria-label="Sidebar">
       <div className="ws">
-        <span className="ws-logo">
-          <Clock size={13} strokeWidth={2.5} />
-        </span>
-        Time
+        <Logo />
+        <span className="wordmark">Time</span>
         <span className="ws-spacer" />
         <button
           className="btn icon sm"

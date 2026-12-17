@@ -50,6 +50,7 @@
 | `src/components/DatePicker.tsx`                         | Month calendar popover                                                                                   |
 | `src/components/ColumnsMenu.tsx`                        | The toolbar's Columns button + menu (hide/show columns) for the Table and Reports                        |
 | `src/lib/cat.ts`, `src/components/Cat.tsx`              | The Cat: the pixel-art mascot walking along the bottom (sprites as text, a pure walk step function)      |
+| `src/components/Logo.tsx`, `public/favicon.svg`         | The Logo (one drawing, kept in step) and, in the sidebar, the Wordmark in Unbounded                      |
 | `src/actions.ts`                                        | User actions shared by views, shortcuts, palette and buttons (`track`, `editEntry`, `editNote`, …)       |
 | `src/styles/app.css`                                    | All styling; design tokens at the top (dark + light)                                                     |
 | `e2e/`                                                  | Playwright tests; `screenshots.spec.ts` regenerates `screenshots/`                                       |
