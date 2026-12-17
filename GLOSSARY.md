@@ -294,5 +294,7 @@ entries are kept as they are).
 ## Mascot
 
 **Cat** (`Cat`) — The app's mascot: a little pixel-art cat that walks along the bottom of the window,
-turns at the edges and sits down now and then. It never takes a click, and sits still when the system
-asks for reduced motion.
+turns at the edges and sits down now and then. While a floating dialog is open it jumps up onto the
+dialog's top edge and walks there instead, and jumps back down when it closes. Floor and dialog top are
+both a **Ledge** (`Ledge`). It never takes a click, and sits still on the floor when the system asks for
+reduced motion.
