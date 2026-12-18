@@ -308,3 +308,9 @@ turns at the edges and sits down now and then. While a floating dialog is open i
 dialog's top edge and walks there instead, and jumps back down when it closes. Floor and dialog top are
 both a **Ledge** (`Ledge`). It never takes a click, and sits still on the floor when the system asks for
 reduced motion.
+
+## Appearance
+
+**Theme** (`Theme`) — The app's colors: **Dark**, **Light** or **Green** (dark, on a forest-green ground
+with an emerald accent). The sidebar's theme button steps through them in that order; the command menu
+picks one by name. Remembered in the preferences. The first visit follows the system's light/dark choice.

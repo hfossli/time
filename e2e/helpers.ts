@@ -1,6 +1,7 @@
 import { type APIRequestContext, expect, type Locator, type Page } from '@playwright/test';
 import { sampleData } from '../server/sample.ts';
 import type { Change, Snapshot } from '../shared/types.ts';
+import type { Theme } from '../src/lib/theme.ts';
 
 /** Wednesday 2 Dec 2026, 14:30 Oslo time. All tests run "at" this moment. */
 export const NOW = new Date('2026-12-02T14:30:00+01:00');
@@ -25,7 +26,7 @@ export async function snapshot(request: APIRequestContext): Promise<Snapshot> {
 export async function open(
   page: Page,
   view: 'month' | 'week' | 'day' | 'table' | 'reports',
-  theme: 'dark' | 'light' = 'dark',
+  theme: Theme = 'dark',
 ) {
   await page.clock.setFixedTime(NOW);
   await page.addInitScript(

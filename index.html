@@ -10,8 +10,11 @@
       // Apply the saved theme before first paint to avoid a flash.
       try {
         const prefs = JSON.parse(localStorage.getItem('time.prefs.v1') || '{}');
-        const theme =
-          prefs.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        const theme = ['dark', 'light', 'green'].includes(prefs.theme)
+          ? prefs.theme
+          : matchMedia('(prefers-color-scheme: light)').matches
+            ? 'light'
+            : 'dark';
         document.documentElement.dataset.theme = theme;
       } catch {}
     </script>

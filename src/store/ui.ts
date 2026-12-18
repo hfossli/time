@@ -24,12 +24,13 @@ import {
 import { type ColumnKey, COLUMNS, DEFAULT_SORT, type SortState } from '../lib/table.ts';
 import type { ReportColumnKey } from '../lib/report.ts';
 import type { Slot } from '../lib/track.ts';
+import { isTheme, nextTheme, type Theme } from '../lib/theme.ts';
 import { createStore } from './createStore.ts';
 import { blockedByPast } from './past.ts';
 import { leaveTrail } from './trail.ts';
 
 export type ViewKind = 'month' | 'week' | 'day' | 'table' | 'reports';
-export type Theme = 'dark' | 'light';
+export type { Theme } from '../lib/theme.ts';
 
 /** What the track dialog opens with: new time on some days, an existing entry, or an existing note. */
 export type TrackInit =
@@ -127,7 +128,11 @@ export const ui = createStore<UiState>({
   tableHidden: prefs.tableHidden ?? [],
   reportRange: thisMonth(),
   reportHidden: prefs.reportHidden ?? [],
-  theme: prefs.theme ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'),
+  theme: isTheme(prefs.theme)
+    ? prefs.theme
+    : matchMedia('(prefers-color-scheme: light)').matches
+      ? 'light'
+      : 'dark',
   hiddenProjects: prefs.hiddenProjects ?? [],
   weekStartsOn: weekStart,
   dialog: null,
@@ -288,7 +293,9 @@ export function openDialog(dialog: Dialog): void {
   ui.set((s) => ({ dialog, dialogKey: s.dialogKey + 1 }));
 }
 export const closeDialog = () => ui.set({ dialog: null });
-export const toggleTheme = () => ui.set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' }));
+/** Steps to the next theme (dark → light → green → dark). */
+export const toggleTheme = () => ui.set((s) => ({ theme: nextTheme(s.theme) }));
+export const setTheme = (theme: Theme) => ui.set({ theme });
 
 /** Hides or shows a table column (at least one stays visible). */
 export const toggleTableColumn = (key: ColumnKey) =>
