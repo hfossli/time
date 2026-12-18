@@ -25,7 +25,7 @@ export async function snapshot(request: APIRequestContext): Promise<Snapshot> {
 export async function open(
   page: Page,
   view: 'month' | 'week' | 'day' | 'table' | 'reports',
-  theme: 'dark' | 'light' = 'dark',
+  theme: 'dark' | 'light' | 'pink' = 'dark',
 ) {
   await page.clock.setFixedTime(NOW);
   await page.addInitScript(

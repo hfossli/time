@@ -50,8 +50,9 @@
 | `src/components/DatePicker.tsx`                         | Month calendar popover                                                                                   |
 | `src/components/ColumnsMenu.tsx`                        | The toolbar's Columns button + menu (hide/show columns) for the Table and Reports                        |
 | `src/lib/cat.ts`, `src/components/Cat.tsx`              | The Cat: the pixel-art mascot walking along the bottom (sprites as text, a pure walk step function)      |
+| `src/lib/theme.ts`, `src/components/LoveHearts.tsx`     | Themes (dark, light, Pink) and the order the theme button cycles; the Pink theme's floating Love Hearts  |
 | `src/actions.ts`                                        | User actions shared by views, shortcuts, palette and buttons (`track`, `editEntry`, `editNote`, …)       |
-| `src/styles/app.css`                                    | All styling; design tokens at the top (dark + light)                                                     |
+| `src/styles/app.css`                                    | All styling; design tokens at the top (dark, light, pink)                                                |
 | `e2e/`                                                  | Playwright tests; `screenshots.spec.ts` regenerates `screenshots/`                                       |
 | `ADR/`                                                  | Architecture decision records                                                                            |
 | `data/time.sqlite`                                      | The database (git-ignored). Override with `TIME_DB=/path/to.sqlite`                                      |

@@ -60,6 +60,39 @@
   --note-soft: rgb(242 180 40 / 14%);
 }
 
+/* Pink: dreamy blush and rose, with Love Hearts floating up (see .love-hearts). */
+[data-theme='pink'] {
+  color-scheme: light;
+  --bg-app: #fbe9f1;
+  --bg-panel: #fff6fa;
+  --bg-elev: #fffafc;
+  --bg-input: #fdf0f6;
+  --bg-hover: rgb(214 51 132 / 6%);
+  --bg-active: rgb(214 51 132 / 10%);
+  --border: rgb(190 60 120 / 12%);
+  --border-strong: rgb(190 60 120 / 18%);
+  --grid-line: rgb(190 60 120 / 8%);
+  --text: #4a1f36;
+  --text-2: #6e3a56;
+  --text-3: #9a6580;
+  --text-4: #c79bb1;
+  --accent: #e0559a;
+  --accent-hover: #ea6aa8;
+  --accent-soft: rgb(224 85 154 / 14%);
+  --accent-text: #c2367c;
+  --danger: #d63a5a;
+  --now: #ff4d8d;
+  --overlay: rgb(120 30 80 / 18%);
+  --shadow-pop: 0 0 0 1px rgb(190 60 120 / 12%), 0 8px 24px rgb(214 51 132 / 16%);
+  --shadow-dialog: 0 0 0 1px rgb(190 60 120 / 12%), 0 24px 64px rgb(214 51 132 / 22%);
+  --event-mix: 16%;
+  --event-border-mix: 36%;
+  --today-tint: rgb(255 120 180 / 7%);
+  --note-text: #a8580f;
+  --note-soft: rgb(255 170 120 / 16%);
+  --success: #3a9d6e;
+}
+
 /* ——— Base —————————————————————————————————————————————————————————— */
 
 * {
@@ -3784,6 +3817,9 @@ body {
 [data-theme='light'] {
   --chart-other: #c4c4ca;
 }
+[data-theme='pink'] {
+  --chart-other: #e2bfd0;
+}
 
 .sr-only {
   position: absolute;
@@ -4085,6 +4121,10 @@ body {
 [data-theme='light'] {
   --acc-line: #5e6ad2;
   --acc-previous: #8a8a91;
+}
+[data-theme='pink'] {
+  --acc-line: #e0559a;
+  --acc-previous: #b48aa0;
 }
 .ac-key {
   display: inline-block;
@@ -4499,4 +4539,83 @@ body {
 .project-row.off .meta {
   color: var(--text-4);
   opacity: 0.6;
+}
+
+/* ——— Pink theme: Love Hearts ————————————————————————————————————————————— */
+
+[data-theme='pink'] body {
+  background:
+    radial-gradient(ellipse at 15% 0%, #ffd6e8 0%, transparent 55%),
+    radial-gradient(ellipse at 90% 100%, #f6d9ff 0%, transparent 50%), var(--bg-app);
+}
+
+/* The now line's dot becomes a heart. */
+[data-theme='pink'] .tg-now::before {
+  left: -6px;
+  top: -6px;
+  width: 13px;
+  height: 13px;
+  border-radius: 0;
+  background: var(--now);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21.35 10.55 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.love-hearts {
+  position: fixed;
+  inset: 0;
+  z-index: 15; /* over the views, under popovers, dialogs and the Cat */
+  pointer-events: none;
+  overflow: hidden;
+}
+.love-heart {
+  position: absolute;
+  top: 0;
+  width: var(--heart-size);
+  height: var(--heart-size);
+  color: #ff6fae;
+  /* At rest (reduced motion, no animations): scattered over the window. */
+  opacity: var(--heart-opacity);
+  transform: translateY(var(--heart-rest));
+  animation: love-heart-rise linear infinite;
+}
+.love-heart:nth-child(3n) {
+  color: #ff9ccb;
+}
+.love-heart:nth-child(4n + 1) {
+  color: #e86bd0;
+}
+.love-heart svg {
+  display: block;
+  fill: currentColor;
+  filter: drop-shadow(0 2px 4px rgb(255 105 170 / 35%));
+}
+@keyframes love-heart-rise {
+  0% {
+    transform: translate(0, 100vh) rotate(-8deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--heart-opacity);
+  }
+  50% {
+    transform: translate(var(--heart-drift), 45vh) rotate(8deg);
+  }
+  85% {
+    opacity: var(--heart-opacity);
+  }
+  100% {
+    transform: translate(0, calc(-1 * var(--heart-size))) rotate(-8deg);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .love-heart {
+    animation: none;
+  }
+}
+
+/* The logo blushes too. */
+[data-theme='pink'] .ws-logo {
+  background: linear-gradient(135deg, #ff9ccb, #e0559a);
 }
