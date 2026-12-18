@@ -60,6 +60,32 @@
   --note-soft: rgb(242 180 40 / 14%);
 }
 
+/* Green: dark, on a forest-green ground with an emerald accent. Anything not set here (the
+   overlays, the chart tokens further down) falls back to the dark values on :root. */
+[data-theme='green'] {
+  color-scheme: dark;
+  --bg-app: #07100c;
+  --bg-panel: #0b1611;
+  --bg-elev: #13221b;
+  --bg-input: #0f1c16;
+  --bg-hover: rgb(190 255 220 / 4.5%);
+  --bg-active: rgb(190 255 220 / 8%);
+  --border: rgb(190 255 220 / 8%);
+  --border-strong: rgb(190 255 220 / 12.5%);
+  --grid-line: rgb(190 255 220 / 5.5%);
+  --text: #e8f2ec;
+  --text-2: #b2c7ba;
+  --text-3: #83998c;
+  --text-4: #57695e;
+  --accent: #23a26b;
+  --accent-hover: #2eb87b;
+  --accent-soft: rgb(35 162 107 / 18%);
+  --accent-text: #6fe0a8;
+  --shadow-pop: 0 0 0 1px rgb(190 255 220 / 7%), 0 12px 32px rgb(0 0 0 / 55%);
+  --shadow-dialog: 0 0 0 1px rgb(190 255 220 / 8%), 0 24px 64px rgb(0 0 0 / 65%);
+  --today-tint: rgb(35 162 107 / 5%);
+}
+
 /* ——— Base —————————————————————————————————————————————————————————— */
 
 * {
@@ -306,6 +332,9 @@ button {
   display: grid;
   place-items: center;
   color: #fff;
+}
+[data-theme='green'] .ws-logo {
+  background: linear-gradient(135deg, #3fd08f, #1a7f53);
 }
 .ws-spacer {
   flex: 1;
@@ -3781,6 +3810,9 @@ body {
   --chart-none: #8a8f98; /* time without a project, as in the calendar */
   --chart-other: #55555c; /* small projects folded together */
 }
+[data-theme='green'] {
+  --chart-other: #4d5e54;
+}
 [data-theme='light'] {
   --chart-other: #c4c4ca;
 }
@@ -4081,6 +4113,10 @@ body {
 [data-theme='dark'] {
   --acc-line: #6e7ae0; /* the accent, a step lighter on dark */
   --acc-previous: #6f6f77; /* de-emphasized; validated against the line and the surface */
+}
+[data-theme='green'] {
+  --acc-line: #2eb87b; /* the green accent, a step lighter */
+  --acc-previous: #6b7d72;
 }
 [data-theme='light'] {
   --acc-line: #5e6ad2;

@@ -51,7 +51,7 @@
 | `src/components/ColumnsMenu.tsx`                        | The toolbar's Columns button + menu (hide/show columns) for the Table and Reports                        |
 | `src/lib/cat.ts`, `src/components/Cat.tsx`              | The Cat: the pixel-art mascot walking along the bottom (sprites as text, a pure walk step function)      |
 | `src/actions.ts`                                        | User actions shared by views, shortcuts, palette and buttons (`track`, `editEntry`, `editNote`, …)       |
-| `src/styles/app.css`                                    | All styling; design tokens at the top (dark + light)                                                     |
+| `src/styles/app.css`                                    | All styling; design tokens at the top (dark + light + green; `src/lib/theme.ts` lists the themes)        |
 | `e2e/`                                                  | Playwright tests; `screenshots.spec.ts` regenerates `screenshots/`                                       |
 | `ADR/`                                                  | Architecture decision records                                                                            |
 | `data/time.sqlite`                                      | The database (git-ignored). Override with `TIME_DB=/path/to.sqlite`                                      |

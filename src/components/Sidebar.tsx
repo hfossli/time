@@ -7,6 +7,7 @@ import {
   TriangleAlert,
   Columns3,
   Keyboard,
+  Leaf,
   Moon,
   MoreHorizontal,
   Plus,
@@ -19,6 +20,7 @@ import { useMemo } from 'react';
 import { openNewEntry } from '../actions.ts';
 import { modKey, useNow, useProjectList } from '../hooks.ts';
 import { totalsByProject } from '../lib/stats.ts';
+import { THEME_LABELS, nextTheme } from '../lib/theme.ts';
 import { formatDuration } from '../lib/time.ts';
 import { paintToggle } from '../paintToggle.ts';
 import { setCalendarShown, toggleCalendar, useCalendars } from '../store/calendars.ts';
@@ -30,6 +32,7 @@ import {
   showOnlyProject,
   toggleProject,
   toggleTheme,
+  type Theme,
   useUi,
   type ViewKind,
   visibleRange,
@@ -42,6 +45,13 @@ const NAV: { kind: ViewKind; label: string; icon: typeof Clock; key: string }[] 
   { kind: 'table', label: 'Table', icon: Table2, key: '4' },
   { kind: 'reports', label: 'Reports', icon: ReceiptText, key: '5' },
 ];
+
+/** The theme the button switches to. */
+function ThemeIcon({ theme }: { theme: Theme }) {
+  if (theme === 'light') return <Sun size={15} />;
+  if (theme === 'green') return <Leaf size={15} />;
+  return <Moon size={15} />;
+}
 
 export function Sidebar() {
   const view = useUi((s) => s.view);
@@ -232,10 +242,10 @@ export function Sidebar() {
         <button
           className="btn icon"
           onClick={toggleTheme}
-          title="Toggle theme"
-          aria-label="Toggle theme"
+          title={`Theme: ${THEME_LABELS[theme]} (switch to ${THEME_LABELS[nextTheme(theme)]})`}
+          aria-label={`Switch to ${THEME_LABELS[nextTheme(theme)]} theme`}
         >
-          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+          <ThemeIcon theme={nextTheme(theme)} />
         </button>
         <button
           className="btn icon"

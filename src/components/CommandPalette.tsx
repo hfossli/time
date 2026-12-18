@@ -11,16 +11,20 @@ import {
   Crosshair,
   History,
   Keyboard,
+  Leaf,
   StickyNote,
   type LucideIcon,
   Moon,
+  Palette,
   Plus,
+  Sun,
   ReceiptText,
   Table2,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { doRedo, doUndo, openNewEntry, openNewNote } from '../actions.ts';
 import { modKey, useProjectList } from '../hooks.ts';
+import { THEME_LABELS, THEMES, type Theme } from '../lib/theme.ts';
 import { toggleChanges } from '../store/timeMachine.ts';
 import {
   closeDialog,
@@ -31,6 +35,7 @@ import {
   showAllProjects,
   showOnlyProject,
   step,
+  setTheme,
   toggleTheme,
   useUi,
 } from '../store/ui.ts';
@@ -46,9 +51,12 @@ interface Command {
   run: () => void;
 }
 
+const THEME_ICONS: Record<Theme, LucideIcon> = { dark: Moon, light: Sun, green: Leaf };
+
 export function CommandPalette() {
   const projects = useProjectList();
   const weekStartsOn = useUi((s) => s.weekStartsOn);
+  const theme = useUi((s) => s.theme);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
 
@@ -196,10 +204,17 @@ export function CommandPalette() {
       {
         id: 'theme',
         group: 'Settings',
-        label: 'Toggle dark / light theme',
-        icon: Moon,
+        label: 'Next theme',
+        icon: Palette,
         run: toggleTheme,
       },
+      ...THEMES.filter((t) => t !== theme).map((t): Command => ({
+        id: `theme-${t}`,
+        group: 'Settings',
+        label: `${THEME_LABELS[t]} theme`,
+        icon: THEME_ICONS[t],
+        run: () => setTheme(t),
+      })),
       {
         id: 'shortcuts',
         group: 'Settings',
@@ -210,7 +225,7 @@ export function CommandPalette() {
       },
     ];
     return list;
-  }, [projects, weekStartsOn]);
+  }, [projects, weekStartsOn, theme]);
 
   const filtered = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
