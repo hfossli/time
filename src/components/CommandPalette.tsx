@@ -196,7 +196,7 @@ export function CommandPalette() {
       {
         id: 'theme',
         group: 'Settings',
-        label: 'Toggle dark / light theme',
+        label: 'Switch theme (dark / light / pink)',
         icon: Moon,
         run: toggleTheme,
       },
