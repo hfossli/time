@@ -1,6 +1,6 @@
 # 0001 — SQLite via `node:sqlite`, API in the same process as Vite
 
-- Status: accepted (HTTP layer superseded by 0005 — Hono)
+- Status: accepted (HTTP layer superseded by 0005 — Hono; one database per account since 0022, and on Cloudflare Durable Objects instead, 0023)
 - Date: 2026-12-01
 
 ## Context

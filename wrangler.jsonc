@@ -1,0 +1,24 @@
+// Time on Cloudflare: https://time.freiste.com — `pnpm deploy` (CI deploys main, .github/workflows).
+// See worker/index.ts and ADR/0023.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "time",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "time.freiste.com", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "ACCOUNTS", "class_name": "AccountsObject" },
+      { "name": "TIME", "class_name": "TimeObject" },
+    ],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AccountsObject", "TimeObject"] }],
+  "observability": { "enabled": true },
+}

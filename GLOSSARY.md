@@ -298,8 +298,39 @@ Play runs through the changes in order. While an earlier version is shown, editi
 **Restore this version** — Makes the data look like the version shown, as one undoable change (locked
 entries are kept as they are).
 
-**Backup** — A copy of the database file: one per day (last 30) and one before each migration, in
-`data/backups/` or `TIME_BACKUP_DIR`.
+**Backup** — A copy of a database file on a computer: one per day of each database (last 30) and one
+before each migration, in `data/backups/` or `TIME_BACKUP_DIR`. On Cloudflare, Durable Objects'
+point-in-time recovery instead.
+
+## Accounts
+
+**Account** (`Account`, `users` table) — A person who signs in: an email, a **password** and/or
+**passkeys**. Every account has its own hours — its own **time database** — so nobody sees anyone
+else's. Shown in the sidebar's footer; the **account dialog** (`AccountDialog`) changes the password,
+adds and removes passkeys, downloads a copy and signs out.
+
+**Sign in** / **Sign up** / **Sign out** — The sign-in page (`SignIn`) comes before the app: sign in
+with an email and a password or with a passkey, or create an account ("Create an account", with a
+password or a passkey). Signing out ends the session on this browser.
+
+**Passkey** (`Passkey`, `passkeys` table) — A WebAuthn credential kept by the device or password
+manager (fingerprint, face or screen lock). Signs in without an email or password; also offered in the
+email field's suggestions (**passkey autofill**). Named after where it was made ("Chrome on macOS").
+An account's only way to sign in can't be removed.
+
+**Session** (`sessions` table, `time_session` cookie) — A signed-in browser. Lasts 90 days from its last
+use; a new password ends the account's other sessions.
+
+**Accounts database** — Accounts, passkeys and sessions of everyone: `data/accounts.sqlite` on a
+computer, the `AccountsObject` Durable Object on Cloudflare.
+
+**Time database** — One account's projects, entries, notes, change log and calendars:
+`data/users/<id>.sqlite` (or `data/time.sqlite`, the **hours from before accounts**, which the first
+account gets) on a computer, a `TimeObject` Durable Object on Cloudflare.
+
+**Copy of your hours** (`AccountExport`, `/api/export`) — Everything in an account as one JSON file
+(**Download a copy**). **Import a copy** reads one into an empty account, exactly as it was — how
+hours move from a computer to time.freiste.com.
 
 ## Mascot
 

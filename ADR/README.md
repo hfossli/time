@@ -22,3 +22,7 @@ Supersede rather than edit accepted decisions.
 - [0017 — No timer: Time logs hours, it doesn't record them](0017-no-timer.md)
 - [0018 — Notes at a time of day; entries, notes and meetings side by side](0018-timed-notes-and-side-by-side.md)
 - [0019 — Readable meetings: strips for tracked ones, a card for every one](0019-readable-meetings.md)
+- [0020 — The table's period is picked from its title](0020-table-period-from-the-title.md)
+- [0021 — The period picker is a timeline of years](0021-period-picker-timeline.md)
+- [0022 — Accounts: email + password and passkeys, one time database per account](0022-accounts-passwords-and-passkeys.md)
+- [0023 — On Cloudflare: a Worker, Durable Objects with SQLite, deployed by CI](0023-cloudflare-workers-and-durable-objects.md)

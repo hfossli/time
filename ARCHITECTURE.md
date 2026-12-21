@@ -1,22 +1,57 @@
 # Architecture
 
-Time is a single-user, local-first web app: a React client talking JSON to a small Hono server that
-owns one SQLite file. No accounts, no auth. The server binds to `127.0.0.1` by default.
+Time is a time tracker for several people, each with an account and hours of their own: a React
+client talking JSON to a small Hono server over SQLite. It runs in two places with the same server
+code:
+
+- **On a computer** (Node, `pnpm dev` / `pnpm start`): one process, SQLite files in the data folder —
+  `accounts.sqlite` plus one time database per account. Binds to `127.0.0.1` by default.
+- **On Cloudflare** (time.freiste.com): a Worker plus Durable Objects — one for the accounts, one per
+  account for its hours — each with its own SQLite storage (ADR 0023).
 
 ```
- Browser                                                    Node (one process)
-┌────────────────────────────────────────────────┐        ┌──────────────────────────────────┐
-│ Views: Month · Week/Day (TimeGrid) · Table      │        │ server/app.ts  (Hono)            │
-│   │ useData(selector) = useQuery(['snapshot'])  │        │   GET  /api/snapshot · /history  │
-│   ▼                                             │        │   POST /api/change  zValidator ─┐│
-│ TanStack Query cache: projects, entries, notes  │ hono/  │ server/schema.ts (zod)          ││
-│   commit(change) ─► setQueryData (optimistic)   │ client │ server/repo.ts                  ││
-│                 ─► undo stack ← inverse         ├───────►│   applyChange (1 transaction)   ││
-│                 ─► ['change'] mutation (serial) │        │   + change log row (journal.ts) ││
-│   last change settles ─► refetch snapshot       │        │ server/db.ts  node:sqlite ◄─────┘│
-│ Changes panel: replay /history (past.ts)        │        │   data/time.sqlite + backups/    │
-└────────────────────────────────────────────────┘        └──────────────────────────────────┘
+ Browser                                          Node (one process)  ─or─  Cloudflare
+┌──────────────────────────────────────────┐    ┌─────────────────────────────────────────────┐
+│ Root: SignIn until ['me'] has an account │    │ /api/auth/*  server/auth.ts                 │
+│ Views: Month · Week/Day · Table · Reports│    │   sign up / in / out, passkeys, sessions    │
+│   useData(selector) = ['snapshot']       │    │   AccountStore ─► accounts database         │
+│ TanStack Query cache                     │ hono/   (accounts.sqlite │ AccountsObject, RPC) │
+│   commit(change) ─► optimistic + undo    │ client │ requireUser ─► the account's time database │
+│                 ─► ['change'] (serial)   ├───────►│   dataRoutes (server/app.ts) on c.var.db    │
+│   last change settles ─► refetch         │    │   (users/<id>.sqlite │ TimeObject per id)   │
+│ Changes panel: replay /history           │    │   repo.ts · journal.ts · calendars.ts       │
+└──────────────────────────────────────────┘    └─────────────────────────────────────────────┘
 ```
+
+## Accounts and signing in
+
+ADR 0022.
+
+- **Databases.** One accounts database for everyone (`server/accounts.ts`: users, sessions,
+  passkeys, passkey ceremonies, wrong passwords) and one time database per account (the schema in
+  `server/migrations.ts`). The server code only sees `Db` (`server/sql.ts`): `node:sqlite` in
+  `server/db.ts`, a Durable Object's storage in `worker/durable-db.ts`.
+- **On a computer** (`server/local.ts`): the data folder (`TIME_DATA`, default `./data`; `:memory:`
+  for e2e) holds `accounts.sqlite`, `users/<id>.sqlite` per account, and `time.sqlite` — the hours
+  from before accounts, which the first account made gets (`existingData` in `/api/auth/me`).
+  Daily backups of every database in `backups/`.
+- **On Cloudflare** (`worker/index.ts`): the Worker serves `/api/auth/*` with the accounts object as
+  an `AccountStore` over RPC, then hands every other `/api/*` request to the account's `TimeObject`,
+  which runs the same `dataRoutes`.
+- **Sessions.** A random token in an HttpOnly `time_session` cookie; the database has its SHA-256.
+  `requireUser` finds the user, extends the session at most once a day, and sets `c.var.user`.
+  Writes from another site's page are refused (`sameOrigin`, `server/http.ts`).
+- **Passwords**: PBKDF2-SHA256 with WebCrypto (`server/password.ts`), checked in the request handler;
+  10 wrong ones in 15 minutes pause an email.
+- **Passkeys**: SimpleWebAuthn on both ends. Options → the browser's prompt → verify, with the
+  challenge kept in the accounts database and its id in a short-lived `time_ceremony` cookie. Signing
+  in needs no email (discoverable credentials); the sign-in page also offers passkeys in the email
+  field's autofill. An account can be created with a passkey instead of a password.
+- **Client** (`src/store/auth.ts`): `['me']` says who is signed in. `Root` (App.tsx) shows `SignIn`
+  until there's an account, then the app. A 401 from any data call clears it, which brings the sign-in
+  page back. Signing out reloads the page and forgets the track dialog's memory. The account dialog
+  (`AccountDialog`, from the sidebar's footer) changes the password, adds and removes passkeys, and
+  downloads a copy of the account or imports one into an empty account (`server/transfer.ts`).
 
 ## Data model
 
@@ -44,20 +79,26 @@ owns one SQLite file. No accounts, no auth. The server binds to `127.0.0.1` by d
 
 ## Server (Hono)
 
-`server/app.ts` builds the API as a Hono app with `basePath('/api')`. Requests are validated with zod
+`server/app.ts` builds the API: `dataRoutes` (one account's hours, on `c.var.db`) and `createApp`,
+which on a computer puts `/api/auth` (`authRoutes`), `requireUser` and the account's database in
+front of them, with `basePath('/api')`. Requests are validated with zod
 (`server/schema.ts`) through `@hono/zod-validator`; failures and constraint violations become
 `422 { error }`, non-JSON bodies `415`. The app type (`AppType`) is exported so the client calls it
 through `hono/client` with types — nothing from the server is bundled into the client.
 
-Two hosts serve the same app:
+Three hosts serve it:
 
 - dev: `server/vite-plugin.ts` adapts it to Vite's middleware stack with `getRequestListener` from
   `@hono/node-server` → `pnpm dev` is one process; Vite restarts when server files change.
 - prod: `server/main.ts` mounts it in a Hono app with `serveStatic` for `dist/` (SPA fallback) and serves
   it with `@hono/node-server`. Node ≥ 24 runs the TypeScript directly, so there's no server build step.
+- Cloudflare: `worker/index.ts` (bundled by wrangler) — the static client from `dist/`, `/api/auth` in
+  the Worker, the rest in the account's Durable Object (above). `pnpm deploy`; CI deploys `main`.
 
-Migrations are an append-only array in `server/db.ts` (SQL, or a function for data work), tracked with
-`PRAGMA user_version`.
+Migrations are append-only arrays — `TIME_MIGRATIONS` (`server/migrations.ts`) and
+`ACCOUNTS_MIGRATIONS` (`server/accounts.ts`) — of SQL, or a function for data work, run by `migrate`
+(`server/sql.ts`). The count is `PRAGMA user_version` on a computer and a `_time_meta` row in a
+Durable Object.
 
 **Change log** (`server/journal.ts`, ADR 0011). `applyChange` reads the rows a change can touch, applies
 it, reads them again and appends `{ at, label, records: [{ kind, id, before, after }] }` to `changes`,
@@ -65,8 +106,9 @@ all in one transaction. The client sends a `label` with every change (the undo l
 version from …"). Data that existed before the log got reconstructed creation events (migration 6).
 `GET /api/history` returns the log with the snapshot it leads to.
 
-**Backups** (`server/backup.ts`): a `VACUUM INTO` copy per day (last 30) and before every migration of
-an existing database, in `backups/` next to the database or `TIME_BACKUP_DIR`.
+**Backups** (`server/backup.ts`, on a computer): a `VACUUM INTO` copy of every database per day (last
+30 of each) and before every migration of an existing one, in the data folder's `backups/` or
+`TIME_BACKUP_DIR`. On Cloudflare, Durable Objects' point-in-time recovery (30 days).
 
 ## Client state (TanStack Query) and the one write path
 
@@ -97,7 +139,8 @@ ADR 0013.
   Calendars section. `POST /api/calendars` cleans the address, fetches the feed and stores it in
   `calendars` with the feed text.
 - **The address stays on the server.** The browser only ever gets `host`.
-- **Events.** `GET /api/calendar-events?from&to` (days) refreshes feeds older than 5 minutes, then
+- **Events.** `GET /api/calendar-events?from&to&tz` (days in the browser's time zone — servers on
+  Cloudflare run on UTC) refreshes feeds older than 5 minutes, then
   expands occurrences with ical.js (`server/ical.ts`): repeats, exceptions, VTIMEZONEs, IANA TZIDs.
   Declined and cancelled events are dropped.
 - **Hidden calendars** are filtered on the client.
