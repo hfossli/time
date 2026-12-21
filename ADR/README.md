@@ -26,3 +26,4 @@ Supersede rather than edit accepted decisions.
 - [0021 — The period picker is a timeline of years](0021-period-picker-timeline.md)
 - [0022 — Accounts: email + password and passkeys, one time database per account](0022-accounts-passwords-and-passkeys.md)
 - [0023 — On Cloudflare: a Worker, Durable Objects with SQLite, deployed by CI](0023-cloudflare-workers-and-durable-objects.md)
+- [0024 — Sign in without passwords: a code or link by email, or a passkey](0024-sign-in-without-passwords.md)

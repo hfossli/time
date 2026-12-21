@@ -1,6 +1,7 @@
 # 0022 — Accounts: email + password and passkeys, one time database per account
 
-- Status: accepted (Time was single-person and without sign-in; ADR 0001 still holds for a computer)
+- Status: accepted; its passwords are replaced by codes by email (ADR 0024). (Time was single-person
+  and without sign-in; ADR 0001 still holds for a computer)
 - Date: 2026-12-21
 
 ## Context

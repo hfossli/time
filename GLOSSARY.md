@@ -304,25 +304,32 @@ point-in-time recovery instead.
 
 ## Accounts
 
-**Account** (`Account`, `users` table) — A person who signs in: an email, a **password** and/or
-**passkeys**. Every account has its own hours — its own **time database** — so nobody sees anyone
-else's. Shown in the sidebar's footer; the **account dialog** (`AccountDialog`) changes the password,
-adds and removes passkeys, downloads a copy, signs out and **deletes the account** (with its hours,
+**Account** (`Account`, `users` table) — A person who signs in: an email, and maybe **passkeys**. No
+passwords. Every account has its own hours — its own **time database** — so nobody sees anyone
+else's. Shown in the sidebar's footer; the **account dialog** (`AccountDialog`) adds and removes
+passkeys, downloads a copy, signs out and **deletes the account** (with its hours,
 after typing its email; on a computer the file is moved to `backups/` as `deleted-…`, not erased).
 
-**Sign in** / **Sign up** / **Sign out** — The sign-in page (`SignIn`) comes before the app: sign in
-with an email and a password or with a passkey, or create an account ("Create an account", with a
-password or a passkey). Signing out ends the session on this browser.
+**Sign in** / **Sign out** — The sign-in page (`SignIn`) comes before the app: sign in with a passkey,
+or type an email and get a **sign-in code**. There's no separate sign-up: the first sign-in to an
+email makes its account. Signing out ends the session on this browser.
+
+**Sign-in code** / **Sign-in link** (`email_codes` table) — What the **sign-in email** brings: six
+digits to type on the sign-in page, and a link (`/#signin=…`) that signs in wherever it's opened.
+Either works once, for 15 minutes. On a computer there's no email: the code is printed in the
+terminal running Time.
+
+**Passkey offer** — Right after an account is made, the app asks "Add a passkey?" once.
 
 **Passkey** (`Passkey`, `passkeys` table) — A WebAuthn credential kept by the device or password
-manager (fingerprint, face or screen lock). Signs in without an email or password; also offered in the
+manager (fingerprint, face or screen lock). Signs in without typing anything; also offered in the
 email field's suggestions (**passkey autofill**). Named after where it was made ("Chrome on macOS").
-An account's only way to sign in can't be removed.
+Any of them can be removed: a sign-in code always gets you back in.
 
 **Session** (`sessions` table, `time_session` cookie) — A signed-in browser. Lasts 90 days from its last
-use; a new password ends the account's other sessions.
+use.
 
-**Accounts database** — Accounts, passkeys and sessions of everyone: `data/accounts.sqlite` on a
+**Accounts database** — Accounts, passkeys, sessions and sign-in codes of everyone: `data/accounts.sqlite` on a
 computer, the `AccountsObject` Durable Object on Cloudflare.
 
 **Time database** — One account's projects, entries, notes, change log and calendars:

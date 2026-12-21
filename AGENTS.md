@@ -1,6 +1,6 @@
 # TIME
 
-"Time" is a time tracking app. Everyone signs in (email + password or a passkey) and has hours of their
+"Time" is a time tracking app. Everyone signs in (a passkey, or a code by email) and has hours of their
 own. It runs on a computer (Node + SQLite files) and on Cloudflare at https://time.freiste.com (a Worker
 
 - Durable Objects), with the same server code.
@@ -15,7 +15,8 @@ own. It runs on a computer (Node + SQLite files) and on Cloudflare at https://ti
 | `server/repo.ts`                                        | SQL: snapshot/list queries and the atomic `applyChange`                                                    |
 | `server/sql.ts`, `server/db.ts`                         | `Db`: the SQLite interface all server code uses, and its `node:sqlite` version; `migrate`                  |
 | `server/migrations.ts`                                  | The schema of a time database (one per account), append-only                                               |
-| `server/accounts.ts`, `server/auth.ts`                  | Accounts, sessions, passkeys (SQL), and the `/api/auth` routes (passwords, SimpleWebAuthn, cookies)        |
+| `server/accounts.ts`, `server/auth.ts`                  | Accounts, sessions, passkeys, codes (SQL), and the `/api/auth` routes (codes, SimpleWebAuthn, cookies)     |
+| `server/mail.ts`, `server/tokens.ts`                    | The sign-in email (`Mailer`: Email Service, the terminal, the e2e outbox); codes, tokens, SHA-256          |
 | `server/local.ts`                                       | On a computer: the data folder (accounts.sqlite, a time database per account), `createLocalApp`            |
 | `server/transfer.ts`                                    | Export an account as JSON / import it into an empty account                                                |
 | `worker/`, `wrangler.jsonc`                             | Cloudflare: the Worker, the Durable Objects (`AccountsObject`, `TimeObject`), `Db` over their storage      |
@@ -78,7 +79,7 @@ Requires Node ≥ 24 (built-in `node:sqlite`, TypeScript type stripping) and pnp
 ```sh
 pnpm install
 pnpm dev            # http://localhost:5173 — Vite + API in one process, data in data/
-pnpm seed [email] [password]   # demo data in an account (made if needed; demo@example.com / time-demo)
+pnpm seed [email]   # demo data in an account (made if needed; default demo@example.com)
 pnpm build && pnpm start   # production: http://127.0.0.1:4321 (PORT, HOST, TIME_DATA, TIME_SIGNUP=closed, TIME_ORIGIN)
 
 pnpm check          # typecheck (tsc 7) + oxlint + oxfmt --check + unit tests (vitest)
@@ -95,7 +96,8 @@ pnpm format         # oxfmt --write
 
 1. `pnpm check` passes (types, lint, formatting, unit tests).
 2. `pnpm e2e` passes. It builds and starts its own server on port 5199 with `TIME_DATA=:memory:` and
-   `TIME_ALLOW_RESET=1`, so it never touches `data/`.
+   `TIME_ALLOW_RESET=1`, so it never touches `data/`. Sign-in codes go to an in-memory outbox
+   (`TIME_TEST_MAIL=1`) that tests read with `mailTo(request, email)` (e2e/helpers.ts).
 3. For UI changes, look at the result: run `pnpm e2e screenshots` and open the PNGs in `screenshots/`,
    or add a screenshot for the new feature there.
 4. Manual testing while the user's own `pnpm dev` is running: Vite refuses a second dev server for the

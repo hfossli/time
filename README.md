@@ -1,7 +1,7 @@
 # Time
 
-A calm, fast time tracker. Sign in with an email and a password or a passkey; everyone's hours are
-their own. Use it at **https://time.freiste.com**, or run it on your own machine, where it keeps the
+A calm, fast time tracker. Sign in with a passkey or a code sent to your email — no passwords;
+everyone's hours are their own. Use it at **https://time.freiste.com**, or run it on your own machine, where it keeps the
 hours in SQLite files.
 
 ![Week view](screenshots/week-dark.png)
@@ -12,11 +12,11 @@ Needs Node 24+ and pnpm.
 
 ```sh
 pnpm install
-pnpm dev        # http://localhost:5173 — create an account to begin
+pnpm dev        # http://localhost:5173 — sign in with your email; the code shows up in the terminal
 ```
 
-Want something to look at first? `pnpm seed` makes the account demo@example.com (password
-`time-demo`) with a few weeks of demo data.
+Want something to look at first? `pnpm seed` makes the account demo@example.com with a few weeks of
+demo data.
 
 ## What it does
 

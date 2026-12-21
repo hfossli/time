@@ -214,7 +214,7 @@ export function CommandPalette() {
       {
         id: 'account',
         group: 'Settings',
-        label: 'Account: password, passkeys, a copy of your hours',
+        label: 'Account: passkeys, a copy of your hours',
         icon: CircleUser,
         run: () => openDialog({ kind: 'account' }),
       },

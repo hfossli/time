@@ -25,10 +25,10 @@ code:
 
 ## Accounts and signing in
 
-ADR 0022.
+ADR 0022, and ADR 0024 for signing in without passwords.
 
 - **Databases.** One accounts database for everyone (`server/accounts.ts`: users, sessions,
-  passkeys, passkey ceremonies, wrong passwords) and one time database per account (the schema in
+  passkeys, passkey ceremonies, sign-in codes, wrong codes) and one time database per account (the schema in
   `server/migrations.ts`). The server code only sees `Db` (`server/sql.ts`): `node:sqlite` in
   `server/db.ts`, a Durable Object's storage in `worker/durable-db.ts`.
 - **On a computer** (`server/local.ts`): the data folder (`TIME_DATA`, default `./data`; `:memory:`
@@ -41,16 +41,22 @@ ADR 0022.
 - **Sessions.** A random token in an HttpOnly `time_session` cookie; the database has its SHA-256.
   `requireUser` finds the user, extends the session at most once a day, and sets `c.var.user`.
   Writes from another site's page are refused (`sameOrigin`, `server/http.ts`).
-- **Passwords**: PBKDF2-SHA256 with WebCrypto (`server/password.ts`), checked in the request handler;
-  10 wrong ones in 15 minutes pause an email.
+- **Codes by email**: `POST /api/auth/email` stores a six-digit code and a link token (as SHA-256,
+  `server/tokens.ts`) and sends both (`signInMail`, `server/mail.ts`). `/email/code` or `/email/link`
+  (the page at `/#signin=<token>` posts it, `meQuery`) signs in, or makes the account the first time
+  (`created`). 15 minutes, once; 10 wrong codes in 15 minutes pause an email; at most 5 working codes
+  per email and 20 per IP address. The `Mailer` comes from the host: Cloudflare Email Service (the
+  `EMAIL` binding), printed in the terminal on a computer (`delivery: 'terminal'` in `/api/auth/me`),
+  an in-memory outbox for e2e (`TIME_TEST_MAIL=1`, read at `/api/auth/test-mail/:email`).
 - **Passkeys**: SimpleWebAuthn on both ends. Options → the browser's prompt → verify, with the
   challenge kept in the accounts database and its id in a short-lived `time_ceremony` cookie. Signing
   in needs no email (discoverable credentials); the sign-in page also offers passkeys in the email
-  field's autofill. An account can be created with a passkey instead of a password.
+  field's autofill. A new account is offered one right away (`offerPasskey`, a confirm dialog once
+  the app is up).
 - **Client** (`src/store/auth.ts`): `['me']` says who is signed in. `Root` (App.tsx) shows `SignIn`
   until there's an account, then the app. A 401 from any data call clears it, which brings the sign-in
   page back. Signing out reloads the page and forgets the track dialog's memory. The account dialog
-  (`AccountDialog`, from the sidebar's footer) changes the password, adds and removes passkeys, and
+  (`AccountDialog`, from the sidebar's footer) adds and removes passkeys,
   downloads a copy of the account or imports one into an empty account (`server/transfer.ts`), and
   deletes the account (`AuthOptions.deleteData` removes its hours: `TimeObject.erase` on Cloudflare,
   moved to `backups/` on a computer).
