@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { type Db, migrate, openDatabase } from './db.ts';
+import { type Db, migrate, NodeDb, openDatabase } from './db.ts';
 import { backfillJournal, listHistory } from './journal.ts';
 import {
   applyChange,
@@ -317,7 +317,7 @@ describe('the change log', () => {
   });
 
   it('starts with the data already in an existing database when it is added', () => {
-    const old = new DatabaseSync(':memory:');
+    const old = new NodeDb(new DatabaseSync(':memory:'));
     migrate(old, 5); // the last version without a change log
     old.exec(`
       INSERT INTO projects (id, name, color, created_at) VALUES ('p1', 'Acme', '#5e6ad2', 10);

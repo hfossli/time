@@ -5,9 +5,9 @@
  * Table `calendars` (migration 7 in server/db.ts).
  */
 
-import type { DatabaseSync } from 'node:sqlite';
+import type { Db } from './sql.ts';
 import { type Calendar, type CalendarEvent, PROJECT_COLORS } from '../shared/types.ts';
-import { type Feed, FeedError, occurrences, parseFeed } from './ical.ts';
+import { type Feed, FeedError, knownZone, occurrences, parseFeed, zonedTime } from './ical.ts';
 import { ValidationError } from './repo.ts';
 
 export const FEED_TTL_MS = 5 * 60_000;
@@ -102,8 +102,8 @@ export async function fetchFeed(url: string, fetchImpl: typeof fetch = fetch): P
 interface Cached {
   fetchedAt: number;
   feed: Feed;
-  /** Occurrences by year, expanded on demand. */
-  years: Map<number, CalendarEvent[]>;
+  /** Occurrences by time zone and year (`Europe/Oslo:2026`), expanded on demand. */
+  years: Map<string, CalendarEvent[]>;
 }
 const cache = new Map<string, Cached>();
 
@@ -124,32 +124,43 @@ function parsed(row: CalendarRow): Cached | null {
   }
 }
 
-function yearOf(calendarId: string, entry: Cached, year: number): CalendarEvent[] {
-  let list = entry.years.get(year);
+/** The server's own time zone, for requests that don't say theirs. */
+const serverZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** Epoch ms of the start of a day (`YYYY-MM-DD`) in a time zone. */
+function midnight(day: string, zone: string): number {
+  const [y, m, d] = day.split('-').map(Number);
+  return zonedTime([y, m, d, 0, 0, 0], zone) ?? new Date(y, m - 1, d).getTime();
+}
+
+function yearOf(calendarId: string, entry: Cached, year: number, zone: string): CalendarEvent[] {
+  const key = `${zone}:${year}`;
+  let list = entry.years.get(key);
   if (!list) {
     list = occurrences(entry.feed, calendarId, {
-      from: new Date(year, 0, 1).getTime(),
-      to: new Date(year + 1, 0, 1).getTime(),
+      from: midnight(`${year}-01-01`, zone),
+      to: midnight(`${year + 1}-01-01`, zone),
       fromDay: `${year}-01-01`,
       toDay: `${year + 1}-01-01`,
+      zone,
     });
-    entry.years.set(year, list);
+    entry.years.set(key, list);
   }
   return list;
 }
 
 // ——— Storage ————————————————————————————————————————————————————————
 
-const rows = (db: DatabaseSync) =>
+const rows = (db: Db) =>
   db.prepare('SELECT * FROM calendars ORDER BY created_at').all() as unknown as CalendarRow[];
 
-const rowById = (db: DatabaseSync, id: string) => {
+const rowById = (db: Db, id: string) => {
   const row = db.prepare('SELECT * FROM calendars WHERE id = ?').get(id) as CalendarRow | undefined;
   if (!row) throw new ValidationError('No such calendar');
   return row;
 };
 
-export function listCalendars(db: DatabaseSync): Calendar[] {
+export function listCalendars(db: Db): Calendar[] {
   return rows(db).map(toCalendar);
 }
 
@@ -170,7 +181,7 @@ async function load(url: string, fetchImpl?: typeof fetch): Promise<{ text: stri
 
 /** Subscribes to a feed. It's fetched first, so a wrong address is refused right away. */
 export async function addCalendar(
-  db: DatabaseSync,
+  db: Db,
   input: { url: string; name?: string; color?: string },
   fetchImpl?: typeof fetch,
 ): Promise<Calendar> {
@@ -197,7 +208,7 @@ export async function addCalendar(
 }
 
 export async function updateCalendar(
-  db: DatabaseSync,
+  db: Db,
   id: string,
   patch: { url?: string; name?: string; color?: string; hidden?: boolean },
   fetchImpl?: typeof fetch,
@@ -220,7 +231,7 @@ export async function updateCalendar(
   return toCalendar(rowById(db, id));
 }
 
-export function deleteCalendar(db: DatabaseSync, id: string): void {
+export function deleteCalendar(db: Db, id: string): void {
   db.prepare('DELETE FROM calendars WHERE id = ?').run(id);
   cache.delete(id);
 }
@@ -234,7 +245,7 @@ const attempted = new Map<string, number>();
  * and records the error.
  */
 export async function refreshCalendars(
-  db: DatabaseSync,
+  db: Db,
   { force = false, fetchImpl }: { force?: boolean; fetchImpl?: typeof fetch } = {},
 ): Promise<void> {
   const now = Date.now();
@@ -277,7 +288,7 @@ export async function refreshCalendars(
  * else by the file's name — or `calendarId` says which one to replace.
  */
 export function importCalendar(
-  db: DatabaseSync,
+  db: Db,
   input: { ics: string; fileName: string; calendarId?: string; name?: string; color?: string },
 ): { calendar: Calendar; created: boolean; events: number } {
   let feed: Feed;
@@ -322,27 +333,29 @@ export function importCalendar(
 }
 
 /**
- * Every calendar's events in the days `[fromDay, toDay)` (hidden calendars too; the client filters),
- * refreshing stale feeds first.
+ * Every calendar's events in the days `[fromDay, toDay)` of the time zone `tz` (the browser's; else
+ * the server's) — hidden calendars too, the client filters — refreshing stale feeds first.
  */
 export async function calendarEvents(
-  db: DatabaseSync,
+  db: Db,
   fromDay: string,
   toDay: string,
-  fetchImpl?: typeof fetch,
+  { tz, fetchImpl }: { tz?: string; fetchImpl?: typeof fetch } = {},
 ): Promise<CalendarEvent[]> {
   await refreshCalendars(db, { fetchImpl });
-  const [fy, fm, fd] = fromDay.split('-').map(Number);
-  const [ty, tm, td] = toDay.split('-').map(Number);
-  const from = new Date(fy, fm - 1, fd).getTime();
-  const to = new Date(ty, tm - 1, td).getTime();
-  const lastYear = new Date(to - 1).getFullYear();
+  const zone = tz && knownZone(tz) ? tz : serverZone();
+  const from = midnight(fromDay, zone);
+  const to = midnight(toDay, zone);
+  const firstYear = Number(fromDay.slice(0, 4));
+  const lastYear = toDay.endsWith('-01-01')
+    ? Number(toDay.slice(0, 4)) - 1
+    : Number(toDay.slice(0, 4));
   const out = new Map<string, CalendarEvent>();
   for (const row of rows(db)) {
     const entry = parsed(row);
     if (!entry) continue;
-    for (let year = fy; year <= lastYear; year++)
-      for (const e of yearOf(row.id, entry, year)) {
+    for (let year = firstYear; year <= lastYear; year++)
+      for (const e of yearOf(row.id, entry, year, zone)) {
         const inside = e.allDay
           ? e.firstDay! < toDay && e.lastDay! >= fromDay
           : e.start! < to && (e.end! > from || (e.start! >= from && e.end === e.start));

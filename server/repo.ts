@@ -1,5 +1,6 @@
 import type { Entry, History, Note, Project, Snapshot } from '../shared/types.ts';
-import { type Db, transaction } from './db.ts';
+import { ValidationError } from './errors.ts';
+import type { Db } from './sql.ts';
 import { diffRows, listHistory, readTouched, recordChange, type Touched } from './journal.ts';
 import {
   type EntryRow,
@@ -12,8 +13,7 @@ import {
 } from './rows.ts';
 import { changeInput, type ChangeInput, describeError } from './schema.ts';
 
-/** A request that is well-formed but not acceptable (constraint violations, bad input). */
-export class ValidationError extends Error {}
+export { ValidationError } from './errors.ts';
 
 export function listProjects(db: Db): Project[] {
   const rows = db.prepare('SELECT * FROM projects ORDER BY name COLLATE NOCASE').all();
@@ -95,7 +95,7 @@ export function applyChange(db: Db, change: ChangeInput, now = Date.now()): Snap
   const stored = db.prepare('SELECT * FROM entries WHERE id = ?');
   const entriesOf = db.prepare('SELECT id FROM entries WHERE project_id = ?');
   try {
-    transaction(db, () => {
+    db.transaction(() => {
       assertUnlocked(change, (id) => stored.get(id) as EntryRow | undefined);
       // Every row this change can touch — deleting a project also clears it from its entries.
       const touched: Touched = {
@@ -214,7 +214,7 @@ function assertUnlocked(change: ChangeInput, stored: (id: string) => EntryRow | 
 }
 
 export function resetAll(db: Db): void {
-  transaction(db, () => {
+  db.transaction(() => {
     db.exec(
       'DELETE FROM note_days; DELETE FROM notes; DELETE FROM entries; DELETE FROM projects; DELETE FROM changes; DELETE FROM calendars;',
     );

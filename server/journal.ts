@@ -4,7 +4,7 @@
  * log (the Changes time machine) or restore an earlier version from it.
  */
 
-import type { DatabaseSync } from 'node:sqlite';
+import type { Db } from './sql.ts';
 import type { Entry, HistoryEvent, HistoryRecord, Note, Project } from '../shared/types.ts';
 import {
   type EntryRow,
@@ -39,7 +39,7 @@ export interface TouchedRows {
 }
 
 /** How the touched rows look right now (read before and after applying a change). */
-export function readTouched(db: DatabaseSync, touched: Touched): TouchedRows {
+export function readTouched(db: Db, touched: Touched): TouchedRows {
   const read = rowsById(db);
   return {
     projects: read.projects(touched.projects),
@@ -75,7 +75,7 @@ export function diffRows(before: TouchedRows, after: TouchedRows): HistoryRecord
 
 /** Appends a change to the log (nothing when no row actually changed). */
 export function recordChange(
-  db: DatabaseSync,
+  db: Db,
   at: number,
   label: string,
   records: HistoryRecord[],
@@ -99,7 +99,7 @@ interface ChangeRow {
 }
 
 /** The whole change log, oldest first. */
-export function listHistory(db: DatabaseSync): HistoryEvent[] {
+export function listHistory(db: Db): HistoryEvent[] {
   const rows = db.prepare('SELECT * FROM changes ORDER BY seq').all() as unknown as ChangeRow[];
   return rows.map((r) => ({
     seq: r.seq,
@@ -114,7 +114,7 @@ export function listHistory(db: DatabaseSync): HistoryEvent[] {
  * Data from before the change log was kept gets a creation event at its creation time, as it looks
  * now (earlier edits weren't recorded). Rows created together (one paste, one save) share an event.
  */
-export function backfillJournal(db: DatabaseSync): void {
+export function backfillJournal(db: Db): void {
   const byTime = new Map<number, HistoryRecord[]>();
   const add = (at: number, record: HistoryRecord) => {
     const list = byTime.get(at);

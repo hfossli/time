@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { dailyBackup } from './backup.ts';
-import { migrate, openDatabase } from './db.ts';
+import { migrate, NodeDb, openDatabase } from './db.ts';
 import { applyChange, parseChange, snapshot } from './repo.ts';
 
 const temp = () => mkdtempSync(join(tmpdir(), 'time-backup-'));
@@ -36,7 +36,7 @@ describe('backups', () => {
   it('copies an existing database before migrating it', () => {
     const dir = temp();
     const file = join(dir, 'time.sqlite');
-    const old = new DatabaseSync(file);
+    const old = new NodeDb(new DatabaseSync(file));
     migrate(old, 5);
     old.close();
     openDatabase(file).close();

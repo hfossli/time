@@ -1,6 +1,6 @@
 /** SQL rows ↔ domain objects, and reading rows by id. No dependency on the rest of the server. */
 
-import type { DatabaseSync } from 'node:sqlite';
+import type { Db } from './sql.ts';
 import type { Entry, Note, Project } from '../shared/types.ts';
 
 export interface EntryRow {
@@ -83,7 +83,7 @@ export const NOTES_SQL = `
   FROM notes n LEFT JOIN note_days d ON d.note_id = n.id`;
 
 /** Reads rows by id: a map with an entry for every id asked for (null when there is no such row). */
-export function rowsById(db: DatabaseSync) {
+export function rowsById(db: Db) {
   const project = db.prepare('SELECT * FROM projects WHERE id = ?');
   const entry = db.prepare('SELECT * FROM entries WHERE id = ?');
   const note = db.prepare(`${NOTES_SQL} WHERE n.id = ? GROUP BY n.id`);

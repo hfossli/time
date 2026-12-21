@@ -106,12 +106,26 @@ describe('subscribing', () => {
 
   it('returns events in a range of days, all-day ones by day', async () => {
     await addCalendar(db, { url: SECRET }, serve(feed('Customer call')).fetchImpl);
-    const week = await calendarEvents(db, '2026-11-30', '2026-12-07', offline);
+    const week = await calendarEvents(db, '2026-11-30', '2026-12-07', { fetchImpl: offline });
     expect(week.map((e) => e.title)).toEqual(['Customer call']);
-    const turn = await calendarEvents(db, '2026-12-28', '2027-01-04', offline);
+    const turn = await calendarEvents(db, '2026-12-28', '2027-01-04', { fetchImpl: offline });
     expect(turn).toMatchObject([
       { title: 'New year', firstDay: '2026-12-31', lastDay: '2027-01-01' },
     ]);
+  });
+
+  it('reads the days in the browser’s time zone', async () => {
+    // 23:30 UTC on 2 December is already 3 December in Oslo.
+    const late = feed('Late call')
+      .replace('20261202T140000Z', '20261202T233000Z')
+      .replace('20261202T150000Z', '20261202T235000Z');
+    await addCalendar(db, { url: SECRET }, serve(late).fetchImpl);
+    const titles = async (from: string, to: string, tz: string) =>
+      (await calendarEvents(db, from, to, { tz, fetchImpl: offline })).map((e) => e.title);
+    expect(await titles('2026-12-02', '2026-12-03', 'UTC')).toEqual(['Late call']);
+    expect(await titles('2026-12-02', '2026-12-03', 'Europe/Oslo')).toEqual([]);
+    expect(await titles('2026-12-03', '2026-12-04', 'Europe/Oslo')).toEqual(['Late call']);
+    expect(await titles('2026-12-03', '2026-12-04', 'Not/A_Zone')).toEqual(['Late call']); // the server's (Oslo)
   });
 
   it('refreshes stale feeds, keeping the last good copy when a fetch fails', async () => {
@@ -119,10 +133,14 @@ describe('subscribing', () => {
     await refreshCalendars(db, { force: true, fetchImpl: serve(503).fetchImpl });
     expect(listCalendars(db)[0].error).toMatch(/HTTP 503/);
     // A failed feed isn't retried on every request.
-    expect((await calendarEvents(db, '2026-12-02', '2026-12-03', offline))[0]?.title).toBe('Old');
+    expect(
+      (await calendarEvents(db, '2026-12-02', '2026-12-03', { fetchImpl: offline }))[0]?.title,
+    ).toBe('Old');
     await refreshCalendars(db, { force: true, fetchImpl: serve(feed('New')).fetchImpl });
     expect(listCalendars(db)[0].error).toBeNull();
-    expect((await calendarEvents(db, '2026-12-02', '2026-12-03', offline))[0].title).toBe('New');
+    expect(
+      (await calendarEvents(db, '2026-12-02', '2026-12-03', { fetchImpl: offline }))[0].title,
+    ).toBe('New');
 
     await updateCalendar(db, calendar.id, { name: 'Jobb', hidden: true, color: '#eb5757' });
     expect(listCalendars(db)[0]).toMatchObject({ name: 'Jobb', hidden: true, color: '#eb5757' });
@@ -139,7 +157,7 @@ describe('importing .ics files', () => {
       events: 2,
       calendar: { name: 'Work', source: 'file', fileName: 'work.ics', host: '', error: null },
     });
-    const week = await calendarEvents(db, '2026-11-30', '2026-12-07', offline);
+    const week = await calendarEvents(db, '2026-11-30', '2026-12-07', { fetchImpl: offline });
     expect(week.map((e) => e.title)).toEqual(['Customer call']);
   });
 
@@ -149,7 +167,9 @@ describe('importing .ics files', () => {
     expect(second).toMatchObject({ created: false, calendar: { id: first.calendar.id } });
     expect(listCalendars(db)).toHaveLength(1);
     expect(listCalendars(db)[0].fileName).toBe('work (1).ics');
-    expect((await calendarEvents(db, '2026-12-02', '2026-12-03', offline))[0].title).toBe('New');
+    expect(
+      (await calendarEvents(db, '2026-12-02', '2026-12-03', { fetchImpl: offline }))[0].title,
+    ).toBe('New');
   });
 
   it('recognizes a calendar without a name by its file name; a calendarId picks one', () => {

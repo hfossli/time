@@ -2,9 +2,9 @@
 
 import { z } from 'zod';
 
-const id = z.string().regex(/^[\w-]{1,64}$/, 'invalid id');
-const timestamp = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'day must be YYYY-MM-DD');
+export const id = z.string().regex(/^[\w-]{1,64}$/, 'invalid id');
+export const timestamp = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+export const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'day must be YYYY-MM-DD');
 
 export const projectInput = z.object({
   id,
@@ -70,7 +70,7 @@ export const noteInput = z.object({
   createdAt: timestamp.optional(),
 });
 
-const color = z
+export const color = z
   .string()
   .regex(/^#[0-9a-f]{6}$/i, 'color must be #rrggbb')
   .transform((c) => c.toLowerCase());
@@ -103,8 +103,8 @@ export const calendarPatch = z.object({
   hidden: z.boolean().optional(),
 });
 
-/** Days `[from, to)` as `YYYY-MM-DD`. */
-export const dayRangeQuery = z.object({ from: day, to: day });
+/** Days `[from, to)` as `YYYY-MM-DD`, in the browser's time zone `tz` (IANA name; else the server's). */
+export const dayRangeQuery = z.object({ from: day, to: day, tz: z.string().max(64).optional() });
 
 export const changeInput = z.object({
   /** What the user did ("Paste 5 rows"), kept in the change log. */
@@ -123,6 +123,38 @@ export type ChangeInput = z.output<typeof changeInput>;
 export const rangeQuery = z.object({
   from: z.coerce.number().default(0),
   to: z.coerce.number().default(Number.MAX_SAFE_INTEGER),
+});
+
+// ——— Accounts (server/auth.ts) ——————————————————————————————————————————
+
+const email = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254, 'That email address is too long')
+  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'That doesn’t look like an email address');
+const newPassword = z
+  .string()
+  .min(8, 'Use at least 8 characters for the password')
+  .max(200, 'That password is too long');
+
+export const signupInput = z.object({ email, password: newPassword });
+export const loginInput = z.object({
+  email,
+  password: z.string().min(1, 'Type your password').max(200, 'That password is too long'),
+});
+/** A new password; `current` is required when the account has one. */
+export const passwordInput = z.object({
+  current: z.string().max(200).optional(),
+  password: newPassword,
+});
+export const emailInput = z.object({ email });
+/** What the browser's passkey prompt returned (checked by @simplewebauthn/server). */
+export const passkeyResponse = z.object({
+  response: z.looseObject({ id: z.string().min(1).max(2048), type: z.string().max(50) }),
+});
+export const passkeyPatch = z.object({
+  name: z.string().trim().min(1, 'Give the passkey a name').max(100),
 });
 
 /** First validation problem as one readable line, e.g. `upsertEntries.0.end: end must not be before start`. */

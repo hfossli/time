@@ -99,6 +99,9 @@ function zoneFormat(tz: string): Intl.DateTimeFormat | null {
   return zoneFormats.get(tz)!;
 }
 
+/** An IANA time zone name this runtime knows, e.g. `Europe/Oslo`. */
+export const knownZone = (tz: string) => zoneFormat(tz) !== null;
+
 /** Epoch ms of a wall-clock time in an IANA time zone (null when the zone is unknown). */
 export function zonedTime(
   [y, mo, d, h, mi, s]: [number, number, number, number, number, number],
@@ -119,9 +122,10 @@ export function zonedTime(
 
 /**
  * Epoch ms of an iCal time: UTC and zones defined in the feed convert directly; a TZID the feed
- * doesn't define is read as an IANA name; floating times use the calendar's zone, else local time.
+ * doesn't define is read as an IANA name; floating times use the calendar's zone, else `localZone`
+ * (the browser's), else the server's.
  */
-function epochOf(t: IcalTime, fallbackZone: string | null): number {
+function epochOf(t: IcalTime, fallbackZone: string | null, localZone?: string): number {
   const zone = t.zone?.tzid;
   if (zone && zone !== 'floating') return t.toUnixTime() * 1000;
   const wall: [number, number, number, number, number, number] = [
@@ -134,7 +138,7 @@ function epochOf(t: IcalTime, fallbackZone: string | null): number {
   ];
   // ical.js keeps a TZID it has no definition for in `timezone` (untyped).
   const named = (t as IcalTime & { timezone?: string }).timezone;
-  for (const tz of [named, fallbackZone])
+  for (const tz of [named, fallbackZone, localZone])
     if (tz) {
       const epoch = zonedTime(wall, tz);
       if (epoch !== null) return epoch;
@@ -162,12 +166,13 @@ const dayOf = (t: IcalTime) => t.toString().slice(0, 10);
 
 /**
  * Every occurrence overlapping `[from, to)` — epoch ms for timed events, and the local days of that
- * range (`fromDay` … `toDay`, exclusive) for all-day ones.
+ * range (`fromDay` … `toDay`, exclusive) for all-day ones. `zone` is where the days are (floating
+ * times are read there).
  */
 export function occurrences(
   feed: Feed,
   calendarId: string,
-  range: { from: number; to: number; fromDay: string; toDay: string },
+  range: { from: number; to: number; fromDay: string; toDay: string; zone?: string },
 ): CalendarEvent[] {
   const out: CalendarEvent[] = [];
   const add = (item: IcalEvent, start: IcalTime, end: IcalTime) => {
@@ -195,8 +200,8 @@ export function occurrences(
       });
       return;
     }
-    const s = epochOf(start, feed.timezone);
-    const e = Math.max(s, epochOf(end, feed.timezone));
+    const s = epochOf(start, feed.timezone, range.zone);
+    const e = Math.max(s, epochOf(end, feed.timezone, range.zone));
     if (s >= range.to || (e <= range.from && !(e === s && s >= range.from))) return;
     out.push({
       ...base,
@@ -217,7 +222,7 @@ export function occurrences(
     }
     const it = event.iterator();
     for (let i = 0, next = it.next(); next && i < 50_000; i++, next = it.next()) {
-      const begins = next.isDate ? dayOf(next) : epochOf(next, feed.timezone);
+      const begins = next.isDate ? dayOf(next) : epochOf(next, feed.timezone, range.zone);
       if (next.isDate ? begins >= range.toDay : (begins as number) >= range.to) break;
       const details = event.getOccurrenceDetails(next);
       add(details.item, details.startDate, details.endDate);

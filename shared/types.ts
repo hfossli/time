@@ -161,6 +161,52 @@ export interface ApiError {
   error: string;
 }
 
+/** A passkey of an account (WebAuthn credential), as the account page lists it. */
+export interface Passkey {
+  /** The credential's id (base64url). */
+  id: string;
+  /** Where it was made, e.g. "Chrome on macOS". */
+  name: string;
+  createdAt: number;
+  /** Last sign-in with it (epoch ms), or null. */
+  usedAt: number | null;
+}
+
+/** The signed-in account. Its hours are in a time database of its own. */
+export interface Account {
+  id: string;
+  email: string;
+  /** False when it signs in with passkeys only. */
+  hasPassword: boolean;
+  passkeys: Passkey[];
+  createdAt: number;
+}
+
+/** `GET /api/auth/me`: who is signed in on this browser, and whether new accounts can be made. */
+export interface Me {
+  account: Account | null;
+  /** Anyone can create an account (`TIME_SIGNUP=closed` turns it off). */
+  signup: boolean;
+  /**
+   * On a computer with hours from before accounts (data/time.sqlite) and no account yet: the first
+   * account made gets them.
+   */
+  existingData: boolean;
+}
+
+/** `GET /api/export` / `POST /api/import`: everything in an account, to move it elsewhere. */
+export interface AccountExport {
+  format: 'time-export';
+  version: 1;
+  exportedAt: number;
+  projects: Project[];
+  entries: Entry[];
+  notes: Note[];
+  history: HistoryEvent[];
+  /** With their feed addresses (secrets) and the last copy of each feed. */
+  calendars: (Calendar & { url: string; feed: string | null; feedName: string | null })[];
+}
+
 export const PROJECT_COLORS = [
   '#5e6ad2',
   '#26b5ce',

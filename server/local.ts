@@ -1,0 +1,124 @@
+/**
+ * Time on a computer (Node): accounts and hours in SQLite files in the data folder — `TIME_DATA`,
+ * default `./data`:
+ *
+ * - `accounts.sqlite`: accounts, passkeys and sessions (server/accounts.ts).
+ * - `time.sqlite`: the hours from before there were accounts. The first account made gets them.
+ * - `users/<account id>.sqlite`: every other account's hours.
+ * - `backups/`: daily copies of all of them (server/backup.ts).
+ *
+ * `TIME_DATA=:memory:` keeps everything in memory (e2e tests). Used by the Vite plugin (`pnpm dev`)
+ * and server/main.ts (`pnpm start`).
+ */
+
+import { existsSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
+import { ACCOUNTS_MIGRATIONS, Accounts, type User } from './accounts.ts';
+import { createApp } from './app.ts';
+import { scheduleBackups } from './backup.ts';
+import { type NodeDb, openSqlite } from './db.ts';
+import { TIME_MIGRATIONS } from './migrations.ts';
+
+/** The time database from before accounts, relative to the data folder. */
+export const LEGACY_DATA = 'time.sqlite';
+
+export function dataDir(): string {
+  return process.env.TIME_DATA ?? resolve(process.cwd(), 'data');
+}
+
+/** Accounts on a computer: each new account gets a time database file of its own. */
+export class LocalAccounts extends Accounts {
+  readonly dir: string | null;
+
+  constructor(db: NodeDb, dir: string | null) {
+    super(db);
+    this.dir = dir;
+  }
+
+  /** The hours from before accounts are still waiting for an account. */
+  existingData(): boolean {
+    return this.dir !== null && this.count() === 0 && existsSync(join(this.dir, LEGACY_DATA));
+  }
+
+  override createUser(
+    input: { id?: string; email: string; password: string | null; data?: string | null },
+    now = Date.now(),
+  ): User {
+    const id = input.id ?? crypto.randomUUID();
+    const data = input.data ?? (this.existingData() ? LEGACY_DATA : `users/${id}.sqlite`);
+    return super.createUser({ ...input, id, data }, now);
+  }
+
+  /** Every account's time database file. */
+  files(): { id: string; data: string }[] {
+    return this.db.prepare('SELECT id, data FROM users WHERE data IS NOT NULL').all() as {
+      id: string;
+      data: string;
+    }[];
+  }
+}
+
+export interface LocalStore {
+  accounts: LocalAccounts;
+  /** The time database of an account, opened (and migrated) on first use. */
+  dbOf(userId: string): NodeDb;
+  close(): void;
+}
+
+export function openLocal(dir = dataDir()): LocalStore {
+  const memory = dir === ':memory:';
+  const backups = memory ? '' : (process.env.TIME_BACKUP_DIR ?? join(dir, 'backups'));
+  const open = (file: string, migrations = TIME_MIGRATIONS) =>
+    openSqlite(memory ? ':memory:' : join(dir, file), migrations, backups);
+  const accounts = new LocalAccounts(
+    open('accounts.sqlite', ACCOUNTS_MIGRATIONS),
+    memory ? null : dir,
+  );
+  const dbs = new Map<string, NodeDb>();
+  const dbOf = (userId: string) => {
+    let db = dbs.get(userId);
+    if (!db) {
+      const file = accounts.dataOf(userId);
+      if (!file) throw new Error(`No time database for account ${userId}`);
+      db = open(file);
+      dbs.set(userId, db);
+    }
+    return db;
+  };
+  const stopBackups = memory
+    ? () => {}
+    : scheduleBackups(backups, () => [
+        ['accounts', accounts.db],
+        ...accounts
+          .files()
+          .map(
+            ({ id, data }) =>
+              [basename(data).replace(/\.sqlite$/, ''), dbOf(id)] as [string, NodeDb],
+          ),
+      ]);
+  return {
+    accounts,
+    dbOf,
+    close() {
+      stopBackups();
+      for (const db of dbs.values()) db.close();
+      accounts.db.close();
+    },
+  };
+}
+
+/** The API with accounts and hours from the data folder, configured from the environment. */
+export function createLocalApp(dir = dataDir()) {
+  const store = openLocal(dir);
+  const app = createApp({
+    accounts: store.accounts,
+    dbOf: store.dbOf,
+    auth: {
+      signup: process.env.TIME_SIGNUP !== 'closed',
+      existingData: () => store.accounts.existingData(),
+      origin: process.env.TIME_ORIGIN,
+    },
+    allowReset: process.env.TIME_ALLOW_RESET === '1',
+  });
+  return { app, store, close: () => store.close() };
+}
