@@ -57,6 +57,7 @@ export function Root() {
 export function App() {
   const snapshot = useQuery(snapshotQuery);
   const view = useUi((s) => s.view);
+  const theme = useUi((s) => s.theme);
   const dialog = useUi((s) => s.dialog);
   const dialogKey = useUi((s) => s.dialogKey);
   const changesOpen = useTimeMachine((s) => s.open);

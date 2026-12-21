@@ -165,6 +165,7 @@ export function AccountDialog() {
                       title: `Remove ${k.name}?`,
                       message: 'You won’t be able to sign in with this passkey any more.',
                       confirmLabel: 'Remove passkey',
+                      icon: 'remove',
                     });
                     if (!ok) return null;
                     await removePasskey(k.id);
