@@ -663,3 +663,51 @@ test.describe('close up', () => {
     });
   });
 });
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`sign-in page (${theme})`, async ({ browser }) => {
+    const page = await browser.newPage({ storageState: { cookies: [], origins: [] } });
+    await page.addInitScript(
+      (t) => localStorage.setItem('time.prefs.v1', JSON.stringify({ theme: t })),
+      theme,
+    );
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await page.getByLabel('Email').fill('ada@example.com');
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `screenshots/sign-in-${theme}.png`, animations: 'disabled' });
+    if (theme === 'dark') {
+      await page.getByRole('button', { name: 'Create an account' }).click();
+      await page.getByLabel('Password').fill('short');
+      await page.getByRole('button', { name: 'Create account', exact: true }).click();
+      await expect(page.getByRole('alert')).toBeVisible();
+      await page.screenshot({ path: 'screenshots/sign-up-dark.png', animations: 'disabled' });
+    }
+    await page.close();
+  });
+}
+
+test('account dialog: password, passkeys, a copy of your hours', async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  await open(page, 'week');
+  await page.getByRole('button', { name: 'Account' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Account' });
+  await expect(dialog).toHaveCSS('transform', 'none');
+  if ((await dialog.getByTestId('passkey').count()) === 0) {
+    await dialog.getByRole('button', { name: 'Add a passkey' }).click();
+    await expect(dialog.getByTestId('passkey')).toHaveCount(1);
+  }
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: 'screenshots/account-dialog-dark.png', animations: 'disabled' });
+});

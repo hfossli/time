@@ -5,12 +5,14 @@ import {
   CalendarPlus,
   CalendarRange,
   CircleSlash,
+  CircleUser,
   Columns3,
   CornerUpLeft,
   CornerUpRight,
   Crosshair,
   History,
   Keyboard,
+  LogOut,
   StickyNote,
   type LucideIcon,
   Moon,
@@ -21,6 +23,7 @@ import {
 import { useMemo, useState } from 'react';
 import { doRedo, doUndo, openNewEntry, openNewNote } from '../actions.ts';
 import { modKey, useProjectList } from '../hooks.ts';
+import { signOut } from '../store/auth.ts';
 import { toggleChanges } from '../store/timeMachine.ts';
 import {
   closeDialog,
@@ -207,6 +210,20 @@ export function CommandPalette() {
         icon: Keyboard,
         keys: ['?'],
         run: () => openDialog({ kind: 'shortcuts' }),
+      },
+      {
+        id: 'account',
+        group: 'Settings',
+        label: 'Account: password, passkeys, a copy of your hours',
+        icon: CircleUser,
+        run: () => openDialog({ kind: 'account' }),
+      },
+      {
+        id: 'sign-out',
+        group: 'Settings',
+        label: 'Sign out',
+        icon: LogOut,
+        run: () => void signOut(),
       },
     ];
     return list;

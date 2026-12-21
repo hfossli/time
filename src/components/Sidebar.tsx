@@ -23,6 +23,7 @@ import { totalsByProject } from '../lib/stats.ts';
 import { nextTheme } from '../lib/theme.ts';
 import { formatDuration } from '../lib/time.ts';
 import { paintToggle } from '../paintToggle.ts';
+import { useAccount } from '../store/auth.ts';
 import { setCalendarShown, toggleCalendar, useCalendars } from '../store/calendars.ts';
 import { useData } from '../store/data.ts';
 import {
@@ -46,6 +47,7 @@ const NAV: { kind: ViewKind; label: string; icon: typeof Clock; key: string }[] 
 ];
 
 export function Sidebar() {
+  const account = useAccount();
   const view = useUi((s) => s.view);
   const theme = useUi((s) => s.theme);
   const hidden = useUi((s) => s.hiddenProjects);
@@ -231,6 +233,17 @@ export function Sidebar() {
       ))}
 
       <div className="sidebar-footer">
+        <button
+          className="btn account-btn"
+          onClick={() => openDialog({ kind: 'account' })}
+          title={`${account.email} — account, passkeys, sign out`}
+          aria-label="Account"
+        >
+          <span className="avatar" aria-hidden>
+            {account.email[0]?.toUpperCase()}
+          </span>
+          <span className="account-btn-email">{account.email}</span>
+        </button>
         <button
           className="btn icon"
           onClick={toggleTheme}

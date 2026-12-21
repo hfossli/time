@@ -21,3 +21,8 @@ export function lastUsed(): LastUsed {
 export function remember(value: LastUsed): void {
   localStorage.setItem(KEY, JSON.stringify(value));
 }
+
+/** Forgets it all (signing out: the next person on this browser shouldn't see it). */
+export function forgetLastUsed(): void {
+  localStorage.removeItem(KEY);
+}

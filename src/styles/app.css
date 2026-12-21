@@ -4619,3 +4619,193 @@ body {
 [data-theme='pink'] .ws-logo {
   background: linear-gradient(135deg, #ff9ccb, #e0559a);
 }
+
+/* ——— Accounts: the sign-in page, the account button and dialog ——————————————— */
+
+.auth {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+  background: var(--bg-app);
+}
+.auth-card {
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 28px 28px 22px;
+  border-radius: 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-pop);
+  animation: dialog-in 160ms ease-out;
+}
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.auth-title {
+  margin: 6px 0 2px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.auth-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.auth-field > span:first-child {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+.auth-field .input {
+  height: 34px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+.auth-card .dialog-error {
+  margin-top: 0;
+  line-height: 1.4;
+}
+.auth-submit {
+  height: 34px;
+  justify-content: center;
+  font-size: 13px;
+}
+.auth-or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-4);
+  font-size: 12px;
+}
+.auth-or::before,
+.auth-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.auth-switch {
+  margin-top: 4px;
+  text-align: center;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.link {
+  color: var(--accent-text);
+  font-weight: 500;
+}
+.link:hover {
+  text-decoration: underline;
+}
+
+.avatar {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #7b84f0, #4a54c6);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+.avatar.lg {
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
+}
+.account-btn {
+  flex: 1;
+  min-width: 0;
+  padding: 0 6px;
+  justify-content: flex-start;
+}
+.account-btn-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+
+.dialog-body.account {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 14px;
+}
+.account-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.account-email {
+  font-size: 15px;
+  font-weight: 550;
+}
+.account-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.account-section h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.account-section p {
+  margin: 0;
+}
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+}
+.account-row .grow {
+  flex: 1;
+  min-width: 0;
+}
+.passkey-row {
+  padding: 6px 4px 6px 10px;
+  border-radius: 7px;
+  background: var(--bg-input);
+}
+.passkey-row > svg {
+  color: var(--text-3);
+}
+.account-add {
+  align-self: flex-start;
+}
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.account-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.account-notice {
+  color: var(--success);
+  font-size: 12px;
+}

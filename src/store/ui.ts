@@ -59,6 +59,7 @@ export type Dialog =
   | { kind: 'calendar'; calendarId: string | null }
   | { kind: 'palette' }
   | { kind: 'shortcuts' }
+  | { kind: 'account' }
   /** The period picker for the table's or the report's period (opened from the title). */
   | { kind: 'period'; target: 'table' | 'reports' }
   | null;
