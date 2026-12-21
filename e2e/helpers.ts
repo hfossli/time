@@ -2,8 +2,20 @@ import { type APIRequestContext, expect, type Locator, type Page } from '@playwr
 import { sampleData } from '../server/sample.ts';
 import type { Change, Snapshot } from '../shared/types.ts';
 
-/** The account the tests run in (signed up by e2e/auth.setup.ts). */
-export const E2E_ACCOUNT = { email: 'e2e@example.com', password: 'e2e-password' };
+/** The account the tests run in (signed in to by e2e/auth.setup.ts). */
+export const E2E_ACCOUNT = { email: 'e2e@example.com' };
+
+/** The last sign-in email to an address (the server keeps them: TIME_TEST_MAIL=1). */
+export async function mailTo(request: APIRequestContext, email: string) {
+  const res = await request.get(`/api/auth/test-mail/${encodeURIComponent(email)}`);
+  expect(res.ok(), await res.text()).toBe(true);
+  const mail = (await res.json()) as { subject: string; text: string };
+  return {
+    ...mail,
+    code: /\b(\d{6})\b/.exec(mail.text)![1],
+    link: /https?:\/\/\S+#signin=[\w-]+/.exec(mail.text)![0],
+  };
+}
 
 /** Wednesday 2 Dec 2026, 14:30 Oslo time. All tests run "at" this moment. */
 export const NOW = new Date('2026-12-02T14:30:00+01:00');

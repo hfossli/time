@@ -4679,9 +4679,33 @@ body {
   padding: 0 10px;
   font-size: 14px;
 }
+.auth-lead {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.auth-lead strong {
+  color: var(--text);
+  font-weight: 500;
+}
+.auth-field .input.auth-code {
+  height: 44px;
+  font:
+    600 22px/1 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  letter-spacing: 0.3em;
+  text-align: center;
+}
 .auth-card .dialog-error {
   margin-top: 0;
   line-height: 1.4;
+}
+.auth-sent {
+  color: var(--text-3);
+  font-size: 12px;
 }
 .auth-submit {
   height: 34px;

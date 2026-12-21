@@ -5,7 +5,7 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import { sampleData } from '../server/sample.ts';
 import { type FeedEvent, ics, serveFeed } from './calendarFeed.ts';
-import { NOW, open, pickPeriod, pickPreset, resetDb, seed } from './helpers.ts';
+import { mailTo, NOW, open, pickPeriod, pickPreset, resetDb, seed } from './helpers.ts';
 
 test.beforeEach(async ({ request }, testInfo) => {
   await resetDb(request);
@@ -677,17 +677,35 @@ for (const theme of ['dark', 'light'] as const) {
     await page.waitForTimeout(200);
     await page.screenshot({ path: `screenshots/sign-in-${theme}.png`, animations: 'disabled' });
     if (theme === 'dark') {
-      await page.getByRole('button', { name: 'Create an account' }).click();
-      await page.getByLabel('Password').fill('short');
-      await page.getByRole('button', { name: 'Create account', exact: true }).click();
-      await expect(page.getByRole('alert')).toBeVisible();
-      await page.screenshot({ path: 'screenshots/sign-up-dark.png', animations: 'disabled' });
+      await page.getByRole('button', { name: 'Continue with email' }).click();
+      await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+      await page.getByLabel('Code').fill('042');
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: 'screenshots/sign-in-code-dark.png', animations: 'disabled' });
     }
     await page.close();
   });
 }
 
-test('account dialog: password, passkeys, a copy of your hours', async ({ page }) => {
+test('a new account is offered a passkey', async ({ browser }) => {
+  const page = await browser.newPage({ storageState: { cookies: [], origins: [] } });
+  await page.addInitScript(() =>
+    localStorage.setItem('time.prefs.v1', JSON.stringify({ theme: 'dark' })),
+  );
+  await page.clock.setFixedTime(NOW);
+  await page.goto('/');
+  const email = `offer-${Date.now()}@example.com`;
+  await page.getByLabel('Email').fill(email);
+  await page.getByRole('button', { name: 'Continue with email' }).click();
+  await page.getByLabel('Code').fill((await mailTo(page.request, email)).code);
+  const offer = page.getByRole('dialog', { name: 'Add a passkey?' });
+  await expect(offer).toHaveCSS('transform', 'none');
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: 'screenshots/passkey-offer-dark.png', animations: 'disabled' });
+  await page.close();
+});
+
+test('account dialog: passkeys, a copy of your hours', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('WebAuthn.enable');
   await cdp.send('WebAuthn.addVirtualAuthenticator', {

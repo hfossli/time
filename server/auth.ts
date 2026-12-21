@@ -1,10 +1,11 @@
 /**
- * Signing in: accounts with an email and a password and/or passkeys (WebAuthn, @simplewebauthn/server),
- * and sessions kept in an HttpOnly cookie. Served by Node (server/local.ts) and by the Cloudflare Worker
+ * Signing in, without passwords: a code (and a link) sent by email, or a passkey (WebAuthn,
+ * @simplewebauthn/server). Verifying an email that has no account yet creates one. Sessions are kept
+ * in an HttpOnly cookie. Served by Node (server/local.ts) and by the Cloudflare Worker
  * (worker/index.ts) alike; the accounts themselves are an `AccountStore` (server/accounts.ts).
  *
- * The cookie holds a random token; the accounts database only has its SHA-256, so a copy of the
- * database can't be used to sign in. Passwords are PBKDF2 (server/password.ts).
+ * The cookie, the code and the link hold random secrets; the accounts database only has their SHA-256,
+ * so a copy of the database can't be used to sign in.
  */
 
 import { zValidator } from '@hono/zod-validator';
@@ -25,30 +26,26 @@ import {
   type AccountStore,
   type Challenge,
   type ChallengePurpose,
+  CODE_MS,
+  MAX_CODES,
+  MAX_CODES_PER_IP,
   MAX_FAILURES,
+  normalizeEmail,
   type User,
 } from './accounts.ts';
 import { describeAgent } from './agent.ts';
 import { ValidationError } from './errors.ts';
 import { requireJson, siteOf } from './http.ts';
+import { type Mailer, signInMail } from './mail.ts';
 import {
-  base64url,
-  fromBase64url,
-  hashPassword,
-  NO_PASSWORD,
-  randomToken,
-  sha256,
-  verifyPassword,
-} from './password.ts';
-import {
+  codeInput,
   deleteAccountInput,
   emailInput,
-  loginInput,
+  linkInput,
   passkeyPatch,
   passkeyResponse,
-  passwordInput,
-  signupInput,
 } from './schema.ts';
+import { base64url, fromBase64url, randomCode, randomToken, sha256 } from './tokens.ts';
 
 export const SESSION_COOKIE = 'time_session';
 const CEREMONY_COOKIE = 'time_ceremony';
@@ -63,7 +60,15 @@ export interface AuthOptions {
   origin?: string;
   /** Removes an account's hours when the account is deleted. */
   deleteData: (userId: string) => void | Promise<void>;
+  /** Sends the sign-in codes. */
+  mailer: Mailer;
 }
+
+/** The address of the sign-in link in an email: the token is after `#`, so it never reaches a server log. */
+export const linkTo = (origin: string, token: string) => `${origin}/#signin=${token}`;
+
+/** How a code is stored: hashed with its email, so it only works for that email. */
+const hashCode = (email: string, code: string) => sha256(`${normalizeEmail(email)}:${code}`);
 
 export type AuthEnv = { Variables: { user: User; session: string } };
 
@@ -125,6 +130,18 @@ export function authRoutes(store: AccountStore, options: AuthOptions) {
     );
     setSessionCookie(c, token, expiresAt, options);
     return (await store.account(userId))!;
+  };
+
+  /** Signs in to the account of an email just verified — made now if there's none yet. */
+  const signInByEmail = async (c: Context, email: string) => {
+    let user = await store.userByEmail(email);
+    const created = !user;
+    if (!user) {
+      if (!options.signup)
+        throw new HTTPException(403, { message: 'New accounts can’t be made here' });
+      user = await store.createUser({ email });
+    }
+    return { account: await startSession(c, user.id), created };
   };
 
   const saveCeremony = async (c: Context, challenge: Challenge) => {
@@ -193,33 +210,74 @@ export function authRoutes(store: AccountStore, options: AuthOptions) {
           account,
           signup: options.signup,
           existingData: account ? false : Boolean(await options.existingData?.()),
+          delivery: options.mailer.delivery,
         };
         return c.json(me);
       })
 
-      // ——— Email and password ——————————————————————————————————————————
-      .post('/signup', requireJson, zValidator('json', signupInput, formInvalid), async (c) => {
-        if (!options.signup)
-          throw new HTTPException(403, { message: 'New accounts can’t be made here' });
-        const { email, password } = c.req.valid('json');
-        const user = await store.createUser({ email, password: await hashPassword(password) });
-        return c.json({ account: await startSession(c, user.id) });
+      // ——— Codes by email ————————————————————————————————————————————————
+      /** Sends a code and a link to the email: to sign in, or to make the account it doesn't have yet. */
+      .post('/email', requireJson, zValidator('json', emailInput, formInvalid), async (c) => {
+        const { email } = c.req.valid('json');
+        const user = await store.userByEmail(email);
+        if (!user && !options.signup)
+          throw new HTTPException(403, {
+            message: 'There’s no account with that email, and new accounts can’t be made here',
+          });
+        const ip = c.req.header('cf-connecting-ip') ?? '';
+        const sent = await store.codesSent(email, ip);
+        if (sent.email >= MAX_CODES || sent.ip >= MAX_CODES_PER_IP)
+          throw new HTTPException(429, {
+            message:
+              'Several codes are on their way already — use the newest, or wait a few minutes',
+          });
+        const code = randomCode();
+        const token = randomToken();
+        await store.saveEmailCode({
+          id: await sha256(token),
+          email,
+          code: await hashCode(email, code),
+          ip,
+        });
+        await options.mailer.send(
+          signInMail({
+            to: email,
+            code,
+            link: linkTo(siteOf(c, options.origin).origin, token),
+            newAccount: !user,
+            minutes: CODE_MS / 60_000,
+          }),
+        );
+        return c.json({ ok: true });
       })
-      .post('/login', requireJson, zValidator('json', loginInput, formInvalid), async (c) => {
-        const { email, password } = c.req.valid('json');
+      .post('/email/code', requireJson, zValidator('json', codeInput, formInvalid), async (c) => {
+        const { email, code } = c.req.valid('json');
         if ((await store.recentFailures(email)) >= MAX_FAILURES)
           throw new HTTPException(429, {
-            message: 'Too many wrong passwords — wait a few minutes and try again',
+            message: 'Too many wrong codes — wait a few minutes, then ask for a new one',
           });
-        const user = await store.login(email);
-        // Checked even without an account, so the answer takes as long either way.
-        const ok = await verifyPassword(password, user?.password ?? NO_PASSWORD);
-        if (!user || !user.password || !ok) {
+        if (!(await store.takeEmailCode(email, await hashCode(email, code)))) {
           await store.recordFailure(email);
-          throw new HTTPException(401, { message: 'Wrong email or password' });
+          throw new HTTPException(401, { message: 'That code isn’t right, or it has expired' });
         }
         await store.clearFailures(email);
-        return c.json({ account: await startSession(c, user.id) });
+        return c.json(await signInByEmail(c, email));
+      })
+      /** The link in the email (its token, which the page read from the address). */
+      .post('/email/link', requireJson, zValidator('json', linkInput, formInvalid), async (c) => {
+        const email = await store.takeEmailLink(await sha256(c.req.valid('json').token));
+        if (!email)
+          throw new HTTPException(401, {
+            message: 'That sign-in link has expired or was used already — ask for a new code',
+          });
+        return c.json(await signInByEmail(c, email));
+      })
+      /** The e2e tests read the code from here (only with the tests' outbox, TIME_TEST_MAIL=1). */
+      .get('/test-mail/:email', (c) => {
+        if (!options.mailer.last) throw new HTTPException(404, { message: 'Not found' });
+        const mail = options.mailer.last(normalizeEmail(c.req.param('email')));
+        if (!mail) throw new HTTPException(404, { message: 'Nothing sent to that address' });
+        return c.json(mail);
       })
       .post('/logout', async (c) => {
         const token = getCookie(c, SESSION_COOKIE);
@@ -227,24 +285,6 @@ export function authRoutes(store: AccountStore, options: AuthOptions) {
         deleteCookie(c, SESSION_COOKIE, { path: '/' });
         return c.json({ ok: true });
       })
-      /** Sets or changes the password; other browsers are signed out. */
-      .post(
-        '/password',
-        requireJson,
-        auth,
-        zValidator('json', passwordInput, formInvalid),
-        async (c) => {
-          const { current, password } = c.req.valid('json');
-          const user = c.var.user;
-          const stored = await store.passwordOf(user.id);
-          if (stored !== null && !(await verifyPassword(current ?? '', stored)))
-            throw new ValidationError('The current password isn’t right');
-          await store.setPassword(user.id, await hashPassword(password));
-          await store.deleteOtherSessions(user.id, c.var.session);
-          return c.json({ account: (await store.account(user.id))! });
-        },
-      )
-
       /** Deletes the account and all its hours; the email typed again confirms it. */
       .post(
         '/delete',
@@ -311,47 +351,6 @@ export function authRoutes(store: AccountStore, options: AuthOptions) {
           }
           await store.usePasskey(key.id, newCounter);
           return c.json({ account: await startSession(c, key.userId) });
-        },
-      )
-      /** A new account with a passkey instead of a password: first the options for its email… */
-      .post(
-        '/passkey/signup-options',
-        requireJson,
-        zValidator('json', emailInput, formInvalid),
-        async (c) => {
-          if (!options.signup)
-            throw new HTTPException(403, { message: 'New accounts can’t be made here' });
-          const { email } = c.req.valid('json');
-          if (await store.emailTaken(email))
-            throw new ValidationError(
-              'There’s already an account with that email — sign in instead',
-            );
-          const userId = crypto.randomUUID();
-          const optionsJSON = await registrationOptions(c, { id: userId, email });
-          await saveCeremony(c, {
-            purpose: 'signup',
-            challenge: optionsJSON.challenge,
-            userId,
-            email,
-          });
-          return c.json({ options: optionsJSON });
-        },
-      )
-      /** …then the passkey the browser made, which creates the account. */
-      .post(
-        '/passkey/signup',
-        requireJson,
-        zValidator('json', passkeyResponse, formInvalid),
-        async (c) => {
-          const challenge = await takeCeremony(c, 'signup');
-          const passkey = await verifyNewPasskey(c, challenge, c.req.valid('json').response);
-          const user = await store.createUser({
-            id: challenge.userId!,
-            email: challenge.email!,
-            password: null,
-          });
-          await store.addPasskey(user.id, passkey);
-          return c.json({ account: await startSession(c, user.id) });
         },
       )
       .post('/passkey/add-options', auth, async (c) => {

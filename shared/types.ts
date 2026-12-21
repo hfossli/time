@@ -176,8 +176,6 @@ export interface Passkey {
 export interface Account {
   id: string;
   email: string;
-  /** False when it signs in with passkeys only. */
-  hasPassword: boolean;
   passkeys: Passkey[];
   createdAt: number;
 }
@@ -192,6 +190,8 @@ export interface Me {
    * account made gets them.
    */
   existingData: boolean;
+  /** Where sign-in codes go: by email, or printed in the terminal (a computer without email). */
+  delivery: 'email' | 'terminal';
 }
 
 /** `GET /api/export` / `POST /api/import`: everything in an account, to move it elsewhere. */

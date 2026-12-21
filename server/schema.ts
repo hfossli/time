@@ -133,22 +133,20 @@ const email = z
   .toLowerCase()
   .max(254, 'That email address is too long')
   .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'That doesn’t look like an email address');
-const newPassword = z
-  .string()
-  .min(8, 'Use at least 8 characters for the password')
-  .max(200, 'That password is too long');
-
-export const signupInput = z.object({ email, password: newPassword });
-export const loginInput = z.object({
-  email,
-  password: z.string().min(1, 'Type your password').max(200, 'That password is too long'),
-});
-/** A new password; `current` is required when the account has one. */
-export const passwordInput = z.object({
-  current: z.string().max(200).optional(),
-  password: newPassword,
-});
 export const emailInput = z.object({ email });
+/** The code from the sign-in email, typed in: six digits, spaces allowed. */
+export const codeInput = z.object({
+  email,
+  code: z
+    .string()
+    .max(20)
+    .transform((s) => s.replace(/\s/g, ''))
+    .pipe(z.string().regex(/^\d{6}$/, 'The code is the 6 digits in the email')),
+});
+/** The token of a sign-in link (base64url). */
+export const linkInput = z.object({
+  token: z.string().regex(/^[\w-]{20,100}$/, 'That link isn’t right'),
+});
 /** What the browser's passkey prompt returned (checked by @simplewebauthn/server). */
 export const passkeyResponse = z.object({
   response: z.looseObject({ id: z.string().min(1).max(2048), type: z.string().max(50) }),

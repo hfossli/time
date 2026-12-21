@@ -1,8 +1,8 @@
 /**
- * Who is signed in (`['me']` query) and the account actions: signing up and in with an email and a
- * password or a passkey (@simplewebauthn/browser), signing out, the password and passkeys of the
- * account, and moving its hours (export / import). The app is only shown with an account
- * (`Root` in App.tsx); a 401 from any data call brings back the sign-in page.
+ * Who is signed in (`['me']` query) and the account actions: signing in with a code or link sent by
+ * email (which makes the account the first time) or a passkey (@simplewebauthn/browser), signing out,
+ * the account's passkeys, and moving its hours (export / import). The app is only shown with an
+ * account (`Root` in App.tsx); a 401 from any data call brings back the sign-in page.
  */
 
 import {
@@ -16,12 +16,42 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import type { Account, Me } from '../../shared/types.ts';
 import { dayKey } from '../lib/time.ts';
 import { api, onUnauthorized } from './api.ts';
+import { confirmAction } from './confirm.ts';
 import { queryClient } from './data.ts';
 import { forgetLastUsed } from './memory.ts';
+import { toast } from './toasts.ts';
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** The token of the sign-in link this page was opened with (`/#signin=…`), taken off the address. */
+function takeLinkToken(): string | null {
+  const match = /^#signin=([\w-]+)$/.exec(location.hash);
+  if (!match) return null;
+  history.replaceState(null, '', location.pathname + location.search);
+  return match[1];
+}
+
+let linkToken = takeLinkToken();
+let linkProblem: string | null = null;
+
+/** What went wrong with the sign-in link the page was opened with (for the sign-in page). */
+export const signInLinkProblem = () => linkProblem;
 
 export const meQuery = queryOptions({
   queryKey: ['me'],
-  queryFn: () => api.me(),
+  queryFn: async () => {
+    // Opened from the link in a sign-in email: sign in with it first.
+    const token = linkToken;
+    linkToken = null;
+    if (token) {
+      try {
+        if ((await api.signInWithLink(token)).created) offerPasskeyLater();
+      } catch (error) {
+        linkProblem = message(error);
+      }
+    }
+    return api.me();
+  },
   staleTime: Infinity,
   retry: 2,
 });
@@ -38,6 +68,7 @@ const setAccount = (account: Account | null): void => {
   queryClient.setQueryData<Me>(meQuery.queryKey, (me) => ({
     signup: me?.signup ?? true,
     existingData: account ? false : (me?.existingData ?? false),
+    delivery: me?.delivery ?? 'email',
     account,
   }));
 };
@@ -58,6 +89,7 @@ onUnauthorized(() => {
  */
 function signedIn(account: Account) {
   WebAuthnAbortService.cancelCeremony();
+  linkProblem = null;
   if (shown) {
     location.reload();
     return;
@@ -66,12 +98,43 @@ function signedIn(account: Account) {
   setAccount(account);
 }
 
-export async function signUp(email: string, password: string): Promise<void> {
-  signedIn((await api.signup({ email, password })).account);
+/** Sends a sign-in code and link to the email (signing in, or making the account). */
+export async function sendCode(email: string): Promise<void> {
+  await api.sendCode(email);
 }
 
-export async function signIn(email: string, password: string): Promise<void> {
-  signedIn((await api.login({ email, password })).account);
+/** Signs in with the code from the email; the first time, that makes the account. */
+export async function signInWithCode(email: string, code: string): Promise<void> {
+  const { account, created } = await api.signInWithCode(email, code);
+  if (created) offerPasskeyLater();
+  signedIn(account);
+}
+
+const OFFER_PASSKEY = 'time:offer-passkey';
+
+/** A new account: once the app is up, offer a passkey (kept across the reload `signedIn` may do). */
+function offerPasskeyLater() {
+  if (passkeysSupported()) sessionStorage.setItem(OFFER_PASSKEY, '1');
+}
+
+/** Right after making an account: would they like a passkey, to sign in without email next time? */
+export async function offerPasskey(): Promise<void> {
+  if (!sessionStorage.getItem(OFFER_PASSKEY)) return;
+  sessionStorage.removeItem(OFFER_PASSKEY);
+  const yes = await confirmAction({
+    title: 'Add a passkey?',
+    message:
+      'Next time, sign in with your fingerprint, face or screen lock — no code by email needed.',
+    confirmLabel: 'Add a passkey',
+    cancelLabel: 'Not now',
+    icon: 'passkey',
+  });
+  if (!yes) return;
+  try {
+    if (await addPasskey()) toast('Passkey added. You can sign in with it next time.');
+  } catch (error) {
+    toast(message(error), { tone: 'error' });
+  }
 }
 
 export async function signOut(): Promise<void> {
@@ -134,21 +197,12 @@ export function offerPasskeyAutofill(onError: (message: string) => void): () => 
     try {
       signedIn((await api.passkeyLogin(response)).account);
     } catch (error) {
-      if (!stopped) onError(error instanceof Error ? error.message : String(error));
+      if (!stopped) onError(message(error));
     }
   })().catch(() => {});
   return () => {
     stopped = true;
   };
-}
-
-/** Creates an account with a passkey instead of a password. */
-export async function signUpWithPasskey(email: string): Promise<boolean> {
-  const { options } = await api.passkeySignupOptions(email);
-  return ceremony(
-    () => startRegistration({ optionsJSON: options }),
-    async (response) => signedIn((await api.passkeySignup(response)).account),
-  );
 }
 
 /** Adds a passkey to the signed-in account. */
@@ -166,10 +220,6 @@ export async function renamePasskey(id: string, name: string): Promise<void> {
 
 export async function removePasskey(id: string): Promise<void> {
   setAccount((await api.deletePasskey(id)).account);
-}
-
-export async function setPassword(password: string, current?: string): Promise<void> {
-  setAccount((await api.setPassword({ current, password })).account);
 }
 
 /** Downloads everything in the account as `time-<email>-<day>.json`. */

@@ -1,4 +1,4 @@
-import { History, LockOpen, Pencil, Trash2 } from 'lucide-react';
+import { History, KeyRound, LockOpen, Pencil, Trash2 } from 'lucide-react';
 import { answerConfirm, confirmStore } from '../store/confirm.ts';
 import { Modal } from './Modal.tsx';
 
@@ -15,6 +15,8 @@ export function ConfirmDialog() {
             <Pencil size={18} />
           ) : request.icon === 'remove' ? (
             <Trash2 size={18} />
+          ) : request.icon === 'passkey' ? (
+            <KeyRound size={18} />
           ) : (
             <LockOpen size={18} />
           )}
@@ -25,7 +27,7 @@ export function ConfirmDialog() {
       <div className="dialog-foot">
         <span className="spacer" />
         <button className="btn" onClick={() => answerConfirm(false)}>
-          Cancel
+          {request.cancelLabel ?? 'Cancel'}
         </button>
         <button className="btn primary" autoFocus onClick={() => answerConfirm(true)}>
           {request.confirmLabel}

@@ -2,13 +2,14 @@
  * Time on a computer (Node): accounts and hours in SQLite files in the data folder — `TIME_DATA`,
  * default `./data`:
  *
- * - `accounts.sqlite`: accounts, passkeys and sessions (server/accounts.ts).
+ * - `accounts.sqlite`: accounts, passkeys, sessions and sign-in codes (server/accounts.ts).
  * - `time.sqlite`: the hours from before there were accounts. The first account made gets them.
  * - `users/<account id>.sqlite`: every other account's hours.
  * - `backups/`: daily copies of all of them (server/backup.ts).
  *
  * `TIME_DATA=:memory:` keeps everything in memory (e2e tests). Used by the Vite plugin (`pnpm dev`)
- * and server/main.ts (`pnpm start`).
+ * and server/main.ts (`pnpm start`). There's no email on a computer: sign-in codes are printed in the
+ * terminal (`TIME_TEST_MAIL=1` keeps them for the e2e tests instead).
  */
 
 import { existsSync, mkdirSync, renameSync } from 'node:fs';
@@ -17,6 +18,7 @@ import { ACCOUNTS_MIGRATIONS, Accounts, type User } from './accounts.ts';
 import { createApp } from './app.ts';
 import { scheduleBackups } from './backup.ts';
 import { type NodeDb, openSqlite } from './db.ts';
+import { outbox, printMail } from './mail.ts';
 import { TIME_MIGRATIONS } from './migrations.ts';
 
 /** The time database from before accounts, relative to the data folder. */
@@ -41,7 +43,7 @@ export class LocalAccounts extends Accounts {
   }
 
   override createUser(
-    input: { id?: string; email: string; password: string | null; data?: string | null },
+    input: { id?: string; email: string; data?: string | null },
     now = Date.now(),
   ): User {
     const id = input.id ?? crypto.randomUUID();
@@ -135,6 +137,7 @@ export function createLocalApp(dir = dataDir()) {
       existingData: () => store.accounts.existingData(),
       origin: process.env.TIME_ORIGIN,
       deleteData: store.deleteData,
+      mailer: process.env.TIME_TEST_MAIL === '1' ? outbox() : printMail,
     },
     allowReset: process.env.TIME_ALLOW_RESET === '1',
   });

@@ -35,6 +35,12 @@ export default defineConfig({
     url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: false,
     timeout: 180_000,
-    env: { PORT: String(PORT), HOST: 'localhost', TIME_DATA: ':memory:', TIME_ALLOW_RESET: '1' },
+    env: {
+      PORT: String(PORT),
+      HOST: 'localhost',
+      TIME_DATA: ':memory:',
+      TIME_ALLOW_RESET: '1',
+      TIME_TEST_MAIL: '1',
+    },
   },
 });

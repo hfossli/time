@@ -4,33 +4,39 @@ import type { Me } from '../../shared/types.ts';
 import {
   offerPasskeyAutofill,
   passkeysSupported,
-  signIn,
+  sendCode,
+  signInLinkProblem,
+  signInWithCode,
   signInWithPasskey,
-  signUp,
-  signUpWithPasskey,
 } from '../store/auth.ts';
 
-type Mode = 'signin' | 'signup';
+/** The code is six digits; spaces and dashes typed or pasted along are left out. */
+const digitsOf = (text: string) => text.replace(/\D/g, '').slice(0, 6);
 
-/** The page before the app: sign in with an email and a password or a passkey, or create an account. */
+/**
+ * The page before the app: sign in with a passkey, or with a code sent by email (or the email's link).
+ * There's no separate sign-up: the code to an email without an account makes the account.
+ */
 export function SignIn({ me }: { me: Me }) {
-  const [mode, setMode] = useState<Mode>(me.existingData ? 'signup' : 'signin');
+  const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(signInLinkProblem);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const passkeys = passkeysSupported();
-  const signingIn = mode === 'signin';
+  const terminal = me.delivery === 'terminal';
 
   // Passkeys saved for this site show up in the email field's suggestions.
   useEffect(() => {
-    if (mode !== 'signin' || !passkeys) return;
+    if (step !== 'email' || !passkeys) return;
     return offerPasskeyAutofill(setError);
-  }, [mode, passkeys]);
+  }, [step, passkeys]);
 
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       await action();
     } catch (e) {
@@ -40,45 +46,144 @@ export function SignIn({ me }: { me: Me }) {
     }
   };
 
-  const switchTo = (next: Mode) => {
-    setMode(next);
-    setError(null);
-  };
-
-  const submit = () =>
+  const send = () =>
     run(async () => {
       if (!email.trim()) throw new Error('Type your email address');
-      if (signingIn) await signIn(email, password);
-      else await signUp(email, password);
+      await sendCode(email);
+      setCode('');
+      setStep('code');
     });
 
-  const withPasskey = () =>
+  const verify = (typed: string) =>
     run(async () => {
-      if (signingIn) await signInWithPasskey();
-      else if (!email.trim()) throw new Error('Type your email address first');
-      else await signUpWithPasskey(email);
+      if (typed.length !== 6) throw new Error('The code is the 6 digits in the email');
+      await signInWithCode(email, typed);
     });
+
+  const sendAgain = () =>
+    run(async () => {
+      await sendCode(email);
+      setCode('');
+      setNotice(terminal ? 'A new code is in the terminal.' : 'A new code is on its way.');
+    });
+
+  const brand = (
+    <div className="auth-brand">
+      <span className="ws-logo">
+        <Clock size={13} strokeWidth={2.5} />
+      </span>
+      Time
+    </div>
+  );
+  const messages = (
+    <>
+      {error && (
+        <div className="dialog-error" role="alert">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="auth-sent" role="status">
+          {notice}
+        </div>
+      )}
+    </>
+  );
+
+  if (step === 'code')
+    return (
+      <div className="auth">
+        <form
+          className="auth-card"
+          aria-labelledby="auth-title"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void verify(code);
+          }}
+        >
+          {brand}
+          <h1 className="auth-title" id="auth-title">
+            {terminal ? 'Check the terminal' : 'Check your email'}
+          </h1>
+          <p className="auth-lead">
+            {terminal ? (
+              <>
+                There’s no email on this computer: the code for <strong>{email}</strong> is printed
+                in the terminal where Time runs.
+              </>
+            ) : (
+              <>
+                We sent a code to <strong>{email}</strong>. Type it here, or open the link in the
+                email.
+              </>
+            )}
+          </p>
+          <label className="auth-field">
+            <span>Code</span>
+            <input
+              className="input auth-code"
+              name="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="000000"
+              autoFocus
+              value={code}
+              onChange={(e) => {
+                const typed = digitsOf(e.target.value);
+                setCode(typed);
+                // All six digits (typed, pasted or filled in from the email): go.
+                if (typed.length === 6 && !busy) void verify(typed);
+              }}
+            />
+          </label>
+          {messages}
+          <button type="submit" className="btn primary auth-submit" disabled={busy}>
+            Continue
+          </button>
+          <div className="auth-switch">
+            <button type="button" className="link" disabled={busy} onClick={() => void sendAgain()}>
+              Send a new code
+            </button>
+            {' · '}
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                setStep('email');
+                setError(null);
+                setNotice(null);
+              }}
+            >
+              Use another email
+            </button>
+          </div>
+        </form>
+      </div>
+    );
 
   return (
     <div className="auth">
       <form
         className="auth-card"
-        aria-label={signingIn ? 'Sign in' : 'Create an account'}
+        aria-labelledby="auth-title"
         onSubmit={(e) => {
           e.preventDefault();
-          void submit();
+          void send();
         }}
       >
-        <div className="auth-brand">
-          <span className="ws-logo">
-            <Clock size={13} strokeWidth={2.5} />
-          </span>
-          Time
-        </div>
-        <h1 className="auth-title">{signingIn ? 'Sign in' : 'Create your account'}</h1>
-        {!signingIn && me.existingData && (
+        {brand}
+        <h1 className="auth-title" id="auth-title">
+          {me.existingData ? 'Make your account' : 'Sign in'}
+        </h1>
+        {me.existingData ? (
           <p className="auth-note">
-            The hours already on this computer will belong to the first account you create.
+            The hours already on this computer will belong to the first account you make.
+          </p>
+        ) : (
+          <p className="auth-lead">
+            {me.signup
+              ? 'We’ll send a code to your email. New here? The code makes your account.'
+              : 'We’ll send a code to your email.'}
           </p>
         )}
         <label className="auth-field">
@@ -87,31 +192,15 @@ export function SignIn({ me }: { me: Me }) {
             className="input"
             type="email"
             name="email"
-            autoComplete={signingIn ? 'username webauthn' : 'username'}
+            autoComplete="username webauthn"
             autoFocus
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
         </label>
-        <label className="auth-field">
-          <span>Password</span>
-          <input
-            className="input"
-            type="password"
-            name="password"
-            autoComplete={signingIn ? 'current-password' : 'new-password'}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          {!signingIn && <span className="field-hint">At least 8 characters.</span>}
-        </label>
-        {error && (
-          <div className="dialog-error" role="alert">
-            {error}
-          </div>
-        )}
+        {messages}
         <button type="submit" className="btn primary auth-submit" disabled={busy}>
-          {signingIn ? 'Sign in' : 'Create account'}
+          Continue with email
         </button>
         {passkeys && (
           <>
@@ -122,32 +211,13 @@ export function SignIn({ me }: { me: Me }) {
               type="button"
               className="btn secondary auth-submit"
               disabled={busy}
-              onClick={() => void withPasskey()}
+              onClick={() => void run(signInWithPasskey)}
             >
               <KeyRound size={14} />
-              {signingIn ? 'Sign in with a passkey' : 'Create account with a passkey'}
+              Sign in with a passkey
             </button>
           </>
         )}
-        <div className="auth-switch">
-          {signingIn ? (
-            me.signup && (
-              <>
-                New here?{' '}
-                <button type="button" className="link" onClick={() => switchTo('signup')}>
-                  Create an account
-                </button>
-              </>
-            )
-          ) : (
-            <>
-              Have an account?{' '}
-              <button type="button" className="link" onClick={() => switchTo('signin')}>
-                Sign in
-              </button>
-            </>
-          )}
-        </div>
       </form>
     </div>
   );

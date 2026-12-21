@@ -1,10 +1,10 @@
 /**
- * Accounts: who can sign in, how (a password, passkeys) and on which browsers (sessions). One accounts
- * database for everyone — data/accounts.sqlite on a computer, the Accounts Durable Object on
+ * Accounts: who can sign in, how (codes sent by email, passkeys) and on which browsers (sessions). One
+ * accounts database for everyone — data/accounts.sqlite on a computer, the Accounts Durable Object on
  * Cloudflare — while each account's hours are in a time database of its own (server/migrations.ts).
  *
- * Everything here is synchronous SQL. Hashing (passwords, session tokens) happens in the caller
- * (server/auth.ts), so a slow password check never holds up the one accounts database.
+ * Everything here is synchronous SQL. Hashing (codes, session tokens) happens in the caller
+ * (server/auth.ts).
  */
 
 import type { Account, Passkey } from '../shared/types.ts';
@@ -61,6 +61,23 @@ export const ACCOUNTS_MIGRATIONS: Migration[] = [
   );
   CREATE INDEX failed_logins_email ON failed_logins(email, at);
   `,
+  // No more passwords: a code and a link sent by email, or a passkey. failed_logins now counts wrong codes.
+  `
+  ALTER TABLE users DROP COLUMN password;
+  DELETE FROM challenges WHERE purpose = 'signup';
+
+  -- A sign-in code sent by email, with its link. Works once, until expires_at.
+  CREATE TABLE email_codes (
+    id          TEXT PRIMARY KEY,    -- SHA-256 of the link's token
+    email       TEXT NOT NULL,       -- lower case; there may be no account with it yet
+    code        TEXT NOT NULL,       -- SHA-256 of the email and the code
+    ip          TEXT NOT NULL DEFAULT '',
+    created_at  INTEGER NOT NULL,
+    expires_at  INTEGER NOT NULL
+  );
+  CREATE INDEX email_codes_email ON email_codes(email);
+  CREATE INDEX email_codes_ip ON email_codes(ip);
+  `,
 ];
 
 const DAY = 24 * 60 * 60_000;
@@ -68,7 +85,12 @@ const DAY = 24 * 60 * 60_000;
 export const SESSION_MS = 90 * DAY;
 /** A passkey ceremony must finish within this time. */
 export const CHALLENGE_MS = 5 * 60_000;
-/** More wrong passwords than this for one email within `FAILURE_WINDOW_MS` pause signing in. */
+/** A code sent by email (and its link) works for this long. */
+export const CODE_MS = 15 * 60_000;
+/** At most this many codes that still work, per email and per sender's IP address. */
+export const MAX_CODES = 5;
+export const MAX_CODES_PER_IP = 20;
+/** More wrong codes than this for one email within `FAILURE_WINDOW_MS` pause signing in. */
 export const MAX_FAILURES = 10;
 export const FAILURE_WINDOW_MS = 15 * 60_000;
 
@@ -86,7 +108,7 @@ export interface StoredPasskey {
   transports: string[];
 }
 
-export type ChallengePurpose = 'login' | 'add' | 'signup';
+export type ChallengePurpose = 'login' | 'add';
 
 export interface Challenge {
   purpose: ChallengePurpose;
@@ -98,7 +120,6 @@ export interface Challenge {
 interface UserRow {
   id: string;
   email: string;
-  password: string | null;
   created_at: number;
   data: string | null;
 }
@@ -153,40 +174,25 @@ export class Accounts {
     const passkeys = this.db
       .prepare('SELECT * FROM passkeys WHERE user_id = ? ORDER BY created_at')
       .all(userId) as PasskeyRow[];
-    return {
-      ...toUser(row),
-      hasPassword: row.password !== null,
-      passkeys: passkeys.map(toPasskey),
-    };
+    return { ...toUser(row), passkeys: passkeys.map(toPasskey) };
   }
 
-  /** What signing in with a password needs: the user and their password hash. */
-  login(email: string): (User & { password: string | null }) | null {
+  userByEmail(email: string): User | null {
     const row = this.db
       .prepare('SELECT * FROM users WHERE email = ?')
       .get(normalizeEmail(email)) as UserRow | undefined;
-    return row ? { ...toUser(row), password: row.password } : null;
+    return row ? toUser(row) : null;
   }
 
-  emailTaken(email: string): boolean {
-    return this.login(email) !== null;
-  }
-
-  /**
-   * A new account. `password` is a hash (server/password.ts), or null for passkeys only. `data` says
-   * where its time database is, on a computer.
-   */
-  createUser(
-    input: { id?: string; email: string; password: string | null; data?: string | null },
-    now = Date.now(),
-  ): User {
+  /** A new account. `data` says where its time database is, on a computer. */
+  createUser(input: { id?: string; email: string; data?: string | null }, now = Date.now()): User {
     const email = normalizeEmail(input.email);
-    if (this.emailTaken(email))
+    if (this.userByEmail(email))
       throw new ValidationError('There’s already an account with that email — sign in instead');
     const id = input.id ?? crypto.randomUUID();
     this.db
-      .prepare('INSERT INTO users (id, email, password, created_at, data) VALUES (?, ?, ?, ?, ?)')
-      .run(id, email, input.password, now, input.data ?? null);
+      .prepare('INSERT INTO users (id, email, created_at, data) VALUES (?, ?, ?, ?)')
+      .run(id, email, now, input.data ?? null);
     return toUser(this.row(id)!);
   }
 
@@ -197,14 +203,6 @@ export class Accounts {
 
   setData(userId: string, data: string): void {
     this.db.prepare('UPDATE users SET data = ? WHERE id = ?').run(data, userId);
-  }
-
-  passwordOf(userId: string): string | null {
-    return this.row(userId)?.password ?? null;
-  }
-
-  setPassword(userId: string, hash: string): void {
-    this.db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hash, userId);
   }
 
   /** Removes the account with its sessions and passkeys (its hours are the caller's to remove). */
@@ -254,7 +252,7 @@ export class Accounts {
     this.db.prepare('DELETE FROM sessions WHERE id = ?').run(id);
   }
 
-  /** Signs the account out everywhere but `keep` (after a new password). */
+  /** Signs the account out everywhere but `keep`. */
   deleteOtherSessions(userId: string, keep: string): void {
     this.db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').run(userId, keep);
   }
@@ -303,12 +301,10 @@ export class Accounts {
       .run(name.slice(0, 100), id, userId);
   }
 
-  /** Removes a passkey — unless it's the account's only way to sign in. */
+  /** Removes a passkey (a code by email still signs in). */
   deletePasskey(userId: string, id: string): void {
-    const keys = this.passkeysOf(userId);
-    if (!keys.some((k) => k.id === id)) throw new ValidationError('No such passkey');
-    if (keys.length === 1 && this.passwordOf(userId) === null)
-      throw new ValidationError('Set a password first — this passkey is the only way to sign in');
+    if (!this.passkeysOf(userId).some((k) => k.id === id))
+      throw new ValidationError('No such passkey');
     this.db.prepare('DELETE FROM passkeys WHERE id = ? AND user_id = ?').run(id, userId);
   }
 
@@ -345,9 +341,54 @@ export class Accounts {
     };
   }
 
+  // ——— Codes sent by email ——————————————————————————————————————————————
+
+  /** A code just sent: `id` is the hash of its link's token, `code` the hash of the email and code. */
+  saveEmailCode(
+    c: { id: string; email: string; code: string; ip: string },
+    now = Date.now(),
+  ): void {
+    this.db.prepare('DELETE FROM email_codes WHERE expires_at <= ?').run(now);
+    this.db
+      .prepare(
+        'INSERT INTO email_codes (id, email, code, ip, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      .run(c.id, normalizeEmail(c.email), c.code, c.ip, now, now + CODE_MS);
+  }
+
+  /** Codes that still work, sent to this email and asked for from this IP address. */
+  codesSent(email: string, ip: string, now = Date.now()): { email: number; ip: number } {
+    const count = (column: 'email' | 'ip', value: string) =>
+      (
+        this.db
+          .prepare(`SELECT count(*) AS n FROM email_codes WHERE ${column} = ? AND expires_at > ?`)
+          .get(value, now) as { n: number }
+      ).n;
+    return { email: count('email', normalizeEmail(email)), ip: ip ? count('ip', ip) : 0 };
+  }
+
+  /** Whether `code` (its hash) is one that works for this email. Using one ends all of the email's codes. */
+  takeEmailCode(email: string, code: string, now = Date.now()): boolean {
+    const found = this.db
+      .prepare('SELECT 1 FROM email_codes WHERE email = ? AND code = ? AND expires_at > ?')
+      .get(normalizeEmail(email), code, now);
+    if (found)
+      this.db.prepare('DELETE FROM email_codes WHERE email = ?').run(normalizeEmail(email));
+    return found !== undefined;
+  }
+
+  /** The email a sign-in link (its token's hash) was sent to, while it works — once. */
+  takeEmailLink(id: string, now = Date.now()): string | null {
+    const row = this.db
+      .prepare('SELECT email FROM email_codes WHERE id = ? AND expires_at > ?')
+      .get(id, now) as { email: string } | undefined;
+    if (row) this.db.prepare('DELETE FROM email_codes WHERE email = ?').run(row.email);
+    return row?.email ?? null;
+  }
+
   // ——— Guessing ———————————————————————————————————————————————————————
 
-  /** Wrong passwords for this email within the window. */
+  /** Wrong codes for this email within the window. */
   recentFailures(email: string, now = Date.now()): number {
     const row = this.db
       .prepare('SELECT count(*) AS n FROM failed_logins WHERE email = ? AND at > ?')

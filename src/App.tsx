@@ -22,7 +22,7 @@ import { TrackDialog } from './components/TrackDialog.tsx';
 import { isTypingTarget } from './hooks.ts';
 import { hoveredDay } from './hoverDay.ts';
 import { fromDayKey } from './lib/time.ts';
-import { markAppShown, useMe } from './store/auth.ts';
+import { markAppShown, offerPasskey, useMe } from './store/auth.ts';
 import { confirmStore } from './store/confirm.ts';
 import { snapshotQuery } from './store/data.ts';
 import { past } from './store/past.ts';
@@ -65,6 +65,7 @@ export function App() {
 
   useEffect(() => {
     markAppShown();
+    void offerPasskey();
   }, []);
 
   useEffect(() => {

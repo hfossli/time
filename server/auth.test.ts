@@ -1,21 +1,27 @@
 import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Account, AccountExport, Me, Snapshot } from '../shared/types.ts';
+import type { Mail } from './mail.ts';
 import { openDatabase } from './db.ts';
 import { createLocalApp } from './local.ts';
 import { applyChange, parseChange } from './repo.ts';
 
 type App = ReturnType<typeof createLocalApp>;
+type Browser = ReturnType<typeof browser>;
 const apps: App[] = [];
 afterEach(() => {
   for (const app of apps.splice(0)) app.close();
   delete process.env.TIME_SIGNUP;
+  vi.restoreAllMocks();
 });
 
-function start(dir = ':memory:') {
+/** A server; its sign-in emails stay in an outbox the tests read (`mail`), unless `email: false`. */
+function start(dir = ':memory:', { email = true } = {}) {
+  if (email) process.env.TIME_TEST_MAIL = '1';
   const app = createLocalApp(dir);
+  delete process.env.TIME_TEST_MAIL;
   apps.push(app);
   return app;
 }
@@ -45,71 +51,123 @@ function browser(app: App) {
   };
 }
 
+/** The last sign-in email to an address, with its code and its link's token. */
+async function mail(as: Browser, email: string) {
+  const { body } = await as<Mail>(`/api/auth/test-mail/${encodeURIComponent(email)}`);
+  return {
+    ...body,
+    code: /\b(\d{6})\b/.exec(body.text)?.[1] ?? '',
+    token: /#signin=([\w-]+)/.exec(body.text)?.[1] ?? '',
+  };
+}
+
+/** Signs in with a code sent by email (making the account the first time). */
+async function signIn(as: Browser, email: string) {
+  expect((await as('/api/auth/email', { json: { email } })).status).toBe(200);
+  const { code } = await mail(as, email.toLowerCase());
+  const res = await as<{ account: Account; created: boolean }>('/api/auth/email/code', {
+    json: { email, code },
+  });
+  expect(res.status).toBe(200);
+  return res.body;
+}
+
 const project = { id: 'p1', name: 'Acme', color: '#5e6ad2' };
 
-describe('accounts over HTTP', () => {
-  it('signs up, signs out and signs in again', async () => {
+describe('signing in with a code by email', () => {
+  it('makes the account the first time, then signs in to it', async () => {
     const app = start();
     const ada = browser(app);
     expect((await ada<Me>('/api/auth/me')).body).toEqual({
       account: null,
       signup: true,
       existingData: false,
+      delivery: 'email',
     });
     expect((await ada('/api/snapshot')).status).toBe(401);
 
-    const signup = await ada<{ account: Account }>('/api/auth/signup', {
-      json: { email: 'Ada@Example.com', password: 'lovelace1815' },
+    expect((await ada('/api/auth/email', { json: { email: 'Ada@Example.com ' } })).body).toEqual({
+      ok: true,
     });
-    expect(signup.status).toBe(200);
-    expect(signup.body.account).toMatchObject({ email: 'ada@example.com', hasPassword: true });
+    const first = await mail(ada, 'ada@example.com');
+    expect(first.to).toBe('ada@example.com');
+    expect(first.subject).toBe(`${first.code} is your Time code`);
+    expect(first.text).toContain('create your Time account');
+    expect(first.text).toContain(`http://localhost/#signin=${first.token}`);
+    expect(first.html).toContain(first.code);
+    expect(first.token).toMatch(/^[\w-]{43}$/);
+
+    const made = await ada<{ account: Account; created: boolean }>('/api/auth/email/code', {
+      json: { email: 'ada@example.com', code: `${first.code.slice(0, 3)} ${first.code.slice(3)}` },
+    });
+    expect(made.status).toBe(200);
+    expect(made.body).toMatchObject({ created: true, account: { email: 'ada@example.com' } });
     expect((await ada<Me>('/api/auth/me')).body.account?.email).toBe('ada@example.com');
     expect((await ada('/api/snapshot')).status).toBe(200);
 
     await ada('/api/auth/logout', { method: 'POST' });
     expect((await ada('/api/snapshot')).status).toBe(401);
+    // A code works once.
+    const used = await ada('/api/auth/email/code', {
+      json: { email: 'ada@example.com', code: first.code },
+    });
+    expect(used).toEqual({
+      status: 401,
+      body: { error: 'That code isn’t right, or it has expired' },
+    });
 
-    const wrong = await ada('/api/auth/login', {
-      json: { email: 'ada@example.com', password: 'babbage' },
+    await ada('/api/auth/email', { json: { email: 'ada@example.com' } });
+    const second = await mail(ada, 'ada@example.com');
+    expect(second.text).toContain('sign in to Time');
+    const back = await ada<{ created: boolean }>('/api/auth/email/code', {
+      json: { email: 'ADA@example.com', code: second.code },
     });
-    expect(wrong).toEqual({ status: 401, body: { error: 'Wrong email or password' } });
-    const nobody = await ada('/api/auth/login', {
-      json: { email: 'nobody@example.com', password: 'lovelace1815' },
-    });
-    expect(nobody.body).toEqual({ error: 'Wrong email or password' });
-    const right = await ada('/api/auth/login', {
-      json: { email: 'ADA@example.com', password: 'lovelace1815' },
-    });
-    expect(right.status).toBe(200);
+    expect(back.body.created).toBe(false);
     expect((await ada('/api/snapshot')).status).toBe(200);
   });
 
-  it('explains what’s wrong with a new account', async () => {
+  it('signs in with the link in the email instead, once', async () => {
+    const app = start();
+    const ada = browser(app);
+    await ada('/api/auth/email', { json: { email: 'ada@example.com' } });
+    const { token, code } = await mail(ada, 'ada@example.com');
+    // Opened on another device: the link alone is enough.
+    const phone = browser(app);
+    const res = await phone<{ account: Account; created: boolean }>('/api/auth/email/link', {
+      json: { token },
+    });
+    expect(res.body).toMatchObject({ created: true, account: { email: 'ada@example.com' } });
+    expect((await phone('/api/snapshot')).status).toBe(200);
+
+    const again = await browser(app)('/api/auth/email/link', { json: { token } });
+    expect(again).toEqual({
+      status: 401,
+      body: { error: 'That sign-in link has expired or was used already — ask for a new code' },
+    });
+    // Using the link ends the code that came with it.
+    const late = await ada('/api/auth/email/code', { json: { email: 'ada@example.com', code } });
+    expect(late.status).toBe(401);
+  });
+
+  it('explains what’s wrong', async () => {
     const ada = browser(start());
-    expect(
-      (await ada('/api/auth/signup', { json: { email: 'ada', password: 'lovelace1815' } })).body,
-    ).toEqual({
+    expect((await ada('/api/auth/email', { json: { email: 'ada' } })).body).toEqual({
       error: 'That doesn’t look like an email address',
     });
     expect(
-      (await ada('/api/auth/signup', { json: { email: 'a@b.no', password: 'short' } })).body,
-    ).toEqual({
-      error: 'Use at least 8 characters for the password',
+      (await ada('/api/auth/email/code', { json: { email: 'a@b.no', code: '12ab' } })).body,
+    ).toEqual({ error: 'The code is the 6 digits in the email' });
+    expect((await ada('/api/auth/email/link', { json: { token: 'x' } })).body).toEqual({
+      error: 'That link isn’t right',
     });
-    await ada('/api/auth/signup', { json: { email: 'a@b.no', password: 'long enough' } });
-    const again = await browser(apps[0])('/api/auth/signup', {
-      json: { email: 'A@B.no', password: 'long enough' },
-    });
-    expect(again.status).toBe(422);
-    expect(again.body.error).toMatch(/already an account/);
   });
 
   it('keeps every account’s hours apart', async () => {
     const app = start();
     const ada = browser(app);
     const bob = browser(app);
-    await ada('/api/auth/signup', { json: { email: 'ada@example.com', password: 'lovelace1815' } });
-    await bob('/api/auth/signup', { json: { email: 'bob@example.com', password: 'builder1999' } });
+    await signIn(ada, 'ada@example.com');
+    await signIn(bob, 'bob@example.com');
     expect((await ada('/api/change', { json: { upsertProjects: [project] } })).status).toBe(200);
     expect((await ada<Snapshot>('/api/snapshot')).body.projects.map((p) => p.name)).toEqual([
       'Acme',
@@ -120,42 +178,33 @@ describe('accounts over HTTP', () => {
     expect((await ada<Snapshot>('/api/snapshot')).body.projects[0].name).toBe('Acme');
   });
 
-  it('changes the password, signing out other browsers', async () => {
+  it('sends a few codes per email and per address, and pauses after many wrong codes', async () => {
     const app = start();
-    const laptop = browser(app);
-    const phone = browser(app);
-    await laptop('/api/auth/signup', { json: { email: 'a@b.no', password: 'first password' } });
-    await phone('/api/auth/login', { json: { email: 'a@b.no', password: 'first password' } });
-    const wrong = await laptop('/api/auth/password', {
-      json: { current: 'nope', password: 'second password' },
-    });
-    expect(wrong.body).toEqual({ error: 'The current password isn’t right' });
-    const changed = await laptop('/api/auth/password', {
-      json: { current: 'first password', password: 'second password' },
-    });
-    expect(changed.status).toBe(200);
-    expect((await laptop('/api/snapshot')).status).toBe(200);
-    expect((await phone('/api/snapshot')).status).toBe(401);
-    const login = await phone('/api/auth/login', {
-      json: { email: 'a@b.no', password: 'second password' },
-    });
-    expect(login.status).toBe(200);
-  });
+    const someone = browser(app);
+    for (let i = 0; i < 5; i++)
+      expect((await someone('/api/auth/email', { json: { email: 'a@b.no' } })).status).toBe(200);
+    const sixth = await someone('/api/auth/email', { json: { email: 'a@b.no' } });
+    expect(sixth.status).toBe(429);
+    // Every code sent still works (people type the one from the first email).
+    const { code } = await mail(someone, 'a@b.no');
 
-  it('pauses signing in after many wrong passwords', async () => {
-    const someone = browser(start());
-    await someone('/api/auth/signup', { json: { email: 'a@b.no', password: 'right password' } });
+    const wrong = code === '000000' ? '111111' : '000000';
     for (let i = 0; i < 10; i++)
-      await someone('/api/auth/login', { json: { email: 'a@b.no', password: `wrong ${i}` } });
-    const paused = await someone('/api/auth/login', {
-      json: { email: 'a@b.no', password: 'right password' },
-    });
+      await someone('/api/auth/email/code', { json: { email: 'a@b.no', code: wrong } });
+    const paused = await someone('/api/auth/email/code', { json: { email: 'a@b.no', code } });
     expect(paused.status).toBe(429);
+
+    const spammer = browser(app);
+    const from = { 'cf-connecting-ip': '203.0.113.9' };
+    for (let i = 0; i < 20; i++)
+      await spammer('/api/auth/email', { json: { email: `x${i}@b.no` }, headers: from });
+    const more = await spammer('/api/auth/email', { json: { email: 'y@b.no' }, headers: from });
+    expect(more.status).toBe(429);
   });
 
-  it('refuses changes from other sites, and new accounts when sign-up is closed', async () => {
+  it('refuses changes from other sites, and lets only existing accounts in when sign-up is closed', async () => {
     const ada = browser(start());
-    await ada('/api/auth/signup', { json: { email: 'a@b.no', password: 'right password' } });
+    await signIn(ada, 'a@b.no');
     const forged = await ada('/api/change', {
       json: { upsertProjects: [project] },
       headers: { origin: 'https://evil.example' },
@@ -168,12 +217,27 @@ describe('accounts over HTTP', () => {
     expect(same.status).toBe(200);
 
     process.env.TIME_SIGNUP = 'closed';
-    const closed = browser(start());
+    const app = start();
+    const closed = browser(app);
     expect((await closed<Me>('/api/auth/me')).body.signup).toBe(false);
-    const refused = await closed('/api/auth/signup', {
-      json: { email: 'c@d.no', password: 'right password' },
-    });
+    const refused = await closed('/api/auth/email', { json: { email: 'c@d.no' } });
     expect(refused.status).toBe(403);
+    app.store.accounts.createUser({ email: 'known@d.no' });
+    expect((await signIn(closed, 'known@d.no')).created).toBe(false);
+  });
+
+  it('prints the code in the terminal on a computer without email', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const me = browser(start(':memory:', { email: false }));
+    expect((await me<Me>('/api/auth/me')).body.delivery).toBe('terminal');
+    await me('/api/auth/email', { json: { email: 'me@example.com' } });
+    const printed = String(log.mock.calls.at(-1)?.[0]);
+    expect(printed).toContain('me@example.com');
+    const code = /\b(\d{6})\b/.exec(printed)?.[1];
+    expect(
+      (await me('/api/auth/email/code', { json: { email: 'me@example.com', code } })).status,
+    ).toBe(200);
+    expect((await me('/api/auth/test-mail/me%40example.com')).status).toBe(404);
   });
 });
 
@@ -181,7 +245,7 @@ describe('deleting an account', () => {
   it('takes the email typed again, then removes the account, its sessions and its hours', async () => {
     const app = start();
     const ada = browser(app);
-    await ada('/api/auth/signup', { json: { email: 'ada@example.com', password: 'lovelace1815' } });
+    await signIn(ada, 'ada@example.com');
     await ada('/api/change', { json: { upsertProjects: [project] } });
     const wrong = await ada('/api/auth/delete', { json: { email: 'bob@example.com' } });
     expect(wrong).toEqual({
@@ -193,12 +257,8 @@ describe('deleting an account', () => {
       200,
     );
     expect((await ada('/api/snapshot')).status).toBe(401);
-    const login = await ada('/api/auth/login', {
-      json: { email: 'ada@example.com', password: 'lovelace1815' },
-    });
-    expect(login.status).toBe(401);
     // The email can be used again, for a new, empty account.
-    await ada('/api/auth/signup', { json: { email: 'ada@example.com', password: 'lovelace1815' } });
+    expect((await signIn(ada, 'ada@example.com')).created).toBe(true);
     expect((await ada<Snapshot>('/api/snapshot')).body.projects).toEqual([]);
   });
 
@@ -208,7 +268,7 @@ describe('deleting an account', () => {
     applyChange(old, parseChange({ upsertProjects: [project] }));
     old.close();
     const me = browser(start(dir));
-    await me('/api/auth/signup', { json: { email: 'me@example.com', password: 'my password' } });
+    await signIn(me, 'me@example.com');
     await me('/api/auth/delete', { json: { email: 'me@example.com' } });
     expect(readdirSync(dir)).not.toContain('time.sqlite');
     const kept = readdirSync(join(dir, 'backups')).filter((f) =>
@@ -231,15 +291,13 @@ describe('on a computer', () => {
     const app = start(dir);
     const first = browser(app);
     expect((await first<Me>('/api/auth/me')).body.existingData).toBe(true);
-    await first('/api/auth/signup', { json: { email: 'me@example.com', password: 'my password' } });
+    await signIn(first, 'me@example.com');
     expect((await first<Snapshot>('/api/snapshot')).body.projects.map((p) => p.name)).toEqual([
       'Acme',
     ]);
     const second = browser(app);
     expect((await second<Me>('/api/auth/me')).body.existingData).toBe(false);
-    await second('/api/auth/signup', {
-      json: { email: 'you@example.com', password: 'your password' },
-    });
+    await signIn(second, 'you@example.com');
     expect((await second<Snapshot>('/api/snapshot')).body.projects).toEqual([]);
     expect(readdirSync(dir).sort()).toEqual(
       expect.arrayContaining(['accounts.sqlite', 'backups', 'time.sqlite', 'users']),
@@ -252,7 +310,7 @@ describe('moving an account', () => {
   it('exports everything and imports it into an empty account', async () => {
     const app = start();
     const ada = browser(app);
-    await ada('/api/auth/signup', { json: { email: 'ada@example.com', password: 'lovelace1815' } });
+    await signIn(ada, 'ada@example.com');
     await ada('/api/change', {
       json: {
         label: 'Add',
@@ -275,7 +333,7 @@ describe('moving an account', () => {
     expect(exported.history.length).toBeGreaterThan(0);
 
     const bob = browser(app);
-    await bob('/api/auth/signup', { json: { email: 'bob@example.com', password: 'builder1999' } });
+    await signIn(bob, 'bob@example.com');
     const imported = await bob('/api/import', { json: exported });
     expect(imported.body).toEqual({ projects: 1, entries: 2, notes: 1, calendars: 1 });
     const again = (await bob<AccountExport>('/api/export')).body;

@@ -17,7 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "e2e:worker": "E2E_SERVER='pnpm build && wrangler dev --port 5199 --ip localhost --local-upstream localhost:5199 --upstream-protocol http --var TIME_ALLOW_RESET:1 --persist-to $(mktemp -d)' playwright test",
+    "e2e:worker": "E2E_SERVER='pnpm build && wrangler dev --port 5199 --ip localhost --local-upstream localhost:5199 --upstream-protocol http --var TIME_ALLOW_RESET:1 --var TIME_TEST_MAIL:1 --persist-to $(mktemp -d)' playwright test",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
   },
   "dependencies": {

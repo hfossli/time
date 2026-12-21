@@ -20,5 +20,9 @@
     ],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AccountsObject", "TimeObject"] }],
+  // Sign-in codes by email: Cloudflare Email Service, with time.freiste.com onboarded for sending
+  // (`wrangler email sending enable time.freiste.com`). `wrangler dev` only logs them.
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["signin@time.freiste.com"] }],
+  "vars": { "TIME_MAIL_FROM": "signin@time.freiste.com" },
   "observability": { "enabled": true },
 }

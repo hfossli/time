@@ -6,8 +6,10 @@ export interface ConfirmRequest {
   title: string;
   message: string;
   confirmLabel: string;
+  /** The other button (default: Cancel). */
+  cancelLabel?: string;
   /** The picture above the title (default: an open lock). */
-  icon?: 'unlock' | 'restore' | 'edit' | 'remove';
+  icon?: 'unlock' | 'restore' | 'edit' | 'remove' | 'passkey';
   resolve: (ok: boolean) => void;
 }
 

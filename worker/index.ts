@@ -2,21 +2,25 @@
  * Time on Cloudflare (time.freiste.com): a Worker with the built client as static assets
  * (wrangler.jsonc) and two kinds of Durable Objects, each with its own SQLite database:
  *
- * - `AccountsObject`, one for everyone: accounts, passkeys and sessions (server/accounts.ts).
+ * - `AccountsObject`, one for everyone: accounts, passkeys, sessions and sign-in codes
+ *   (server/accounts.ts).
  * - `TimeObject`, one per account (named by the account's id): its hours, served by the same
  *   `dataRoutes` as on a computer (server/app.ts).
  *
  * A request to /api/* signs in here (server/auth.ts, the accounts over RPC), then goes to the
- * account's own object. Everything else is the static client.
+ * account's own object. Everything else is the static client. Sign-in codes go out with Cloudflare
+ * Email Service (the `EMAIL` binding).
  */
 
 import { DurableObject, env as globalEnv } from 'cloudflare:workers';
 import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 import { ACCOUNTS_MIGRATIONS, Accounts, type AccountStore } from '../server/accounts.ts';
 import { type DataEnv, dataRoutes } from '../server/app.ts';
 import { type AuthEnv, type AuthOptions, authRoutes, requireUser } from '../server/auth.ts';
 import { ValidationError } from '../server/errors.ts';
 import { handleError, sameOrigin } from '../server/http.ts';
+import { type Mailer, outbox, printMail } from '../server/mail.ts';
 import { TIME_MIGRATIONS } from '../server/migrations.ts';
 import { migrate } from '../server/sql.ts';
 import { DurableDb } from './durable-db.ts';
@@ -30,6 +34,12 @@ export interface Env {
   TIME_ALLOW_RESET?: string;
   /** The site's address, when requests don't show it (they do on the custom domain). */
   TIME_ORIGIN?: string;
+  /** Cloudflare Email Service, for the sign-in codes; without it they're only logged. */
+  EMAIL?: SendEmail;
+  /** The address sign-in codes come from (its domain onboarded to Email Service). */
+  TIME_MAIL_FROM?: string;
+  /** `1`: sign-in codes stay in memory for the e2e tests (`wrangler dev` only). */
+  TIME_TEST_MAIL?: string;
 }
 
 /** The bindings, outside a request too. */
@@ -108,10 +118,33 @@ const accounts = new Proxy({} as AccountStore, {
     },
 });
 
+/** Sends sign-in codes with Cloudflare Email Service. */
+function emailService(email: SendEmail, from: string): Mailer {
+  return {
+    delivery: 'email',
+    async send(mail) {
+      try {
+        await email.send({ ...mail, from: { email: from, name: 'Time' } });
+      } catch (error) {
+        console.error('Couldn’t send a sign-in email:', (error as { code?: string }).code, error);
+        throw new HTTPException(503, {
+          message: 'Couldn’t send the email just now — try again in a minute',
+        });
+      }
+    },
+  };
+}
+
 const authOptions: AuthOptions = {
   signup: bindings.TIME_SIGNUP !== 'closed',
   origin: bindings.TIME_ORIGIN || undefined,
   deleteData: (userId) => bindings.TIME.get(bindings.TIME.idFromName(userId)).erase(),
+  mailer:
+    bindings.TIME_TEST_MAIL === '1'
+      ? outbox()
+      : bindings.EMAIL && bindings.TIME_MAIL_FROM
+        ? emailService(bindings.EMAIL, bindings.TIME_MAIL_FROM)
+        : printMail,
 };
 
 const app = new Hono<{ Bindings: Env } & AuthEnv>()

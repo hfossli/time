@@ -8,7 +8,6 @@ import {
   importExport,
   passkeysSupported,
   removePasskey,
-  setPassword,
   signOut,
   useAccount,
 } from '../store/auth.ts';
@@ -21,14 +20,11 @@ import { Modal } from './Modal.tsx';
 const day = (ms: number) =>
   dateFormat({ day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(ms));
 
-/** The signed-in account: its password and passkeys, a copy of its hours, signing out. */
+/** The signed-in account: its passkeys, a copy of its hours, signing out. */
 export function AccountDialog() {
   const account = useAccount();
   const empty = useData((s) => s.projects.size + s.entries.size + s.notes.size === 0);
   const noCalendars = useCalendars().length === 0;
-  const [changing, setChanging] = useState(false);
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -48,15 +44,6 @@ export function AccountDialog() {
       setBusy(false);
     }
   };
-
-  const savePassword = () =>
-    run(async () => {
-      await setPassword(next, account.hasPassword ? current : undefined);
-      setChanging(false);
-      setCurrent('');
-      setNext('');
-      return 'Password saved. Other browsers were signed out.';
-    });
 
   return (
     <Modal onClose={closeDialog} narrow label="Account">
@@ -83,66 +70,10 @@ export function AccountDialog() {
           </div>
         </div>
 
-        <section className="account-section" aria-label="Password">
-          <h3>Password</h3>
-          {changing ? (
-            <form
-              className="account-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void savePassword();
-              }}
-            >
-              <input type="email" hidden readOnly autoComplete="username" value={account.email} />
-              {account.hasPassword && (
-                <input
-                  className="input"
-                  type="password"
-                  autoComplete="current-password"
-                  placeholder="Current password"
-                  aria-label="Current password"
-                  autoFocus
-                  value={current}
-                  onChange={(e) => setCurrent(e.target.value)}
-                />
-              )}
-              <input
-                className="input"
-                type="password"
-                autoComplete="new-password"
-                placeholder="New password — at least 8 characters"
-                aria-label="New password"
-                autoFocus={!account.hasPassword}
-                value={next}
-                onChange={(e) => setNext(e.target.value)}
-              />
-              <div className="account-actions">
-                <button type="button" className="btn sm" onClick={() => setChanging(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn primary sm" disabled={busy}>
-                  Save password
-                </button>
-              </div>
-            </form>
-          ) : (
-            <div className="account-row">
-              <span className="grow">
-                {account.hasPassword
-                  ? 'You can sign in with your password.'
-                  : 'No password: you sign in with a passkey.'}
-              </span>
-              <button className="btn secondary sm" onClick={() => setChanging(true)}>
-                {account.hasPassword ? 'Change' : 'Set a password'}
-              </button>
-            </div>
-          )}
-        </section>
-
         <section className="account-section" aria-label="Passkeys">
           <h3>Passkeys</h3>
           <p className="field-hint">
-            Sign in with your fingerprint, face or screen lock instead of a password.
+            Sign in with your fingerprint, face or screen lock instead of a code by email.
           </p>
           {account.passkeys.map((k) => (
             <div className="account-row passkey-row" key={k.id} data-testid="passkey">

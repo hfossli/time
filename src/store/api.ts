@@ -89,15 +89,21 @@ export const api = {
 
   // ——— Accounts (server/auth.ts) ————————————————————————————————————————
   me: async () => unwrap<Me>(await auth.me.$get()),
-  signup: async (json: { email: string; password: string }) =>
-    unwrap<{ account: Account }>(await auth.signup.$post({ json })),
-  login: async (json: { email: string; password: string }) =>
-    unwrap<{ account: Account }>(await auth.login.$post({ json })),
+  /** Sends a sign-in code (and link) to the email. */
+  sendCode: async (email: string) =>
+    unwrap<{ ok: true }>(await auth.email.$post({ json: { email } })),
+  /** `created`: verifying the email made its account. */
+  signInWithCode: async (email: string, code: string) =>
+    unwrap<{ account: Account; created: boolean }>(
+      await auth.email.code.$post({ json: { email, code } }),
+    ),
+  signInWithLink: async (token: string) =>
+    unwrap<{ account: Account; created: boolean }>(
+      await auth.email.link.$post({ json: { token } }),
+    ),
   logout: async () => unwrap<{ ok: true }>(await auth.logout.$post()),
   deleteAccount: async (email: string) =>
     unwrap<{ ok: true }>(await auth.delete.$post({ json: { email } })),
-  setPassword: async (json: { current?: string; password: string }) =>
-    unwrap<{ account: Account }>(await auth.password.$post({ json })),
   passkeyLoginOptions: async () =>
     unwrap<{ options: PublicKeyCredentialRequestOptionsJSON }>(
       await auth.passkey['login-options'].$post(),
@@ -105,14 +111,6 @@ export const api = {
   passkeyLogin: async (response: AuthenticationResponseJSON) =>
     unwrap<{ account: Account }>(
       await auth.passkey.login.$post({ json: { response: response as never } }),
-    ),
-  passkeySignupOptions: async (email: string) =>
-    unwrap<{ options: PublicKeyCredentialCreationOptionsJSON }>(
-      await auth.passkey['signup-options'].$post({ json: { email } }),
-    ),
-  passkeySignup: async (response: RegistrationResponseJSON) =>
-    unwrap<{ account: Account }>(
-      await auth.passkey.signup.$post({ json: { response: response as never } }),
     ),
   passkeyAddOptions: async () =>
     unwrap<{ options: PublicKeyCredentialCreationOptionsJSON }>(
