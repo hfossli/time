@@ -39,6 +39,9 @@ email and a password, or a passkey — and one person's hours must never show up
   to the first account made (the sign-up page says so). Moving hours anywhere else is an **export**
   (`GET /api/export`: projects, entries, notes, the change log, calendars with their addresses) and
   an **import** into an empty account (`POST /api/import`), from the account dialog.
+- **Deleting an account** (`POST /api/auth/delete`, the email typed again) removes it with its
+  sessions, passkeys and hours: a Durable Object's `deleteAll()` on Cloudflare; on a computer the
+  file is moved to `backups/deleted-<name>-<time>.sqlite` rather than erased.
 - Sign-up is open; `TIME_SIGNUP=closed` closes it. No email is sent: no verification and no
   password reset by email yet — an account with a passkey and a password has two ways in.
 

@@ -307,7 +307,8 @@ point-in-time recovery instead.
 **Account** (`Account`, `users` table) — A person who signs in: an email, a **password** and/or
 **passkeys**. Every account has its own hours — its own **time database** — so nobody sees anyone
 else's. Shown in the sidebar's footer; the **account dialog** (`AccountDialog`) changes the password,
-adds and removes passkeys, downloads a copy and signs out.
+adds and removes passkeys, downloads a copy, signs out and **deletes the account** (with its hours,
+after typing its email; on a computer the file is moved to `backups/` as `deleted-…`, not erased).
 
 **Sign in** / **Sign up** / **Sign out** — The sign-in page (`SignIn`) comes before the app: sign in
 with an email and a password or with a passkey, or create an account ("Create an account", with a

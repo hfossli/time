@@ -24,7 +24,7 @@ async function signUp(page: Page, email: string, password = 'a good password') {
 }
 
 async function signOut(page: Page) {
-  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
   await page
     .getByRole('dialog', { name: 'Account' })
     .getByRole('button', { name: 'Sign out' })
@@ -63,7 +63,7 @@ test('sign up, sign out, and sign in again with the password', async ({ page }) 
   const email = unique('ada');
   await openSignedOut(page);
   await signUp(page, email);
-  await expect(page.getByRole('button', { name: 'Account' })).toContainText(email);
+  await expect(page.getByRole('button', { name: 'Account', exact: true })).toContainText(email);
 
   await signOut(page);
   await page.getByLabel('Email').fill(email);
@@ -115,7 +115,7 @@ test('add a passkey, then sign in with it', async ({ page }) => {
   await openSignedOut(page);
   await signUp(page, email);
 
-  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
   const account = page.getByRole('dialog', { name: 'Account' });
   await account.getByRole('button', { name: 'Add a passkey' }).click();
   await expect(account.getByRole('status')).toHaveText('Passkey added.');
@@ -129,10 +129,10 @@ test('add a passkey, then sign in with it', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
   await expect(page.locator('.view')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Account' })).toContainText(email);
+  await expect(page.getByRole('button', { name: 'Account', exact: true })).toContainText(email);
 
   // Removing it asks first; the password still works.
-  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
   await account.getByRole('button', { name: /^Remove Chrome on/ }).click();
   await page.getByRole('button', { name: 'Remove passkey' }).click();
   await expect(account.getByTestId('passkey')).toHaveCount(0);
@@ -143,13 +143,14 @@ test('passkeys are offered in the email field’s autofill', async ({ page }) =>
   const email = unique('auto');
   await openSignedOut(page);
   await signUp(page, email);
-  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
   const account = page.getByRole('dialog', { name: 'Account' });
   await account.getByRole('button', { name: 'Add a passkey' }).click();
   await expect(account.getByTestId('passkey')).toHaveCount(1);
   await account.getByRole('button', { name: 'Sign out' }).click();
+  await expect(account).toHaveCount(0); // signing out reloads the page
   // The sign-in page offers the passkey in autofill; the virtual authenticator picks it at once.
-  await expect(page.getByRole('button', { name: 'Account' })).toContainText(email);
+  await expect(page.getByRole('button', { name: 'Account', exact: true })).toContainText(email);
 });
 
 test('create an account with a passkey instead of a password', async ({ page }) => {
@@ -162,7 +163,7 @@ test('create an account with a passkey instead of a password', async ({ page }) 
   await page.getByRole('button', { name: 'Create account with a passkey' }).click();
   await expect(page.locator('.view')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
   const account = page.getByRole('dialog', { name: 'Account' });
   await expect(account).toContainText('No password: you sign in with a passkey.');
   // The only way in can't be removed until there's a password.
@@ -188,7 +189,7 @@ test('download a copy of an account and import it into another', async ({ page }
   await signUp(page, unique('old'));
   await seed(page.request);
   await page.reload();
-  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
   const account = page.getByRole('dialog', { name: 'Account' });
   await expect(account.getByRole('button', { name: 'Import a copy…' })).toHaveCount(0); // not empty
   const download = page.waitForEvent('download');
@@ -202,7 +203,7 @@ test('download a copy of an account and import it into another', async ({ page }
 
   await account.getByRole('button', { name: 'Sign out' }).click();
   await signUp(page, unique('new'));
-  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
   await account.getByTestId('import-file').setInputFiles(file);
   await expect(account.getByRole('status')).toHaveText(
     new RegExp(
@@ -219,4 +220,22 @@ test('when the session ends, the sign-in page comes back', async ({ page, contex
   await context.clearCookies();
   await page.keyboard.press('h'); // Changes: loads the change log from the server
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+});
+
+test('delete an account with all its hours', async ({ page }) => {
+  const email = unique('bye');
+  await openSignedOut(page);
+  await signUp(page, email);
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
+  const account = page.getByRole('dialog', { name: 'Account' });
+  await account.getByRole('button', { name: 'Delete account…' }).click();
+  const confirm = account.getByRole('button', { name: 'Delete account and hours' });
+  await expect(confirm).toBeDisabled();
+  await account.getByLabel('Type your email to confirm').fill(email);
+  await confirm.click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill('a good password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('Wrong email or password');
 });

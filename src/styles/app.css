@@ -4750,6 +4750,8 @@ body {
   flex-direction: column;
   gap: 16px;
   padding-top: 14px;
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
 }
 .account-who {
   display: flex;
@@ -4808,4 +4810,11 @@ body {
 .account-notice {
   color: var(--success);
   font-size: 12px;
+}
+.btn.danger-solid {
+  background: var(--danger);
+  color: #fff;
+}
+.btn.danger-solid:hover {
+  background: color-mix(in srgb, var(--danger) 88%, #fff);
 }

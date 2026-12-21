@@ -80,6 +80,13 @@ export async function signOut(): Promise<void> {
   location.reload();
 }
 
+/** Deletes the account and all its hours, then starts over on the sign-in page. */
+export async function deleteAccount(email: string): Promise<void> {
+  await api.deleteAccount(email);
+  forgetLastUsed();
+  location.reload();
+}
+
 export const passkeysSupported = () => browserSupportsWebAuthn();
 
 /** What a cancelled or failed passkey prompt says, in a sentence (null: the person closed it). */

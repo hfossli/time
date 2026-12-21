@@ -11,7 +11,7 @@
  * and server/main.ts (`pnpm start`).
  */
 
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { ACCOUNTS_MIGRATIONS, Accounts, type User } from './accounts.ts';
 import { createApp } from './app.ts';
@@ -62,6 +62,11 @@ export interface LocalStore {
   accounts: LocalAccounts;
   /** The time database of an account, opened (and migrated) on first use. */
   dbOf(userId: string): NodeDb;
+  /**
+   * Puts a deleted account's time database away: closed and moved to the backups folder as
+   * `deleted-<name>-<time>.sqlite`, never erased (it may hold the hours from before accounts).
+   */
+  deleteData(userId: string): void;
   close(): void;
 }
 
@@ -96,9 +101,21 @@ export function openLocal(dir = dataDir()): LocalStore {
               [basename(data).replace(/\.sqlite$/, ''), dbOf(id)] as [string, NodeDb],
           ),
       ]);
+  const deleteData = (userId: string) => {
+    dbs.get(userId)?.close();
+    dbs.delete(userId);
+    const file = accounts.dataOf(userId);
+    if (memory || !file) return;
+    mkdirSync(backups, { recursive: true });
+    const name = `deleted-${basename(file).replace(/\.sqlite$/, '')}-${Date.now()}.sqlite`;
+    for (const suffix of ['', '-wal', '-shm'])
+      if (existsSync(join(dir, file + suffix)))
+        renameSync(join(dir, file + suffix), join(backups, name + suffix));
+  };
   return {
     accounts,
     dbOf,
+    deleteData,
     close() {
       stopBackups();
       for (const db of dbs.values()) db.close();
@@ -117,6 +134,7 @@ export function createLocalApp(dir = dataDir()) {
       signup: process.env.TIME_SIGNUP !== 'closed',
       existingData: () => store.accounts.existingData(),
       origin: process.env.TIME_ORIGIN,
+      deleteData: store.deleteData,
     },
     allowReset: process.env.TIME_ALLOW_RESET === '1',
   });

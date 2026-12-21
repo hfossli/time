@@ -87,6 +87,11 @@ export class TimeObject extends DurableObject<Env> {
   override fetch(request: Request): Response | Promise<Response> {
     return this.app.fetch(request);
   }
+
+  /** Deletes all of this account's hours (its account is being deleted). */
+  async erase(): Promise<void> {
+    await this.ctx.storage.deleteAll();
+  }
 }
 
 /** The accounts object, as an `AccountStore`: every method a call over RPC. */
@@ -106,6 +111,7 @@ const accounts = new Proxy({} as AccountStore, {
 const authOptions: AuthOptions = {
   signup: bindings.TIME_SIGNUP !== 'closed',
   origin: bindings.TIME_ORIGIN || undefined,
+  deleteData: (userId) => bindings.TIME.get(bindings.TIME.idFromName(userId)).erase(),
 };
 
 const app = new Hono<{ Bindings: Env } & AuthEnv>()

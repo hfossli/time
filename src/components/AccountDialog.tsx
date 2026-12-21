@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { dateFormat } from '../lib/time.ts';
 import {
   addPasskey,
+  deleteAccount,
   downloadExport,
   importExport,
   passkeysSupported,
@@ -31,6 +32,8 @@ export function AccountDialog() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmEmail, setConfirmEmail] = useState('');
   const file = useRef<HTMLInputElement>(null);
 
   const run = async (action: () => Promise<string | null | void>) => {
@@ -229,6 +232,54 @@ export function AccountDialog() {
                     });
                 }}
               />
+            </div>
+          )}
+        </section>
+        <section className="account-section" aria-label="Delete account">
+          <h3>Delete account</h3>
+          {deleting ? (
+            <form
+              className="account-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void run(() => deleteAccount(confirmEmail));
+              }}
+            >
+              <span className="field-hint">
+                The account and all its hours are deleted for good. Type {account.email} to confirm.
+              </span>
+              <input
+                className="input"
+                type="email"
+                autoComplete="off"
+                placeholder={account.email}
+                aria-label="Type your email to confirm"
+                autoFocus
+                value={confirmEmail}
+                onChange={(e) => setConfirmEmail(e.target.value)}
+              />
+              <div className="account-actions">
+                <button type="button" className="btn sm" onClick={() => setDeleting(false)}>
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn sm danger-solid"
+                  disabled={busy || confirmEmail.trim().toLowerCase() !== account.email}
+                >
+                  Delete account and hours
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="account-row">
+              <span className="grow field-hint">
+                Removes the account and all its hours. Download a copy first to keep them.
+              </span>
+              <button className="btn secondary sm danger" onClick={() => setDeleting(true)}>
+                <Trash2 size={14} />
+                Delete account…
+              </button>
             </div>
           )}
         </section>

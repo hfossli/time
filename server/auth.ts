@@ -41,6 +41,7 @@ import {
   verifyPassword,
 } from './password.ts';
 import {
+  deleteAccountInput,
   emailInput,
   loginInput,
   passkeyPatch,
@@ -60,6 +61,8 @@ export interface AuthOptions {
   existingData?: () => boolean | Promise<boolean>;
   /** The site's address, when requests don't show it (behind a proxy). */
   origin?: string;
+  /** Removes an account's hours when the account is deleted. */
+  deleteData: (userId: string) => void | Promise<void>;
 }
 
 export type AuthEnv = { Variables: { user: User; session: string } };
@@ -239,6 +242,23 @@ export function authRoutes(store: AccountStore, options: AuthOptions) {
           await store.setPassword(user.id, await hashPassword(password));
           await store.deleteOtherSessions(user.id, c.var.session);
           return c.json({ account: (await store.account(user.id))! });
+        },
+      )
+
+      /** Deletes the account and all its hours; the email typed again confirms it. */
+      .post(
+        '/delete',
+        requireJson,
+        auth,
+        zValidator('json', deleteAccountInput, formInvalid),
+        async (c) => {
+          const user = c.var.user;
+          if (c.req.valid('json').email !== user.email)
+            throw new ValidationError('Type the account’s email to delete it');
+          await options.deleteData(user.id);
+          await store.deleteUser(user.id);
+          deleteCookie(c, SESSION_COOKIE, { path: '/' });
+          return c.json({ ok: true });
         },
       )
 

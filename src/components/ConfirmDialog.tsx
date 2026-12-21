@@ -1,4 +1,4 @@
-import { History, LockOpen, Pencil } from 'lucide-react';
+import { History, LockOpen, Pencil, Trash2 } from 'lucide-react';
 import { answerConfirm, confirmStore } from '../store/confirm.ts';
 import { Modal } from './Modal.tsx';
 
@@ -13,6 +13,8 @@ export function ConfirmDialog() {
             <History size={18} />
           ) : request.icon === 'edit' ? (
             <Pencil size={18} />
+          ) : request.icon === 'remove' ? (
+            <Trash2 size={18} />
           ) : (
             <LockOpen size={18} />
           )}

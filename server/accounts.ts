@@ -207,6 +207,11 @@ export class Accounts {
     this.db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hash, userId);
   }
 
+  /** Removes the account with its sessions and passkeys (its hours are the caller's to remove). */
+  deleteUser(userId: string): void {
+    this.db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+  }
+
   // ——— Sessions —————————————————————————————————————————————————————
 
   /** Starts a session; `id` is the hash of the token in the browser's cookie. Returns when it ends. */

@@ -94,6 +94,8 @@ export const api = {
   login: async (json: { email: string; password: string }) =>
     unwrap<{ account: Account }>(await auth.login.$post({ json })),
   logout: async () => unwrap<{ ok: true }>(await auth.logout.$post()),
+  deleteAccount: async (email: string) =>
+    unwrap<{ ok: true }>(await auth.delete.$post({ json: { email } })),
   setPassword: async (json: { current?: string; password: string }) =>
     unwrap<{ account: Account }>(await auth.password.$post({ json })),
   passkeyLoginOptions: async () =>

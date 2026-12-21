@@ -701,7 +701,7 @@ test('account dialog: password, passkeys, a copy of your hours', async ({ page }
     },
   });
   await open(page, 'week');
-  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Account' });
   await expect(dialog).toHaveCSS('transform', 'none');
   if ((await dialog.getByTestId('passkey').count()) === 0) {

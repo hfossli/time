@@ -51,7 +51,9 @@ ADR 0022.
   until there's an account, then the app. A 401 from any data call clears it, which brings the sign-in
   page back. Signing out reloads the page and forgets the track dialog's memory. The account dialog
   (`AccountDialog`, from the sidebar's footer) changes the password, adds and removes passkeys, and
-  downloads a copy of the account or imports one into an empty account (`server/transfer.ts`).
+  downloads a copy of the account or imports one into an empty account (`server/transfer.ts`), and
+  deletes the account (`AuthOptions.deleteData` removes its hours: `TimeObject.erase` on Cloudflare,
+  moved to `backups/` on a computer).
 
 ## Data model
 

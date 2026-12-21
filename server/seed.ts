@@ -14,6 +14,15 @@ const force = process.argv.includes('--force');
 const [email = 'demo@example.com', password = 'time-demo'] = args;
 
 const store = openLocal();
+if (store.accounts.existingData()) {
+  // The first account gets data/time.sqlite — the real hours from before accounts, not demo data.
+  console.error(
+    'This data folder has hours from before accounts (time.sqlite), which go to the first account. ' +
+      'Create your own account in the app first, or seed another folder: TIME_DATA=/tmp/demo pnpm seed',
+  );
+  store.close();
+  process.exit(1);
+}
 const existing = store.accounts.login(email);
 const user =
   existing ?? store.accounts.createUser({ email, password: await hashPassword(password) });

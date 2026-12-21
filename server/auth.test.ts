@@ -177,6 +177,50 @@ describe('accounts over HTTP', () => {
   });
 });
 
+describe('deleting an account', () => {
+  it('takes the email typed again, then removes the account, its sessions and its hours', async () => {
+    const app = start();
+    const ada = browser(app);
+    await ada('/api/auth/signup', { json: { email: 'ada@example.com', password: 'lovelace1815' } });
+    await ada('/api/change', { json: { upsertProjects: [project] } });
+    const wrong = await ada('/api/auth/delete', { json: { email: 'bob@example.com' } });
+    expect(wrong).toEqual({
+      status: 422,
+      body: { error: 'Type the account’s email to delete it' },
+    });
+
+    expect((await ada('/api/auth/delete', { json: { email: 'ADA@example.com' } })).status).toBe(
+      200,
+    );
+    expect((await ada('/api/snapshot')).status).toBe(401);
+    const login = await ada('/api/auth/login', {
+      json: { email: 'ada@example.com', password: 'lovelace1815' },
+    });
+    expect(login.status).toBe(401);
+    // The email can be used again, for a new, empty account.
+    await ada('/api/auth/signup', { json: { email: 'ada@example.com', password: 'lovelace1815' } });
+    expect((await ada<Snapshot>('/api/snapshot')).body.projects).toEqual([]);
+  });
+
+  it('puts the hours away in the backups folder on a computer, never erasing them', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'time-delete-'));
+    const old = openDatabase(join(dir, 'time.sqlite'));
+    applyChange(old, parseChange({ upsertProjects: [project] }));
+    old.close();
+    const me = browser(start(dir));
+    await me('/api/auth/signup', { json: { email: 'me@example.com', password: 'my password' } });
+    await me('/api/auth/delete', { json: { email: 'me@example.com' } });
+    expect(readdirSync(dir)).not.toContain('time.sqlite');
+    const kept = readdirSync(join(dir, 'backups')).filter((f) =>
+      /^deleted-time-\d+\.sqlite$/.test(f),
+    );
+    expect(kept).toHaveLength(1);
+    const copy = openDatabase(join(dir, 'backups', kept[0]));
+    expect(copy.prepare('SELECT name FROM projects').all()).toEqual([{ name: 'Acme' }]);
+    copy.close();
+  });
+});
+
 describe('on a computer', () => {
   it('gives the hours from before accounts to the first account, and new files to the rest', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'time-accounts-'));

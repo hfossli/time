@@ -153,6 +153,8 @@ export const emailInput = z.object({ email });
 export const passkeyResponse = z.object({
   response: z.looseObject({ id: z.string().min(1).max(2048), type: z.string().max(50) }),
 });
+/** Deleting the account: its email, typed again. */
+export const deleteAccountInput = z.object({ email });
 export const passkeyPatch = z.object({
   name: z.string().trim().min(1, 'Give the passkey a name').max(100),
 });
