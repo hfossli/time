@@ -308,3 +308,14 @@ turns at the edges and sits down now and then. While a floating dialog is open i
 dialog's top edge and walks there instead, and jumps back down when it closes. Floor and dialog top are
 both a **Ledge** (`Ledge`). It never takes a click, and sits still on the floor when the system asks for
 reduced motion.
+
+## Looks
+
+**Theme** (`Theme`) — How the app looks: **dark**, **light** or **Pink**. The moon/sun/heart button at the
+bottom of the sidebar (and "Switch theme" in the command menu) goes to the next one; the choice is
+remembered.
+
+**Pink** — The dreamy theme: blush and rose colours, a heart on the **now** line, and **Love Hearts**.
+
+**Love Hearts** (`LoveHearts`) — Soft pink hearts drifting up over the app in the Pink theme. They never
+take a click, and stay still where the system asks for reduced motion.

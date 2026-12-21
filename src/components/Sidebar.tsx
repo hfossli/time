@@ -7,6 +7,7 @@ import {
   TriangleAlert,
   Columns3,
   Keyboard,
+  Heart,
   Moon,
   MoreHorizontal,
   Plus,
@@ -19,6 +20,7 @@ import { useMemo } from 'react';
 import { openNewEntry } from '../actions.ts';
 import { modKey, useNow, useProjectList } from '../hooks.ts';
 import { totalsByProject } from '../lib/stats.ts';
+import { nextTheme } from '../lib/theme.ts';
 import { formatDuration } from '../lib/time.ts';
 import { paintToggle } from '../paintToggle.ts';
 import { setCalendarShown, toggleCalendar, useCalendars } from '../store/calendars.ts';
@@ -232,10 +234,17 @@ export function Sidebar() {
         <button
           className="btn icon"
           onClick={toggleTheme}
-          title="Toggle theme"
-          aria-label="Toggle theme"
+          title={`Switch to the ${nextTheme(theme)} theme`}
+          aria-label="Switch theme"
+          data-theme-next={nextTheme(theme)}
         >
-          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+          {theme === 'dark' ? (
+            <Sun size={15} />
+          ) : theme === 'light' ? (
+            <Heart size={15} />
+          ) : (
+            <Moon size={15} />
+          )}
         </button>
         <button
           className="btn icon"
